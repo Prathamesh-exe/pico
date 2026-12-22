@@ -15,6 +15,7 @@ from .llm import LLMProvider, LLMResponse, ToolCall
 from .permissions import PermissionManager
 from .planner import Plan
 from .tools import ToolContext, ToolRegistry, ToolResult
+from .ui import NullUI
 
 
 @dataclass
@@ -56,8 +57,6 @@ class Agent:
         plan_mode: bool = False,
     ) -> None:
         if ui is None:
-            from .ui import NullUI
-
             ui = NullUI()
 
         self.config = config
