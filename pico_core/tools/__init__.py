@@ -18,9 +18,10 @@ from .files import (
 )
 from .plan_tool import UPDATE_PLAN_TOOL
 from .shell import RUN_SHELL_TOOL
+from .web_search import SearchProvider, make_web_search_tool
 
 
-def build_default_registry() -> ToolRegistry:
+def build_default_registry(*, search_provider: SearchProvider | None = None) -> ToolRegistry:
     """Return the full set of tools available to Pico."""
     return ToolRegistry(
         [
@@ -29,6 +30,7 @@ def build_default_registry() -> ToolRegistry:
             EDIT_FILE_TOOL,
             LIST_DIR_TOOL,
             SEARCH_FILES_TOOL,
+            make_web_search_tool(search_provider),
             RUN_SHELL_TOOL,
             UPDATE_PLAN_TOOL,
         ]

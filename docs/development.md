@@ -72,7 +72,7 @@ $env:OPENCODE_API_KEY = "dummy"; uv run python pico.py --check
 
 ## Test suite
 
-All tests are offline and deterministic. No real OpenCode requests are made, and no real API key is needed. The suite currently has **147 tests**.
+All tests are offline and deterministic. No real OpenCode requests are made, and no real API key is needed. The suite currently has **228 tests**.
 
 ```powershell
 uv run pytest -q                      # all tests
@@ -89,9 +89,10 @@ uv run pytest -vv                     # verbose failures
 | `tests/test_codebase.py` | `.gitignore` (root + nested + negation), default skipped dirs, extra ignores, sorting/limits, `PICO.md`, truncation, binary detection. |
 | `tests/test_context_permissions.py` | Approval decisions/grants/policies, system prompt sections (`PICO.md`, snapshot, todos, Plan mode), message serialization, token estimate, turn grouping, tool-output clipping, turn dropping, protocol validity, `/clear`-equivalent reset. |
 | `tests/test_tools_files.py` | `read_file` ranges/errors, `write_file` create/overwrite/no-op/binary/denial, `edit_file` CRLF handling/ambiguity/replace_all/deletion/no-op/denial, `list_dir`, `search_files` regex/include/ignore/limits/errors. |
+| `tests/test_tools_web_search.py` | `web_search` metadata/registration, structured JSON output, defaults/bounds, URL safety validation/filtering (localhost, private/internal hosts, bad schemes), empty results, malformed arguments, timeout/rate-limit/network/provider error mapping, mocked `DDGS` response and error mapping, injected provider. |
 | `tests/test_tools_shell_plan.py` | `run_shell` success/cwd, non-zero exit + stderr, denial, API-key stripping, timeout, argument validation; `update_plan` updates/validation. |
 | `tests/test_llm.py` | Headers/payload/session rotation, SSE text+reasoning+usage, comments, no `[DONE]` with finish reason, fragmented and invalid tool calls, non-stream JSON, every retry path and no-retry-after-output rule, error hints, unknown provider. |
-| `tests/test_agent.py` | Plain turn streaming, tool loop, multiple tool calls, approvals/session grants/auto, Plan mode filtering and blocking, todo progress, unknown/invalid tools, unexpected tool exceptions, `max_steps`, length warning, cancellation during tools/streaming with transcript repair, `LLMError` propagation, reset. |
+| `tests/test_agent.py` | Plain turn streaming, tool loop, multiple tool calls, approvals/session grants/auto, Plan mode filtering and blocking, todo progress, unknown/invalid tools, unexpected tool exceptions, `max_steps`, length warning, cancellation during tools/streaming with transcript repair, `LLMError` propagation, reset, web search invoked multiple times across the loop, graceful search failure, web search allowed in Plan mode. |
 | `tests/test_repl_ui.py` | Rich streaming output, hidden reasoning, tool/retry/banner/error/todo/approval rendering, cp1252 fallback encoding, valid prompt style, approval prompt inputs and non-TTY denial, slash commands, `_run_turn` error/cancel handling. |
 | `tests/test_e2e.py` | Real `pico.py` subprocess against a local `ThreadingHTTPServer`: one-shot write tool + `PICO.md` + headers/payload, Plan mode todo loop, `--check` with project config, `.env` key loading, missing key, retry display. |
 

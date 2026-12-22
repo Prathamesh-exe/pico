@@ -23,10 +23,11 @@ ALL_TOOL_NAMES = {
     "edit_file",
     "list_dir",
     "search_files",
+    "web_search",
     "run_shell",
     "update_plan",
 }
-PLAN_TOOL_NAMES = {"read_file", "list_dir", "search_files", "update_plan"}
+PLAN_TOOL_NAMES = {"read_file", "list_dir", "search_files", "web_search", "update_plan"}
 
 
 def chunk(

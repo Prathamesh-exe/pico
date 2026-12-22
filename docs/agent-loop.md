@@ -134,10 +134,10 @@ Because the system prompt is rebuilt at every step, changes made by `update_plan
 `tools.specs(plan_mode=...)` returns OpenAI function-tool schemas in stable registration order:
 
 ```text
-read_file, write_file, edit_file, list_dir, search_files, run_shell, update_plan
+read_file, write_file, edit_file, list_dir, search_files, web_search, run_shell, update_plan
 ```
 
-In Plan mode only `read_file`, `list_dir`, `search_files`, and `update_plan` are returned. The order never changes, which is friendly to prompt caching.
+In Plan mode only `read_file`, `list_dir`, `search_files`, `web_search`, and `update_plan` are returned. The order never changes, which is friendly to prompt caching.
 
 ### 4. One model request is streamed
 
@@ -326,7 +326,7 @@ Plan mode is stored as `Agent.plan_mode` and mirrored to `ContextManager.plan_mo
 
 When entering Plan mode:
 
-- `tool_specs` reduces to the four read-only/planning tools.
+- `tool_specs` reduces to the five read-only/planning tools (`read_file`, `list_dir`, `search_files`, `web_search`, `update_plan`).
 - `ContextManager.system_prompt()` switches to the "Plan mode (ACTIVE)" block and the environment line changes to `Mode: PLAN (read-only)`.
 - `_execute_tool` rejects any non-plan-allowed tool call with an error result, even though the schema was not offered.
 

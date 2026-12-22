@@ -36,9 +36,10 @@ pico/
 │   ├── ui.py                   # NullUI and RichUI (streaming, panels, approvals, summaries)
 │   ├── repl.py                 # prompt_toolkit session, bottom toolbar, slash commands
 │   └── tools/
-│       ├── __init__.py         # build_default_registry() with all seven tools
+│       ├── __init__.py         # build_default_registry() with all eight tools
 │       ├── base.py             # Tool, ToolResult, ToolContext, ToolRegistry, validators, path sandbox
 │       ├── files.py            # read_file, write_file, edit_file, list_dir, search_files
+│       ├── web_search.py       # web_search tool + SearchProvider/DuckDuckGoProvider (ddgs)
 │       ├── shell.py            # run_shell
 │       └── plan_tool.py        # update_plan
 ├── docs/
@@ -55,6 +56,7 @@ pico/
     ├── test_planner.py         # Todo validation and progress
     ├── test_context_permissions.py  # Approvals and context compaction
     ├── test_tools_files.py     # File tool behaviours and edge cases
+    ├── test_tools_web_search.py # web_search args, URL safety, errors, ddgs mocking
     ├── test_tools_shell_plan.py     # Shell execution, timeout, env scrub, update_plan
     ├── test_llm.py             # Payload, headers, SSE parsing, retries, errors
     ├── test_agent.py           # Loop, termination, cancellation, plan mode, todos
@@ -84,7 +86,7 @@ Dependency direction is one-way: `pico.py` → `pico_core.repl` / `pico_core.age
                      ▼              ▼               ▼
         ┌─────────────────┐  ┌───────────────┐  streaming text/reasoning,
         │ ContextManager  │  │ ToolRegistry  │  tool start/end, todos,
-        │ system+history  │  │ 7 tools       │  approvals, summaries
+        │ system+history  │  │ 8 tools       │  approvals, summaries
         └────────┬────────┘  └───────┬───────┘
                  │                   │ PermissionManager.require()
                  │ messages+tools    │ asks the human for mutations
@@ -160,7 +162,7 @@ RichUI(show_reasoning=config.show_reasoning)
 InteractiveApprover(ui)
 PermissionManager(config.approval, approver)
 create_provider(config, on_retry=ui.on_retry)   # OpenAICompatibleProvider
-build_default_registry()                        # 7 Tool objects
+build_default_registry(search_provider=None)   # 8 Tool objects (injectable search provider)
 Agent(config, workspace, provider, registry, permissions, ui, codebase, plan_mode)
 ```
 
@@ -268,7 +270,7 @@ If the model keeps calling tools until `max_steps` (30 by default) is reached, P
 | What does the model get told? | `pico_core/prompts.py` | `build_system_prompt` |
 | How are todos represented? | `pico_core/planner.py` | `Plan.set_items`, `Plan.render_lines`, `Plan.feedback` |
 | Who approves mutations? | `pico_core/permissions.py` + `ui.py` | `PermissionManager.require`, `RichUI.render_approval`, `prompt_approval` |
-| What can the model do? | `pico_core/tools/` | `build_default_registry`, handlers, schemas |
+| What can the model do? | `pico_core/tools/` | `build_default_registry`, handlers, schemas, `web_search.py` (`SearchProvider` / `DuckDuckGoProvider`) |
 | What does the user see? | `pico_core/ui.py` | `RichUI`, `NullUI` |
 | How is interactive input handled? | `pico_core/repl.py` | `run_repl`, `_handle_command`, `_run_turn` |
 | What files are known about? | `pico_core/codebase.py` | `iter_project_files`, `discover_files`, `scan_workspace`, `find_pico_md` |

@@ -187,6 +187,7 @@ def test_ui_renders_tools_retries_errors_summary_and_banner() -> None:
     ui.on_tool_end("read_file", True, "src/app.py · lines 1-20", 0.03)
     ui.on_tool_start("run_shell", {"command": "pytest -q"})
     ui.on_tool_end("run_shell", False, "exit 1", 1.25)
+    ui.on_tool_start("web_search", {"query": "python asyncio docs"})
     ui.on_tool_start("update_plan", {"todos": [{"content": "a", "status": "pending"}]})
     ui.turn_summary(steps=2, elapsed=1.5, prompt_tokens=1234, completion_tokens=56, stop_reason="complete")
     ui.turn_summary(steps=1, elapsed=0.2, prompt_tokens=10, completion_tokens=0, stop_reason="cancelled")
@@ -199,6 +200,7 @@ def test_ui_renders_tools_retries_errors_summary_and_banner() -> None:
     assert "Retry 1/4 in 2.0s" in output
     assert "read_file" in output and "src/app.py" in output
     assert "run_shell" in output and "pytest -q" in output
+    assert "web_search" in output and "python asyncio docs" in output
     assert "update_plan" in output and "1 item" in output
     assert "2 steps" in output and "1.5s" in output and "1,234 in / 56 out" in output
     assert "1 step" not in output  # cancelled turns do not print a token summary

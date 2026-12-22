@@ -15,6 +15,7 @@ from pico_core.permissions import (
     PermissionManager,
 )
 from pico_core.tools import Tool, ToolRegistry, build_default_registry
+from pico_core.tools.web_search import SearchResult
 from tests.helpers import (
     FakeProvider,
     FakeUI,
@@ -31,10 +32,11 @@ ALL_TOOL_NAMES = {
     "edit_file",
     "list_dir",
     "search_files",
+    "web_search",
     "run_shell",
     "update_plan",
 }
-PLAN_TOOL_NAMES = {"read_file", "list_dir", "search_files", "update_plan"}
+PLAN_TOOL_NAMES = {"read_file", "list_dir", "search_files", "web_search", "update_plan"}
 
 
 def make_agent(
@@ -47,6 +49,7 @@ def make_agent(
     ui: FakeUI | None = None,
     plan_mode: bool = False,
     setup: Callable[[Path], None] | None = None,
+    search_provider: Any = None,
 ) -> tuple[Agent, FakeProvider, FakeUI, PermissionManager]:
     workspace = tmp_path / "workspace"
     workspace.mkdir(exist_ok=True)
@@ -59,7 +62,7 @@ def make_agent(
         config=config or make_config(),
         workspace=workspace,
         provider=provider,
-        tools=build_default_registry(),
+        tools=build_default_registry(search_provider=search_provider),
         permissions=permissions,
         ui=fake_ui,
         plan_mode=plan_mode,
@@ -618,3 +621,144 @@ def test_reset_and_set_plan_mode(tmp_path: Path) -> None:
     assert provider.new_sessions == 1
     assert agent.plan_mode is True  # mode is not reset by /clear
     assert ui.rendered_todos == []
+
+
+class RecordingSearchProvider:
+    name = "fake-ddgs"
+
+    def __init__(self, error: BaseException | None = None) -> None:
+        self.calls: list[tuple[str, int]] = []
+        self.error = error
+
+    def search(self, query: str, *, max_results: int) -> list[SearchResult]:
+        self.calls.append((query, max_results))
+        if self.error is not None:
+            raise self.error
+        slot = len(self.calls)
+        return [
+            SearchResult(
+                title=f"{query} result {index + 1}",
+                url=f"https://example.com/{slot}/{index + 1}",
+                snippet=f"snippet {index + 1}",
+                source="",
+            )
+            for index in range(max_results)
+        ]
+
+
+def test_agent_runs_multiple_web_search_calls_across_loop(tmp_path: Path) -> None:
+    search = RecordingSearchProvider()
+    approver = RecordingApprover(ApprovalDecision.DENY)
+    agent, provider, ui, _ = make_agent(
+        tmp_path,
+        [
+            make_response(
+                "",
+                tool_calls=[
+                    make_call("web_search", {"query": "first query", "max_results": 2}, call_id="call_web1"),
+                    make_call("web_search", {"query": "second query"}, call_id="call_web2"),
+                ],
+            ),
+            make_response(
+                "",
+                tool_calls=[
+                    make_call("web_search", {"query": "third query", "max_results": 1}, call_id="call_web3")
+                ],
+            ),
+            make_response("Research complete."),
+        ],
+        approver=approver,
+        search_provider=search,
+    )
+    result = agent.run_turn("Research the topic")
+
+    assert result.stop_reason == "complete"
+    assert result.steps == 3
+    assert result.content == "Research complete."
+    assert search.calls == [("first query", 2), ("second query", 5), ("third query", 1)]
+    assert approver.requests == []
+
+    history = agent.context.history
+    assert [message["role"] for message in history] == [
+        "user",
+        "assistant",
+        "tool",
+        "tool",
+        "assistant",
+        "tool",
+        "assistant",
+    ]
+    payloads = [json.loads(message["content"]) for message in history if message["role"] == "tool"]
+    assert [len(payload["results"]) for payload in payloads] == [2, 5, 1]
+    assert all(payload["provider"] == "fake-ddgs" for payload in payloads)
+    assert all(payload["untrusted"] is True for payload in payloads)
+    assert all("untrusted external content" in payload["notice"] for payload in payloads)
+    assert payloads[0]["query"] == "first query"
+    assert payloads[0]["results"][0] == {
+        "title": "first query result 1",
+        "url": "https://example.com/1/1",
+        "snippet": "snippet 1",
+        "source": "example.com",
+    }
+
+    assert tool_names(provider.calls[-1]) == ALL_TOOL_NAMES
+    assert [message["role"] for message in provider.calls[-1]["messages"]] == [
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "tool",
+        "assistant",
+        "tool",
+    ]
+    assert [name for name, _args in ui.tool_starts] == ["web_search", "web_search", "web_search"]
+    assert all(entry[1] is True for entry in ui.tool_ends)
+    assert [entry[2] for entry in ui.tool_ends] == ["2 results", "5 results", "1 result"]
+
+
+def test_agent_continues_when_web_search_fails(tmp_path: Path) -> None:
+    search = RecordingSearchProvider(error=TimeoutError("search backend slow"))
+    agent, provider, ui, _ = make_agent(
+        tmp_path,
+        [
+            make_response("", tool_calls=[make_call("web_search", {"query": "latest docs"}, call_id="call_web")]),
+            make_response("Search failed; continuing without it."),
+        ],
+        search_provider=search,
+    )
+    result = agent.run_turn("Research the topic")
+
+    assert result.stop_reason == "complete"
+    assert result.steps == 2
+    assert result.content == "Search failed; continuing without it."
+    assert search.calls == [("latest docs", 5)]
+    tool_message = agent.context.history[2]
+    assert tool_message["role"] == "tool"
+    assert "Error: Web search timed out after 10s" in tool_message["content"]
+    assert "Traceback" not in tool_message["content"]
+    assert len(provider.calls) == 2
+    assert ui.tool_ends[0][1] is False
+    assert "timed out" in ui.tool_ends[0][2]
+
+
+def test_plan_mode_allows_web_search(tmp_path: Path) -> None:
+    search = RecordingSearchProvider()
+    agent, provider, ui, _ = make_agent(
+        tmp_path,
+        [
+            make_response(
+                "",
+                tool_calls=[make_call("web_search", {"query": "python docs", "max_results": 1}, call_id="call_web")],
+            ),
+            make_response("Plan ready."),
+        ],
+        plan_mode=True,
+        search_provider=search,
+    )
+    result = agent.run_turn("Research the docs")
+    assert result.stop_reason == "complete"
+    assert search.calls == [("python docs", 1)]
+    assert tool_names(provider.calls[0]) == PLAN_TOOL_NAMES
+    payload = json.loads(agent.context.history[2]["content"])
+    assert payload["results"][0]["title"] == "python docs result 1"
+    assert ui.tool_ends[0][1] is True

@@ -38,7 +38,8 @@ I'll add the validation and verify it with pytest.
 
 - **Agent loop** — streaming tool-calling loop with retries, a step limit, and transcript-safe Ctrl+C cancellation.
 - **Model** — DeepSeek V4.1 Flash 1214 (`deepseek-v4.1-flash`) via OpenCode Go; any OpenAI-compatible endpoint can be configured.
-- **Tools** — `read_file`, `write_file`, `edit_file`, `search_files`, `list_dir`, `run_shell`, and `update_plan`.
+- **Tools** — `read_file`, `write_file`, `edit_file`, `search_files`, `list_dir`, `web_search`, `run_shell`, and `update_plan`.
+- **Web search** — DuckDuckGo via the `ddgs` library (no API key); structured JSON results, public-URL filtering, and a 10-second timeout.
 - **Planning** — read-only Plan mode, todo lists, live todo panels, and progress in the prompt toolbar.
 - **Safety** — `ask`/`auto` approval policies, diff previews, session grants, workspace sandbox, API key stripped from shell commands.
 - **Codebase awareness** — `.gitignore` support, file discovery, startup snapshot, and `PICO.md` agent instructions.
@@ -141,7 +142,7 @@ Full field, env, and CLI reference: [`docs/configuration.md`](docs/configuration
 
 ```powershell
 uv sync
-uv run pytest -q          # 147 offline tests, including end-to-end subprocess runs
+uv run pytest -q          # 228 offline tests, including end-to-end subprocess runs
 uv run python pico.py --help
 uv tool install --editable . --force   # refresh the global `pico` command
 ```
@@ -150,5 +151,6 @@ uv tool install --editable . --force   # refresh the global `pico` command
 
 - UTF-8 text files up to 2 MB for reads/searches; no image/PDF input.
 - File tools are confined to the workspace; `run_shell` runs approved commands with your user privileges.
+- `web_search` needs network access; results are untrusted external content, unsafe/private URLs are filtered, and result pages are never fetched.
 - Tool calls run sequentially. Context trimming is deterministic (no summary model call).
 - API keys resolve from config `api_key`, environment, workspace `.env`, or `~/.config/pico/.env`; missing keys exit with setup instructions.
