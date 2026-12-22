@@ -7,8 +7,9 @@ import sys
 from typing import Any, TextIO
 
 from rich import box
-from rich.console import Console
+from rich.console import Console, Group
 from rich.panel import Panel
+from rich.rule import Rule
 from rich.table import Table
 from rich.text import Text
 
@@ -27,6 +28,34 @@ _INFO = "#3d8fd1"  # tools, labels, diff hunks, todos
 _SUCCESS = "#3a9d5d"
 _WARNING = "#bf7f1f"
 _ERROR = "#d75f5f"
+
+_LOGO = (
+    "██████╗ ██╗ ██████╗ ██████╗ ",
+    "██╔══██╗██║██╔════╝██╔═══██╗",
+    "██████╔╝██║██║     ██║   ██║",
+    "██╔═══╝ ██║██║     ██║   ██║",
+    "██║     ██║╚██████╗╚██████╔╝",
+    "╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ",
+)
+_LOGO_ASCII = (
+    r" ____  ___ ____ ___  ",
+    r"|  _ \|_ _/ ___/ _ \ ",
+    r"| |_) || | |  | | | |",
+    r"|  __/ | | |__| |_| |",
+    r"|_|   |___\____\___/ ",
+)
+# Gradient stops for the logo, left to right.
+_GRADIENT = ((184, 112, 214), (138, 112, 214), (61, 143, 209), (47, 168, 160))
+
+
+def _gradient_color(position: float) -> str:
+    """Return the gradient colour at ``position``, between 0 and 1."""
+    scaled = min(max(position, 0.0), 1.0) * (len(_GRADIENT) - 1)
+    index = min(int(scaled), len(_GRADIENT) - 2)
+    mix = scaled - index
+    start, end = _GRADIENT[index], _GRADIENT[index + 1]
+    red, green, blue = (round(a + (b - a) * mix) for a, b in zip(start, end))
+    return f"#{red:02x}{green:02x}{blue:02x}"
 
 
 def can_encode(text: str, encoding: str | None) -> bool:
@@ -246,7 +275,7 @@ class RichUI:
 
     def on_tool_start(self, name: str, args: dict[str, Any]) -> None:
         text = Text.assemble(
-            (f"{self._icon('⚙', '*')} ", _INFO),
+            (f"{self._icon('✦', '*')} ", _INFO),
             (self._safe(name), f"bold {_INFO}"),
         )
         detail = self._describe_tool(name, args)
@@ -280,6 +309,22 @@ class RichUI:
             grid.add_row(self._safe(label), Text(self._safe(value)))
         return grid
 
+    def _logo(self) -> Text | None:
+        """Build the gradient wordmark, or None if the terminal is too narrow."""
+        lines = _LOGO if can_encode("".join(_LOGO), self._encoding) else _LOGO_ASCII
+        width = max(len(line) for line in lines)
+        if self.console.width < width + 8:  # border and padding
+            return None
+        logo = Text(no_wrap=True)
+        for row, line in enumerate(lines):
+            if row:
+                logo.append("\n")
+            for column, char in enumerate(line):
+                # The row offset slants the gradient diagonally.
+                color = _gradient_color((column + row * 2) / (width + len(lines) * 2))
+                logo.append(char, style=f"bold {color}")
+        return logo
+
     def banner(
         self,
         *,
@@ -288,20 +333,38 @@ class RichUI:
         rows: list[tuple[str, str]],
         footer: str = "",
     ) -> None:
-        grid = self._kv_grid(rows)
-        panel = Panel(
-            grid,
-            title=Text(self._safe(title), style="bold"),
-            subtitle=Text(self._safe(subtitle), style="dim"),
-            title_align="left",
-            subtitle_align="left",
-            border_style=_INFO,
-            box=self._box,
-            padding=(1, 2),
+        spark = self._icon("✻", "*")
+        parts: list[Any] = []
+        logo = self._logo()
+        if logo is not None:
+            parts += [logo, Text()]
+        if subtitle:
+            parts.append(Text(self._safe(subtitle), style="italic dim"))
+        if rows:
+            if parts:
+                # Rule picks its own ASCII fallback only for non-UTF consoles.
+                line = self._icon("─", "-")
+                parts.append(Rule(characters=line, style=_ACCENT))
+            parts.append(self._kv_grid(rows))
+        heading = Text.assemble(
+            (f" {spark} ", f"bold {_ACCENT}"),
+            (self._safe(title), "bold"),
+            " ",
         )
+        panel = Panel(
+            Group(*parts),
+            title=heading,
+            title_align="left",
+            border_style=_ACCENT,
+            box=self._box,
+            padding=(1, 3),
+            expand=False,
+        )
+        self.console.print()
         self.console.print(panel)
         if footer:
-            self.console.print(Text(self._safe(footer), style="dim"))
+            self.console.print(Text(f"  {self._safe(footer)}", style="dim"))
+        self.console.print()
 
     def print_kv(
         self, rows: list[tuple[str, str]], *, title: str | None = None
@@ -324,7 +387,7 @@ class RichUI:
         for item in plan.items:
             content = self._safe(item.content)
             if item.status == "completed":
-                icon = self._icon("✔", "v")
+                icon = self._icon("✓", "v")
                 grid.add_row(Text(icon, style=_SUCCESS), Text(content, style="dim"))
             elif item.status == "in_progress":
                 icon = self._icon("◐", "~")
