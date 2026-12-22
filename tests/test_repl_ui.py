@@ -10,7 +10,8 @@ from rich.console import Console
 from pico_core.agent import Agent
 from pico_core.errors import LLMError
 from pico_core.permissions import ApprovalDecision, ApprovalRequest, AutoApprover, PermissionManager
-from pico_core.repl import HELP_ROWS, _handle_command, _run_turn
+from pico_core import repl as repl_module
+from pico_core.repl import HELP_ROWS, _handle_command, _run_turn, build_prompt_style, run_repl
 from pico_core.tools import build_default_registry
 from pico_core.ui import RichUI
 from tests.helpers import FakeProvider, FakeUI, make_config, make_response
@@ -19,6 +20,16 @@ from tests.helpers import FakeProvider, FakeUI, make_config, make_response
 class TTYBuffer(io.StringIO):
     def isatty(self) -> bool:
         return True
+
+
+class Cp1252Buffer(io.StringIO):
+    """String buffer that enforces strict cp1252 encodability like a legacy console."""
+
+    encoding = "cp1252"
+
+    def write(self, text: str) -> int:
+        text.encode("cp1252")
+        return super().write(text)
 
 
 def make_ui(*, show_reasoning: bool = True, stdin: Any = None) -> tuple[RichUI, io.StringIO]:
@@ -78,6 +89,93 @@ def test_ui_can_hide_reasoning_and_handles_reasoning_only() -> None:
     only_reasoning_ui.on_stream_end()
     assert "thinking only" in only_reasoning_buffer.getvalue()
     assert not only_reasoning_ui._reasoning_open
+
+
+def test_prompt_style_is_valid() -> None:
+    style = build_prompt_style()
+    assert style is not None
+
+
+def test_run_repl_builds_session_with_valid_style_and_exits_on_eof(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PICO_HISTORY", str(tmp_path / "history"))
+    captured: list[dict[str, Any]] = []
+
+    class FakePromptSession:
+        def __init__(self, **kwargs: Any) -> None:
+            captured.append(kwargs)
+
+        def prompt(self, *args: Any, **kwargs: Any) -> str:
+            raise EOFError
+
+    monkeypatch.setattr(repl_module, "PromptSession", FakePromptSession)
+    agent, _provider, ui = make_repl_agent(tmp_path)
+    assert run_repl(agent, ui) == 0
+    assert len(captured) == 1
+    assert captured[0]["style"] is not None
+    toolbar_fragments = captured[0]["bottom_toolbar"]()
+    toolbar_text = "".join(fragment[1] for fragment in toolbar_fragments)
+    assert "ACT" in toolbar_text
+    assert "deepseek-v4.1-flash" in toolbar_text
+    assert "approval ask" in toolbar_text
+    assert "todos 0/0" in toolbar_text
+    assert ui.infos[-1] == "Bye."
+
+
+def test_ui_falls_back_to_encodable_output_on_cp1252_terminal() -> None:
+    buffer = Cp1252Buffer()
+    console = Console(file=buffer, force_terminal=False, color_system=None, width=100, highlight=False)
+    ui = RichUI(console, show_reasoning=True, stdin=io.StringIO())
+
+    ui.on_stream_start(1)
+    ui.on_reasoning_delta("thinking - ok")
+    ui.on_text_delta("caf\u00e9 \u2014 \u65e5\u672c\u8a9e \U0001f680 done")
+    ui.on_stream_end()
+    ui.on_retry(1, 3, 0.5, "limit \u2192 wait")
+    ui.on_tool_start("read_file", {"path": "caf\u00e9/\u65e5\u672c\u8a9e.txt"})
+    ui.on_tool_end("read_file", True, "caf\u00e9 \u2014 \u65e5\u672c\u8a9e.txt", 0.01)
+    ui.on_tool_end("read_file", False, "fail \u21b3 \u65e5\u672c\u8a9e", 0.01)
+
+    from pico_core.planner import Plan
+
+    plan = Plan()
+    plan.set_items(
+        [
+            {"content": "Do \u65e5\u672c\u8a9e task", "status": "completed"},
+            {"content": "Next \u2014 step", "status": "in_progress"},
+        ]
+    )
+    ui.render_todos(plan)
+    ui.render_approval(
+        ApprovalRequest(
+            tool="edit_file",
+            action="Edit \u65e5\u672c\u8a9e.txt",
+            target="\u65e5\u672c\u8a9e.txt",
+            preview="--- a/\u65e5\u672c\u8a9e\n+++ b/\u65e5\u672c\u8a9e\n-old \u2192 new\n+new \u2713",
+        )
+    )
+    ui.banner(
+        title="pico 0.1.0",
+        subtitle="\u65e5\u672c\u8a9e",
+        rows=[("model", "deepseek \u2014 \u65e5\u672c\u8a9e")],
+        footer="footer \u2192",
+    )
+    ui.print_kv([("workspace", "C:\\work\\\u65e5\u672c\u8a9e")], title="Status")
+    ui.info("info \u65e5\u672c\u8a9e")
+    ui.warn("warn \u21b3")
+    ui.error("Unexpected: \u21b3 character", hint="hint \u2192")
+    ui.turn_summary(steps=2, elapsed=1.0, prompt_tokens=10, completion_tokens=5, stop_reason="complete")
+
+    output = buffer.getvalue()
+    output.encode("cp1252")  # every character written is encodable
+    assert "Pico" in output and "done" in output
+    assert "Retry 1/3" in output
+    assert "->" in output  # arrow fallback
+    assert "\u2713" not in output  # checkmark fallback
+    assert "Todos" in output and "Approval needed" in output
+    assert "Error" in output and "Unexpected" in output
+    assert "2 steps" in output
 
 
 def test_ui_renders_tools_retries_errors_summary_and_banner() -> None:

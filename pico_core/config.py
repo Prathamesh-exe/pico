@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -15,7 +16,11 @@ DEFAULT_MODEL = "deepseek-v4.1-flash"
 DEFAULT_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
 
 USER_CONFIG_PATH = Path.home() / ".config" / "pico" / "config.json"
+USER_ENV_PATH = Path.home() / ".config" / "pico" / ".env"
 PROJECT_CONFIG_REL = Path(".pico") / "config.json"
+WORKSPACE_ENV_NAME = ".env"
+
+_ENV_KEY_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 SUPPORTED_PROVIDERS = ("opencode-go", "openai-compatible")
 REASONING_EFFORTS = ("low", "medium", "high", "max")
@@ -30,8 +35,9 @@ class Config:
     model: str = DEFAULT_MODEL
     base_url: str = DEFAULT_BASE_URL
 
-    # Credentials: prefer the environment variable. ``api_key`` is an optional
-    # fallback for local configs and should not be committed.
+    # Credentials: explicit config ``api_key`` wins, then the environment
+    # variable, then workspace/user .env files. Prefer env or .env; the config
+    # field is a fallback and should not be committed.
     api_key_env: str = "OPENCODE_API_KEY"
     api_key: str | None = None
 
@@ -284,6 +290,76 @@ def _same_path(left: Path, right: Path) -> bool:
         return False
 
 
+def parse_dotenv_text(text: str) -> dict[str, str]:
+    """Parse simple KEY=VALUE lines from a .env file.
+
+    Supports comments, blank lines, an ``export`` prefix, single/double quoted
+    values, and inline ``#`` comments after unquoted values. Malformed lines are
+    ignored. This parser is intentionally small: .env is only read for the API
+    key, never for Pico settings or arbitrary environment injection.
+    """
+    values: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].lstrip()
+        if "=" not in line:
+            continue
+        key, raw_value = line.split("=", 1)
+        key = key.strip()
+        if not _ENV_KEY_RE.fullmatch(key):
+            continue
+        value = _parse_dotenv_value(raw_value.strip())
+        values[key] = value
+    return values
+
+
+def _parse_dotenv_value(raw: str) -> str:
+    if raw[:1] in {"'", '"'}:
+        quote = raw[0]
+        chars: list[str] = []
+        index = 1
+        while index < len(raw):
+            char = raw[index]
+            if quote == '"' and char == "\\" and index + 1 < len(raw):
+                escaped = raw[index + 1]
+                mapping = {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\"}
+                if escaped in mapping:
+                    chars.append(mapping[escaped])
+                    index += 2
+                    continue
+            if char == quote:
+                return "".join(chars)
+            chars.append(char)
+            index += 1
+    return re.split(r"\s+#", raw, maxsplit=1)[0].rstrip()
+
+
+def read_dotenv_file(path: Path) -> dict[str, str]:
+    """Read a .env file, returning {} if it is missing or unreadable."""
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return {}
+    return parse_dotenv_text(text)
+
+
+def resolve_api_key_from_dotenv(workspace: Path, variable_name: str) -> str | None:
+    """Look up one API key variable in workspace .env, then ~/.config/pico/.env.
+
+    Empty values are treated as unset so a blank workspace placeholder does not
+    hide a user-level key. Only the requested variable is returned; no other
+    .env values are applied to Pico or exported to child processes.
+    """
+    for path in (Path(workspace) / WORKSPACE_ENV_NAME, USER_ENV_PATH):
+        value = read_dotenv_file(path).get(variable_name, "").strip()
+        if value:
+            return value
+    return None
+
+
 def load_config(
     workspace: Path,
     *,
@@ -315,4 +391,16 @@ def load_config(
         config = Config(**merged)
     except TypeError as exc:
         raise ConfigError(str(exc)) from exc
-    return validate_config(config)
+    validate_config(config)
+
+    # Resolve the key once at load time: explicit config > real environment >
+    # workspace .env > user .env. Dotenv values supply only this variable; they
+    # never feed PICO_* settings, so a repository's .env cannot change the base
+    # URL or approval policy.
+    if config.api_key is None:
+        env_value = env_map.get(config.api_key_env)
+        env_key = env_value.strip() if isinstance(env_value, str) else ""
+        config.api_key = env_key or resolve_api_key_from_dotenv(
+            Path(workspace), config.api_key_env
+        )
+    return config

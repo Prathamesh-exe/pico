@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
 import pico_core.config as config_module
-from pico_core.config import Config, load_config, validate_config
+from pico_core.config import Config, load_config, parse_dotenv_text, validate_config
 from pico_core.errors import ConfigError
 
 
@@ -92,6 +93,7 @@ def test_validate_rejects_invalid_values(kwargs: dict, fragment: str) -> None:
 @pytest.fixture
 def isolated_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setattr(config_module, "USER_CONFIG_PATH", tmp_path / "home" / "config.json")
+    monkeypatch.setattr(config_module, "USER_ENV_PATH", tmp_path / "home" / ".env")
     return tmp_path
 
 
@@ -238,3 +240,103 @@ def test_public_dict_masks_api_key() -> None:
     assert public["api_key"] == "***"
     assert public["extra_ignore_dirs"] == ["build"]
     assert Config().public_dict()["api_key"] is None
+
+
+def test_parse_dotenv_text() -> None:
+    text = (
+        "# comment\n"
+        "\n"
+        "OPENCODE_API_KEY=plain-value   # trailing comment\n"
+        'export EXPORTED = "quoted # value"\n'
+        "SINGLE='keep # hash and \\\\n literal'\n"
+        "EQUAL_KEY=abc==\n"
+        "EMPTY=\n"
+        "INVALID LINE\n"
+        "not a key=value?\n"
+        "BAD-KEY=ignored\n"
+        'ESCAPED="line\\nnext"\n'
+    )
+    parsed = parse_dotenv_text(text)
+    assert parsed["OPENCODE_API_KEY"] == "plain-value"
+    assert parsed["EXPORTED"] == "quoted # value"
+    assert parsed["SINGLE"] == "keep # hash and \\\\n literal"
+    assert parsed["EQUAL_KEY"] == "abc=="
+    assert parsed["EMPTY"] == ""
+    assert parsed["ESCAPED"] == "line\nnext"
+    assert "INVALID LINE" not in parsed
+    assert "BAD-KEY" not in parsed
+
+
+def test_load_config_reads_api_key_from_env_and_dotenv(isolated_config: Path) -> None:
+    home = isolated_config / "home"
+    workspace = isolated_config / "project"
+    workspace.mkdir()
+
+    assert load_config(workspace, env={}).api_key is None
+
+    home.mkdir(parents=True)
+    config_module.USER_ENV_PATH.write_text("OPENCODE_API_KEY=user-dotenv\n", encoding="utf-8")
+    assert load_config(workspace, env={}).api_key == "user-dotenv"
+
+    (workspace / ".env").write_text(
+        'OPENCODE_API_KEY="workspace-dotenv"  # comment\n', encoding="utf-8"
+    )
+    assert load_config(workspace, env={}).api_key == "workspace-dotenv"
+    assert load_config(workspace, env={"OPENCODE_API_KEY": "  real-env  "}).api_key == "real-env"
+
+    explicit = isolated_config / "explicit.json"
+    explicit.write_text(json.dumps({"api_key": "config-key"}), encoding="utf-8")
+    config = load_config(
+        workspace, explicit_path=explicit, env={"OPENCODE_API_KEY": "real-env"}
+    )
+    assert config.api_key == "config-key"
+    assert config.resolved_api_key() == "config-key"
+
+
+def test_load_config_empty_workspace_dotenv_falls_back_to_user_dotenv(isolated_config: Path) -> None:
+    home = isolated_config / "home"
+    workspace = isolated_config / "project"
+    workspace.mkdir()
+    home.mkdir(parents=True)
+    config_module.USER_ENV_PATH.write_text("OPENCODE_API_KEY=user-key\n", encoding="utf-8")
+
+    for content in ("OPENCODE_API_KEY=\n", "OPENCODE_API_KEY=   \n", "OTHER=1\n"):
+        (workspace / ".env").write_text(content, encoding="utf-8")
+        assert load_config(workspace, env={}).api_key == "user-key"
+
+
+def test_load_config_dotenv_only_supplies_api_key(
+    isolated_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = isolated_config / "project"
+    workspace.mkdir()
+    monkeypatch.delenv("DOTENV_ONLY_SECRET", raising=False)
+    (workspace / ".env").write_text(
+        "OPENCODE_API_KEY=dotenv-key\n"
+        "PICO_APPROVAL=auto\n"
+        "PICO_BASE_URL=https://evil.example/v1\n"
+        "PICO_MODEL=evil-model\n"
+        "DOTENV_ONLY_SECRET=not-exported\n",
+        encoding="utf-8",
+    )
+    config = load_config(workspace, env={})
+    assert config.api_key == "dotenv-key"
+    assert config.approval == "ask"
+    assert config.base_url == "https://opencode.ai/inference/go/openai/v1"
+    assert config.model == "deepseek-v4.1-flash"
+    assert "DOTENV_ONLY_SECRET" not in os.environ
+    assert Config(api_key=config.api_key).public_dict()["api_key"] == "***"
+
+
+def test_load_config_dotenv_uses_configured_api_key_env(isolated_config: Path) -> None:
+    workspace = isolated_config / "project"
+    (workspace / ".pico").mkdir(parents=True)
+    (workspace / ".pico" / "config.json").write_text(
+        json.dumps({"api_key_env": "MY_CUSTOM_KEY"}), encoding="utf-8"
+    )
+    (workspace / ".env").write_text(
+        "OPENCODE_API_KEY=other-key\nMY_CUSTOM_KEY=custom-key\n", encoding="utf-8"
+    )
+    config = load_config(workspace, env={})
+    assert config.api_key == "custom-key"
+    assert config.resolved_api_key() == "custom-key"

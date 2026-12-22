@@ -15,6 +15,26 @@ from .permissions import ApprovalDecision, ApprovalRequest
 from .planner import Plan
 
 
+def can_encode(text: str, encoding: str | None) -> bool:
+    """Return True when ``text`` can be written with the stream's encoding."""
+    try:
+        text.encode(encoding or "utf-8")
+        return True
+    except (UnicodeEncodeError, LookupError):
+        return False
+
+
+def safe_text(text: str, encoding: str | None) -> str:
+    """Replace characters the output stream cannot encode instead of crashing."""
+    if not text or can_encode(text, encoding):
+        return text
+    target = encoding or "utf-8"
+    try:
+        return text.encode(target, errors="replace").decode(target, errors="replace")
+    except LookupError:
+        return text.encode("utf-8", errors="replace").decode("utf-8", errors="replace")
+
+
 class NullUI:
     """No-op UI used in tests or embedded runs."""
 
@@ -87,6 +107,8 @@ class RichUI:
         self.console = console or Console(highlight=False)
         self.show_reasoning = show_reasoning
         self.stdin = stdin if stdin is not None else sys.stdin
+        self._encoding = getattr(self.console.file, "encoding", None) or "utf-8"
+        self._box = box.ROUNDED if can_encode("╭─╮│╰╯", self._encoding) else box.ASCII
         self._reasoning_open = False
         self._reasoning_last = ""
         self._text_open = False
@@ -95,17 +117,15 @@ class RichUI:
 
     # ------------------------------------------------------------------ helpers
     def _icon(self, preferred: str, fallback: str) -> str:
-        encoding = getattr(self.console.file, "encoding", None) or "utf-8"
-        try:
-            preferred.encode(encoding)
-            return preferred
-        except (UnicodeEncodeError, LookupError, AttributeError):
-            return fallback
+        return preferred if can_encode(preferred, self._encoding) else fallback
+
+    def _safe(self, text: str) -> str:
+        return safe_text(text, self._encoding)
 
     def _write(self, text: str, style: str = "") -> None:
         if not text:
             return
-        self.console.print(Text(text, style=style), end="", soft_wrap=True, highlight=False)
+        self.console.print(Text(self._safe(text), style=style), end="", soft_wrap=True, highlight=False)
         stream = getattr(self.console, "file", None)
         if stream is not None and hasattr(stream, "flush"):
             stream.flush()
@@ -170,7 +190,7 @@ class RichUI:
         icon = self._icon("↻", "~")
         self.console.print(
             Text(
-                f"{icon} Retry {attempt}/{retries_total} in {delay:.1f}s: {self._clip(reason, 160)}",
+                f"{icon} Retry {attempt}/{retries_total} in {delay:.1f}s: {self._safe(self._clip(reason, 160))}",
                 style="yellow",
             )
         )
@@ -197,21 +217,22 @@ class RichUI:
     def on_tool_start(self, name: str, args: dict[str, Any]) -> None:
         text = Text.assemble(
             (f"{self._icon('⚙', '*')} ", "cyan"),
-            (name, "bold cyan"),
+            (self._safe(name), "bold cyan"),
         )
         detail = self._describe_tool(name, args)
         if detail:
-            text.append(f"  {detail}", style="dim")
+            text.append(f"  {self._safe(detail)}", style="dim")
         self.console.print(text)
 
     def on_tool_end(self, name: str, ok: bool, summary: str, duration: float) -> None:
         icon = self._icon("✓", "+") if ok else self._icon("✗", "x")
+        arrow = self._icon("↳", "->")
         text = Text.assemble(
-            ("  ↳ ", "dim"),
+            (f"  {arrow} ", "dim"),
             (f"{icon} ", "green" if ok else "red"),
         )
         if summary:
-            text.append(self._clip(summary, 110), style="" if ok else "red")
+            text.append(self._safe(self._clip(summary, 110)), style="" if ok else "red")
         text.append(f"  ({duration:.2f}s)", style="dim")
         self.console.print(text)
 
@@ -231,30 +252,30 @@ class RichUI:
         grid.add_column(style="bold cyan", no_wrap=True)
         grid.add_column(overflow="fold")
         for label, value in rows:
-            grid.add_row(label, Text(value))
+            grid.add_row(self._safe(label), Text(self._safe(value)))
         panel = Panel(
             grid,
-            title=Text(title, style="bold"),
-            subtitle=Text(subtitle, style="dim"),
+            title=Text(self._safe(title), style="bold"),
+            subtitle=Text(self._safe(subtitle), style="dim"),
             title_align="left",
             subtitle_align="left",
             border_style="cyan",
-            box=box.ROUNDED,
+            box=self._box,
             padding=(1, 2),
         )
         self.console.print(panel)
         if footer:
-            self.console.print(Text(footer, style="dim"))
+            self.console.print(Text(self._safe(footer), style="dim"))
 
     def print_kv(self, rows: list[tuple[str, str]], *, title: str | None = None) -> None:
         grid = Table.grid(padding=(0, 2))
         grid.add_column(style="bold cyan", no_wrap=True)
         grid.add_column(overflow="fold")
         for label, value in rows:
-            grid.add_row(label, Text(value))
+            grid.add_row(self._safe(label), Text(self._safe(value)))
         if title:
             self.console.print()
-            self.console.print(Text(title, style="bold"))
+            self.console.print(Text(self._safe(title), style="bold"))
         self.console.print(grid)
         if title:
             self.console.print()
@@ -267,22 +288,23 @@ class RichUI:
         grid.add_column(width=2, no_wrap=True)
         grid.add_column(overflow="fold")
         for item in plan.items:
+            content = self._safe(item.content)
             if item.status == "completed":
                 icon = self._icon("✔", "v")
-                grid.add_row(Text(icon, style="green"), Text(item.content, style="dim"))
+                grid.add_row(Text(icon, style="green"), Text(content, style="dim"))
             elif item.status == "in_progress":
                 icon = self._icon("◐", "~")
-                grid.add_row(Text(icon, style="bold yellow"), Text(item.content, style="bold"))
+                grid.add_row(Text(icon, style="bold yellow"), Text(content, style="bold"))
             else:
                 icon = self._icon("○", "-")
-                grid.add_row(Text(icon, style="dim"), Text(item.content))
+                grid.add_row(Text(icon, style="dim"), Text(content))
         all_done = plan.total > 0 and plan.completed == plan.total
         panel = Panel(
             grid,
             title=Text(f"Todos  {plan.completed}/{plan.total} completed", style="bold"),
             title_align="left",
             border_style="green" if all_done else "blue",
-            box=box.ROUNDED,
+            box=self._box,
             padding=(0, 1),
         )
         self.console.print(panel)
@@ -290,7 +312,7 @@ class RichUI:
     def render_approval(self, request: ApprovalRequest) -> None:
         body = Text()
         if request.target:
-            body.append(request.target, style="bold")
+            body.append(self._safe(request.target), style="bold")
         preview_lines = request.preview.splitlines() if request.preview else []
         max_lines = 80
         if preview_lines:
@@ -307,15 +329,17 @@ class RichUI:
                     style = "red"
                 else:
                     style = ""
-                body.append(line + "\n", style=style)
+                body.append(self._safe(line) + "\n", style=style)
             if len(preview_lines) > max_lines:
                 body.append(f"... ({len(preview_lines) - max_lines} more lines)\n", style="dim")
+        separator = self._icon("·", "-")
+        title = self._safe(f"Approval needed {separator} {request.action}")
         panel = Panel(
             body,
-            title=Text(f"Approval needed · {request.action}", style="bold yellow"),
+            title=Text(title, style="bold yellow"),
             title_align="left",
             border_style="yellow",
-            box=box.ROUNDED,
+            box=self._box,
             padding=(0, 1),
         )
         self.console.print(panel)
@@ -347,21 +371,21 @@ class RichUI:
 
     # ------------------------------------------------------------------ messages
     def info(self, text: str) -> None:
-        self.console.print(Text(text, style="dim"))
+        self.console.print(Text(self._safe(text), style="dim"))
 
     def warn(self, text: str) -> None:
-        self.console.print(Text.assemble(("! ", "bold yellow"), (text, "yellow")))
+        self.console.print(Text.assemble(("! ", "bold yellow"), (self._safe(text), "yellow")))
 
     def error(self, message: str, hint: str | None = None) -> None:
-        body = Text(message, style="red")
+        body = Text(self._safe(message), style="red")
         if hint:
-            body.append("\n\n" + hint, style="dim")
+            body.append("\n\n" + self._safe(hint), style="dim")
         panel = Panel(
             body,
             title="Error",
             title_align="left",
             border_style="red",
-            box=box.ROUNDED,
+            box=self._box,
             padding=(0, 1),
         )
         self.console.print(panel)
@@ -380,4 +404,5 @@ class RichUI:
         parts = [f"{steps} step{'s' if steps != 1 else ''}", f"{elapsed:.1f}s"]
         if prompt_tokens or completion_tokens:
             parts.append(f"{prompt_tokens:,} in / {completion_tokens:,} out")
-        self.console.print(Text("  " + " · ".join(parts), style="dim"))
+        separator = self._icon("·", "-")
+        self.console.print(Text("  " + f" {separator} ".join(parts), style="dim"))

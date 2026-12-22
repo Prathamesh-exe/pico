@@ -13,4 +13,6 @@ build/
 # Local state and secrets
 .pico/
 .env
+.env.*
+!.env.example
 history

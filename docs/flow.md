@@ -18,6 +18,7 @@ pico/
 ├── pyproject.toml              # Package metadata, dependencies, dev group, `pico` script
 ├── uv.lock                     # Locked dependency graph (managed by uv)
 ├── pico.example.json           # Example configuration with every field
+├── .env.example                # Template for the gitignored .env (API key only)
 ├── PICO.md                     # Instructions Pico loads when working on this repo
 ├── README.md                   # User-facing overview and quick start
 ├── .gitignore                  # Ignores .venv, caches, local .pico config, env files
@@ -130,7 +131,9 @@ Unknown keys, bad JSON, wrong types, invalid URLs, or invalid ranges raise `Conf
 
 ### 4. API key check
 
-`config.resolved_api_key()` checks `config.api_key` first, then the environment variable named by `api_key_env` (default `OPENCODE_API_KEY`). If neither is set, Pico prints an "OpenCode API key required" panel with PowerShell, bash, and persistence instructions and exits `2`. No network call is made yet.
+During `load_config`, the API key is resolved once (first non-empty wins): explicit `config.api_key` from config files, then the real environment variable named by `api_key_env` (default `OPENCODE_API_KEY`), then `<workspace>/.env`, then `~/.config/pico/.env`. The value is stored in memory on `config.api_key`. Empty `.env` values count as unset, so a blank workspace entry falls through to the user-level `.env`.
+
+Only the variable named by `api_key_env` is read from `.env`; `PICO_*` settings and other values there are ignored and never merged into `os.environ`. This prevents a repository's `.env` from changing the base URL or approval policy. If no source yields a key, Pico prints an "OpenCode API key required" panel with `.env` and environment setup instructions and exits `2`. No network call is made yet.
 
 ### 5. Workspace scan
 
@@ -283,6 +286,10 @@ If the model keeps calling tools until `max_steps` (30 by default) is reached, P
   - planning: `on_todos_updated`;
   - turn end: `turn_summary`.
 - **Errors** are separated: configuration errors stop startup (`2`); model errors use `LLMError` with hints (retried when safe); tool errors are values returned to the model; plan validation errors become `ToolError`s; unexpected tool exceptions become tool results with `summary="tool failed"` so the loop can recover.
+
+### Terminal output safety
+
+`RichUI` reads the output stream encoding and passes dynamic text through `safe_text` before rendering, so Unicode from model output, paths, or diffs cannot crash a legacy Windows/cp1252 console. When the stream cannot encode the preferred glyphs or rounded box characters, icons fall back to ASCII (`*`, `+`, `x`, `->`) and panels use `box.ASCII`. The `prompt_toolkit` style uses only valid color names (`ansigreen`, `ansiyellow`, `#1f2937`, `#9ca3af`). `pico._startup_error` applies the same sanitization for early errors. Regression tests cover a strict cp1252 buffer and prompt-style construction.
 
 ## Startup, one-shot, and exit codes at a glance
 

@@ -27,7 +27,7 @@ from pico_core.llm import create_provider
 from pico_core.permissions import InteractiveApprover, PermissionManager
 from pico_core.repl import run_repl
 from pico_core.tools import build_default_registry
-from pico_core.ui import RichUI
+from pico_core.ui import RichUI, can_encode, safe_text
 
 PROVIDER_LABELS = {
     "opencode-go": "OpenCode Go",
@@ -88,16 +88,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _startup_error(message: str, hint: str | None = None, *, title: str = "Error") -> None:
     console = Console(stderr=True, highlight=False)
-    body = Text(message, style="red")
+    encoding = getattr(console.file, "encoding", None) or "utf-8"
+    body = Text(safe_text(message, encoding), style="red")
     if hint:
-        body.append("\n\n" + hint, style="dim")
+        body.append("\n\n" + safe_text(hint, encoding), style="dim")
     console.print(
         Panel(
             body,
             title=title,
             title_align="left",
             border_style="red",
-            box=box.ROUNDED,
+            box=box.ROUNDED if can_encode("╭─╮│╰╯", encoding) else box.ASCII,
             padding=(0, 1),
         )
     )
@@ -127,15 +128,15 @@ def _pretty_path(path: Path) -> str:
 def _missing_key_message(config: Config) -> tuple[str, str]:
     message = f"No OpenCode API key found for {config.model}."
     hint = (
-        "Create an API key at https://opencode.ai/console -> API keys, then expose it "
-        f"as {config.api_key_env}:\n\n"
+        "Create an API key at https://opencode.ai/console -> API keys, then add it to a .env file:\n\n"
+        f"  <workspace>\\.env  (or ~/.config/pico/.env to use it in every project)\n"
+        f"  {config.api_key_env}=oc_sk_...\n\n"
+        "Workspace .env is checked first, then ~/.config/pico/.env. A real environment variable overrides both:\n"
         f'  PowerShell:  $env:{config.api_key_env} = "oc_sk_..."\n'
         f'  bash/zsh:    export {config.api_key_env}="oc_sk_..."\n\n'
-        f'  Persist on Windows:  setx {config.api_key_env} "oc_sk_..."\n\n'
-        "DeepSeek V4.1 Flash 1214 is included with an OpenCode Go subscription (or use a "
-        "pay-as-you-go key with --base-url https://opencode.ai/inference/openai/v1).\n"
-        "You can also put \"api_key\" in ~/.config/pico/config.json, but environment "
-        "variables are safer."
+        "Only the API key is read from .env; .env is gitignored and PICO_* settings in it are ignored.\n"
+        "DeepSeek V4.1 Flash 1214 is included with an OpenCode Go subscription (or use a pay-as-you-go key with "
+        "--base-url https://opencode.ai/inference/openai/v1)."
     )
     return message, hint
 

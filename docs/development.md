@@ -62,17 +62,17 @@ uv run pico                          # interactive, via editable install
 $env:PICO_DEBUG = "1"; uv run python pico.py "..."   # tracebacks for unexpected errors
 ```
 
-The CLI requires `OPENCODE_API_KEY` (or `api_key` in config) before it will start. For a no-network sanity check without a real key:
+The CLI requires an API key before it will start. The key comes from config `api_key`, a real environment variable named by `api_key_env` (default `OPENCODE_API_KEY`), `<workspace>/.env`, or `~/.config/pico/.env`. For a no-network sanity check without a real key:
 
 ```powershell
 $env:OPENCODE_API_KEY = "dummy"; uv run python pico.py --check
 ```
 
-`--check` never calls the API; it only validates configuration and prints the resolved values.
+`--check` never calls the API; it only validates configuration and prints the resolved values. Test runs isolate `HOME`/`USERPROFILE`, so a developer's real `.env` or environment key never leaks into tests.
 
 ## Test suite
 
-All tests are offline and deterministic. No real OpenCode requests are made, and no real API key is needed. The suite currently has **138 tests**.
+All tests are offline and deterministic. No real OpenCode requests are made, and no real API key is needed. The suite currently has **147 tests**.
 
 ```powershell
 uv run pytest -q                      # all tests
@@ -84,7 +84,7 @@ uv run pytest -vv                     # verbose failures
 | File | Covers |
 | --- | --- |
 | `tests/helpers.py` | Shared fakes: `FakeUI`, `FakeProvider`, `ScriptedApprover`, `RecordingApprover`, `make_config`, `make_ctx`, `make_response`, `make_call`. |
-| `tests/test_config.py` | Defaults, key resolution, normalization, invalid values, all file/env/override precedence, strict-file errors, key masking. |
+| `tests/test_config.py` | Defaults, key resolution (env, workspace/user `.env`, config), dotenv parsing and isolation, normalization, invalid values, all file/env/override precedence, strict-file errors, key masking. |
 | `tests/test_planner.py` | Todo validation, atomic failures, in-progress normalization, progress, feedback, clearing. |
 | `tests/test_codebase.py` | `.gitignore` (root + nested + negation), default skipped dirs, extra ignores, sorting/limits, `PICO.md`, truncation, binary detection. |
 | `tests/test_context_permissions.py` | Approval decisions/grants/policies, system prompt sections (`PICO.md`, snapshot, todos, Plan mode), message serialization, token estimate, turn grouping, tool-output clipping, turn dropping, protocol validity, `/clear`-equivalent reset. |
@@ -92,14 +92,14 @@ uv run pytest -vv                     # verbose failures
 | `tests/test_tools_shell_plan.py` | `run_shell` success/cwd, non-zero exit + stderr, denial, API-key stripping, timeout, argument validation; `update_plan` updates/validation. |
 | `tests/test_llm.py` | Headers/payload/session rotation, SSE text+reasoning+usage, comments, no `[DONE]` with finish reason, fragmented and invalid tool calls, non-stream JSON, every retry path and no-retry-after-output rule, error hints, unknown provider. |
 | `tests/test_agent.py` | Plain turn streaming, tool loop, multiple tool calls, approvals/session grants/auto, Plan mode filtering and blocking, todo progress, unknown/invalid tools, unexpected tool exceptions, `max_steps`, length warning, cancellation during tools/streaming with transcript repair, `LLMError` propagation, reset. |
-| `tests/test_repl_ui.py` | Rich streaming output, hidden reasoning, tool/retry/banner/error/todo/approval rendering, approval prompt inputs and non-TTY denial, slash commands, `_run_turn` error/cancel handling. |
-| `tests/test_e2e.py` | Real `pico.py` subprocess against a local `ThreadingHTTPServer`: one-shot write tool + `PICO.md` + headers/payload, Plan mode todo loop, `--check` with project config and missing key, retry display. |
+| `tests/test_repl_ui.py` | Rich streaming output, hidden reasoning, tool/retry/banner/error/todo/approval rendering, cp1252 fallback encoding, valid prompt style, approval prompt inputs and non-TTY denial, slash commands, `_run_turn` error/cancel handling. |
+| `tests/test_e2e.py` | Real `pico.py` subprocess against a local `ThreadingHTTPServer`: one-shot write tool + `PICO.md` + headers/payload, Plan mode todo loop, `--check` with project config, `.env` key loading, missing key, retry display. |
 
 ### End-to-end test design
 
 `tests/test_e2e.py` starts a local HTTP server on `127.0.0.1` with port `0` (random free port) in a daemon thread. Each request's body and headers are recorded; scripted responses are raw SSE byte streams (or `(status, headers, body)` tuples for error tests). Pico runs as a subprocess with:
 
-- `HOME` and `USERPROFILE` pointed at a temporary directory, isolating user config and history;
+- `HOME` and `USERPROFILE` pointed at a temporary directory, isolating user config, user `.env`, and history;
 - all inherited `PICO_*`, `OPENCODE_API_KEY`, and proxy variables removed;
 - `OPENCODE_API_KEY=test-key` unless the test checks the missing-key path;
 - `NO_PROXY=127.0.0.1,localhost`, `PYTHONIOENCODING=utf-8`, `NO_COLOR=1`, and a wide `COLUMNS` so Rich output is easy to assert.
@@ -110,15 +110,16 @@ For interactive/manual checks that the automated tests cannot cover (real prompt
 
 ```powershell
 mkdir $env:TEMP\pico-demo; cd $env:TEMP\pico-demo
-$env:OPENCODE_API_KEY = "oc_sk_..."
+# put OPENCODE_API_KEY=oc_sk_... in .env, or set it in the environment
 pico --check
 pico
 ```
 
 ## Manual API smoke test (uses your key)
 
+Create `.env` in the current workspace (or put it in `~/.config/pico/.env`) with `OPENCODE_API_KEY=oc_sk_...`, then:
+
 ```powershell
-$env:OPENCODE_API_KEY = "oc_sk_..."
 uv run python pico.py --check
 uv run python pico.py "Reply with exactly: PONG"
 uv run python pico.py --plan "Propose a tiny improvement to this repository"

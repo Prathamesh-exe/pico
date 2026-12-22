@@ -1,6 +1,6 @@
 # PICO.md
 
-Agent instructions for this repository. `PICO.md` is Pico's equivalent of `AGENTS.md` / `CLAUDE.md`: Pico loads it into the system prompt when running here. Read it before changing code.
+Agent instructions for this repository.
 
 ## Conversational style
 
@@ -19,7 +19,7 @@ uv sync                              # create/update .venv from pyproject.toml +
 uv run pytest -q                     # full offline test suite; run before finishing
 uv run pytest tests/test_agent.py -q # one module
 uv run python pico.py --help         # run from source
-uv run python pico.py --check        # validate config/key without network (needs a non-empty key or dummy)
+uv run python pico.py --check        # validate config/key without network (key from config, env, or .env)
 uv run python -m compileall -q pico.py pico_core
 uv run pico                          # run via editable entry point
 uv tool install --editable . --force # refresh global `pico` command after entry-point changes
@@ -28,7 +28,7 @@ uv add --dev <package>               # dev dependency
 ```
 
 - Tests must stay offline and deterministic. Use `httpx.MockTransport` or the local mock server in `tests/test_e2e.py`; never call a real model API from tests.
-- A live smoke test needs the user's `OPENCODE_API_KEY`; only run one when asked. `--check` never calls the API.
+- A live smoke test needs the user's API key (from `.env` or the environment); only run one when asked. `--check` never calls the API.
 - Use PowerShell syntax for shell commands on Windows (the development host); keep code and tests portable to Linux/macOS.
 - Write ad-hoc scripts to a temp file, run them, and remove them when done.
 
@@ -55,6 +55,7 @@ uv add --dev <package>               # dev dependency
 - Keep dependencies minimal (`httpx`, `pathspec`, `prompt-toolkit`, `rich`; dev `pytest`). Prefer stdlib/existing packages; add via `uv add` and include `uv.lock` in the same change.
 - Keep session state on `Agent`, `ContextManager`, `Plan`, and the provider. No module-level mutable caches. Do not add speculative modes, options, or layers; follow existing patterns first.
 - Comments and docstrings explain non-obvious constraints or why; do not narrate the next line.
+- API key resolution at config load: explicit config `api_key` > real env var named by `api_key_env` (default `OPENCODE_API_KEY`) > `<workspace>/.env` > `~/.config/pico/.env`; empty values fall through. `.env` supplies only that key variable and is never merged into `os.environ` or allowed to set `PICO_*`/other settings. `.env` is gitignored; commit only `.env.example`.
 - Never print, log, or commit API keys. Never bypass approvals, path checks, or Plan-mode restrictions.
 
 ## Agent invariants
@@ -69,10 +70,12 @@ uv add --dev <package>               # dev dependency
 8. **Shell tool:** commands run in the workspace with stdin closed, timeout enforced, and process tree killed on timeout/Ctrl+C. On Windows use PowerShell `-EncodedCommand` plus the `if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }` guard. Strip the configured API key env vars from child processes.
 9. **API compatibility:** keep the Chat Completions request shape, streaming tool-call assembly, `reasoning_content` round-tripping for DeepSeek, `User-Agent: pico/<version>`, and a per-conversation `x-opencode-session` rotated by `new_session()`.
 10. **Todos:** `update_plan` replaces atomically, caps at 30 items of 240 characters, and keeps only one `in_progress`.
+11. **Terminal encoding:** sanitize dynamic UI text with `safe_text` and put every non-ASCII glyph behind `_icon` with an ASCII fallback; panels use `self._box` (ASCII when the stream encoding cannot represent rounded corners). `prompt_toolkit` style colors must be valid names (`ansigreen`, `ansiyellow`, not `ansigold`).
 
 ## Testing
 
-- `uv run pytest -q` must pass (138 tests currently). Add a regression test for every bug fix; never weaken assertions or skip tests to make a change pass.
+- `uv run pytest -q` must pass (147 tests currently). Add a regression test for every bug fix; never weaken assertions or skip tests to make a change pass.
+- Key/dotenv tests: parser quotes/comments, env > workspace `.env` > user `.env` > config precedence, empty workspace value falls through, `PICO_*`/other values in `.env` ignored and not exported, missing key exits cleanly.
 - Unit tests use `tests/helpers.py` fakes (`FakeUI`, `FakeProvider`, scripted approvers); transport tests use `httpx.MockTransport` with injected sleep. `tests/test_e2e.py` runs `pico.py` as a subprocess against a local `ThreadingHTTPServer` with isolated `HOME`/`USERPROFILE`, no proxies, and a dummy key.
 - E2E tests assert request headers/payloads and terminal behavior, not colours or timing.
 - New tool: handler, schema, registration in `build_default_registry()`, tests for success, validation, outside-workspace paths, approval denial, and Plan-mode availability; update `docs/tools.md`.

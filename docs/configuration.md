@@ -28,7 +28,7 @@ TypeScript-style view of the full schema is in [`pico.example.json`](../pico.exa
 | `provider` | string | `"opencode-go"` | `opencode-go` or `openai-compatible`. Both use the same OpenAI-compatible streaming client; `openai-compatible` is intended for custom gateways/local servers. |
 | `model` | string | `"deepseek-v4.1-flash"` | Model ID sent to the API. The default is DeepSeek V4.1 Flash 1214. |
 | `base_url` | string | `"https://opencode.ai/inference/go/openai/v1"` | API root; Pico posts to `<base_url>/chat/completions`. Must be `http(s)` with a host; trailing slashes are stripped. |
-| `api_key_env` | string | `"OPENCODE_API_KEY"` | Name of the environment variable that holds the API key. |
+| `api_key_env` | string | `"OPENCODE_API_KEY"` | Name of the environment/.env variable that holds the API key. |
 | `api_key` | string \| null | `null` | Optional inline key fallback. Trimmed; blank becomes `null`. Prefer the environment variable. Masked as `"***"` in `Config.public_dict()`. |
 | `reasoning_effort` | string \| null | `"high"` | Sent as `reasoning_effort`. Allowed: `low`, `medium`, `high`, `max`; `none`/`off`/`false`/empty/`null` omit the field. DeepSeek V4.1 Flash 1214 supports `low`, `high`, `max`. |
 | `max_tokens` | integer ≥ 1 | `16384` | Output token ceiling per response. On reasoning models this includes reasoning tokens, so keep it generous enough for thinking + answer. |
@@ -84,12 +84,30 @@ Environment overrides are read after config files and before CLI flags. A variab
 
 ### API key resolution
 
-The model API key is resolved at request time in this order:
+The model API key is resolved once during config loading, in this order (first non-empty value wins):
 
-1. `config.api_key` (from a config file or CLI/config override; no CLI flag exists);
-2. the environment variable whose name is in `config.api_key_env` — default `OPENCODE_API_KEY`.
+1. `config.api_key` (from a config file or override; no CLI flag exists);
+2. the real process environment variable named by `config.api_key_env` (default `OPENCODE_API_KEY`);
+3. `<workspace>/.env`, variable `config.api_key_env`;
+4. `~/.config/pico/.env`, variable `config.api_key_env`.
 
-At startup, if neither is set, Pico prints the "OpenCode API key required" panel with setup commands and exits `2`. The key is never written into the config or shown in UI; `Config.public_dict()` masks it as `"***"`.
+The resolved value is kept in memory on `config.api_key`. Restart Pico after editing a `.env` file since lookup happens at startup. At startup, if no source yields a key, Pico prints the "OpenCode API key required" panel with setup commands and exits `2`. The key is never written back to config files or shown in the UI; `Config.public_dict()` masks it as `"***"`.
+
+### `.env` files
+
+`.env` is intended for local secrets, especially `OPENCODE_API_KEY` (copy `.env.example` to `.env`):
+
+```dotenv
+# <workspace>/.env or ~/.config/pico/.env
+OPENCODE_API_KEY=oc_sk_...
+```
+
+- Parsing is intentionally small: `KEY=VALUE` lines, blank lines and `#` comments, optional `export `, single/double-quoted values (double quotes support `\n`, `\r`, `\t`, `\"`, `\\`), and inline `#` comments after unquoted or quoted values. Malformed lines are ignored. Values may contain `=` (for example `abc==`).
+- Empty values are treated as unset, so a blank `OPENCODE_API_KEY=` in a workspace `.env` falls through to `~/.config/pico/.env`.
+- Workspace `.env` takes precedence over `~/.config/pico/.env`; a real environment variable takes precedence over both; config `api_key` takes precedence over everything.
+- **Only the API key variable named by `api_key_env` is read from `.env`.** Other values are not applied and `.env` is never merged into `os.environ`. In particular, `PICO_*` settings in `.env` are ignored, so a repository's `.env` cannot silently change the base URL, model, or approval policy. Use config files, real environment variables, or CLI flags for those settings.
+- `.env` is gitignored (`.env.*` too, except `.env.example`). Commit `.env.example`, never `.env`.
+- Because `.env` is not injected into the process environment, approved `run_shell` commands do not inherit values from it; they only see the inherited environment minus the API key variable names.
 
 The environment variables `PICO_DEBUG` and `PICO_HISTORY` are runtime controls, not `Config` fields:
 

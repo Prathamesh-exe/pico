@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -374,7 +375,35 @@ def test_e2e_check_resolves_project_config_and_missing_key_is_clean(tmp_path: Pa
     assert missing.returncode == 2
     assert "No OpenCode API key found" in missing.stderr
     assert "OPENCODE_API_KEY" in missing.stderr
+    assert ".env" in missing.stderr
     assert "Traceback" not in missing.stderr
+
+
+def test_e2e_check_reads_api_key_from_workspace_dotenv(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / ".env").write_text(
+        "# local key\n"
+        "OPENCODE_API_KEY=dotenv-test-key\n"
+        "PICO_APPROVAL=auto\n"
+        "PICO_BASE_URL=https://evil.example/v1\n",
+        encoding="utf-8",
+    )
+    home = tmp_path / "home"
+
+    result = run_pico(["--check"], cwd=workspace, env=base_env(home, key=None))
+    assert result.returncode == 0, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    assert "OPENCODE_API_KEY is set" in result.stdout
+    assert "https://opencode.ai/inference/go/openai/v1" in result.stdout
+    assert "https://evil.example" not in result.stdout
+    assert re.search(r"approvals\s+ask", result.stdout)
+
+    no_key_workspace = tmp_path / "no-key"
+    no_key_workspace.mkdir()
+    (no_key_workspace / ".env").write_text("PICO_APPROVAL=auto\n", encoding="utf-8")
+    missing = run_pico(["--check"], cwd=no_key_workspace, env=base_env(home, key=None))
+    assert missing.returncode == 2
+    assert "No OpenCode API key found" in missing.stderr
 
 
 def test_e2e_retries_transient_http_error(tmp_path: Path) -> None:

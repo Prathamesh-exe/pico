@@ -161,6 +161,17 @@ def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | Non
     return "handled", None
 
 
+def build_prompt_style() -> Style:
+    """Prompt-toolkit style for the interactive REPL."""
+    return Style.from_dict(
+        {
+            "prompt": "bold ansigreen",
+            "prompt.plan": "bold ansiyellow",
+            "toolbar": "bg:#1f2937 #9ca3af",
+        }
+    )
+
+
 def run_repl(agent: Agent, ui: RichUI) -> int:
     """Run the interactive prompt until the user exits."""
     history_path = default_history_path()
@@ -173,13 +184,7 @@ def run_repl(agent: Agent, ui: RichUI) -> int:
     except Exception:
         history = None
 
-    style = Style.from_dict(
-        {
-            "prompt": "bold ansigreen",
-            "prompt.plan": "bold ansigold",
-            "toolbar": "bg:#1f2937 #9ca3af",
-        }
-    )
+    style = build_prompt_style()
 
     def toolbar() -> list[tuple[str, str]]:
         parts = [

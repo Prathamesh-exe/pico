@@ -52,11 +52,12 @@ Requires [uv](https://docs.astral.sh/uv/) and an OpenCode API key from [opencode
 cd C:\Users\admin\Desktop\work\dev\pico
 uv sync
 uv tool install --editable .
-$env:OPENCODE_API_KEY = "oc_sk_..."
+# create .env from .env.example and set OPENCODE_API_KEY=oc_sk_... in it
+pico --check
 pico
 ```
 
-Make sure `uv tool dir --bin` is on your `PATH`. To persist the key on Windows, use `setx OPENCODE_API_KEY "oc_sk_..."` and open a new terminal (bash/zsh: `export OPENCODE_API_KEY="oc_sk_..."`).
+Make sure `uv tool dir --bin` is on your `PATH`. Pico reads the key from the workspace `.env` first, then `~/.config/pico/.env`; a real `OPENCODE_API_KEY` environment variable overrides both. `.env` is gitignored. Only the API key is read from `.env`; `PICO_*` settings there are ignored.
 
 The default model needs an OpenCode Go subscription. For pay-as-you-go, pass `--base-url https://opencode.ai/inference/openai/v1`.
 
@@ -140,7 +141,7 @@ Full field, env, and CLI reference: [`docs/configuration.md`](docs/configuration
 
 ```powershell
 uv sync
-uv run pytest -q          # 138 offline tests, including end-to-end subprocess runs
+uv run pytest -q          # 147 offline tests, including end-to-end subprocess runs
 uv run python pico.py --help
 uv tool install --editable . --force   # refresh the global `pico` command
 ```
@@ -150,4 +151,4 @@ uv tool install --editable . --force   # refresh the global `pico` command
 - UTF-8 text files up to 2 MB for reads/searches; no image/PDF input.
 - File tools are confined to the workspace; `run_shell` runs approved commands with your user privileges.
 - Tool calls run sequentially. Context trimming is deterministic (no summary model call).
-- API keys come only from the environment variable named by `api_key_env` or config `api_key`; missing keys exit with setup instructions.
+- API keys resolve from config `api_key`, environment, workspace `.env`, or `~/.config/pico/.env`; missing keys exit with setup instructions.
