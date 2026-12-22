@@ -48,14 +48,14 @@ I'll add the validation and verify it with pytest.
 | **Agent core** | Streaming tool-calling loop, max-step termination, transcript-safe cancellation, retries with backoff. |
 | **LLM integration** | `LLMProvider` abstraction + OpenAI-compatible streaming client preconfigured for OpenCode Go (`https://opencode.ai/inference/go/openai/v1`) and `deepseek-v4.1-flash`. |
 | **Tools** | `read_file`, `write_file`, `edit_file`, `search_files`, `list_dir`, `run_shell`, and `update_plan`. |
-| **Context** | Structured system prompt, chat history, startup project snapshot, `PICO.md` instructions, token-budget trimming. |
+| **Context** | Structured system prompt, chat history, startup project snapshot, `PICO.md` agent instructions, token-budget trimming. |
 | **Planning** | Read-only **Plan mode**, todo lists via `update_plan`, live todo panels, progress in the prompt toolbar. |
 | **Safety** | Human-in-the-loop approvals with diff previews, `ask`/`auto` policies, session grants, workspace path sandbox, API key stripped from shell commands. |
 | **Terminal UI** | Rich streaming output, dim reasoning stream, tool start/finish indicators, todo panels, status summaries, coloured prompt + bottom toolbar. |
 | **Codebase awareness** | Working-directory detection (`-C`/`--cwd`), `.gitignore` support (including nested `.gitignore` files), file discovery, binary detection, `PICO.md` loading. |
 | **Developer experience** | Interactive chat, one-shot prompts, slash commands, Ctrl+C handling, actionable error hints, JSON config file, `--check` diagnostics, `uv`-managed environment. |
 
-The project's own instructions live in [`PICO.md`](PICO.md). Any workspace you run Pico in can have its own `PICO.md`, which is loaded automatically into the system prompt.
+The project's own agent instructions live in [`PICO.md`](PICO.md) — Pico's equivalent of `CLAUDE.md` / `AGENTS.md`. Any workspace you run Pico in can have its own `PICO.md`, which is loaded automatically into the system prompt.
 
 ---
 
@@ -248,9 +248,11 @@ Common settings:
 
 Every field, environment variable, and CLI flag is documented in [`docs/configuration.md`](docs/configuration.md).
 
-### `PICO.md`
+### `PICO.md` (agent instructions)
 
-Place a `PICO.md` at the workspace root to give Pico project-specific instructions (conventions, test commands, architecture notes). Pico reads it at startup and embeds it in the system prompt with lower priority than safety and the user's request. It is not hot-reloaded; restart Pico after editing it.
+`PICO.md` is **for the coding agent**, not for users. It is Pico's equivalent of `CLAUDE.md` (Claude Code) or `AGENTS.md` (other coding agents): instructions, conventions, commands, and boundaries that an AI agent should follow while working in the repository.
+
+Place a `PICO.md` at the workspace root. Pico reads it at startup and embeds it in the system prompt with lower priority than safety, permissions, and the user's request. It is not hot-reloaded; restart Pico after editing it. A short example:
 
 ```markdown
 # PICO.md
@@ -258,9 +260,10 @@ Place a `PICO.md` at the workspace root to give Pico project-specific instructio
 - Run tests with `uv run pytest -q`.
 - Keep API handlers in `src/api/` and business logic in `src/core/`.
 - Never edit generated files under `src/generated/`.
+- Mutating operations need explicit user approval.
 ```
 
-The repository's own [`PICO.md`](PICO.md) is a complete working example.
+Pico recognizes `PICO.md` / `pico.md` / `Pico.md` (first match wins) and does not read `CLAUDE.md` or `AGENTS.md` automatically. The repository's own [`PICO.md`](PICO.md) is a complete working example.
 
 ---
 
@@ -373,7 +376,7 @@ See [`docs/development.md`](docs/development.md) for test layout, debugging tips
 
 ## Documentation
 
-- [`PICO.md`](PICO.md) — instructions Pico loads when working on its own repository.
+- [`PICO.md`](PICO.md) — agent instructions Pico loads when working on this repository (its `CLAUDE.md` / `AGENTS.md` equivalent).
 - [`docs/flow.md`](docs/flow.md) — whole flow, project structure, startup, request lifecycle, exit codes.
 - [`docs/agent-loop.md`](docs/agent-loop.md) — loop internals, streaming, retries, termination, cancellation.
 - [`docs/compaction.md`](docs/compaction.md) — system prompt, token budget, and context compaction.

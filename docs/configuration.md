@@ -272,14 +272,14 @@ pico --config .\pico.ci.json --approval auto "apply the formatter and run tests"
 
 ## PICO.md
 
-`PICO.md` (or `pico.md`) at the workspace root is not a configuration file, but it controls part of the system prompt:
+`PICO.md` (or `pico.md`) at the workspace root is not a configuration file. It is Pico's equivalent of `CLAUDE.md` / `AGENTS.md` — instructions written for the coding agent that controls part of the system prompt:
 
 - loaded once at startup, up to 24,000 characters; longer files are truncated with a notice;
 - embedded under `## Project instructions (PICO.md)` with a reminder that it is subordinate to safety, permissions, and the current request;
 - not hot-reloaded — restart Pico to pick up edits;
 - passed through the system prompt, so it survives context compaction.
 
-Use it for project conventions, test commands, and architecture notes. The repository's own [PICO.md](../PICO.md) is a full example.
+Use it for project conventions, test commands, architecture notes, and boundaries for the agent. The repository's own [PICO.md](../PICO.md) is a full example. Pico does not load `CLAUDE.md` or `AGENTS.md` automatically.
 
 ---
 

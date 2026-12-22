@@ -1,82 +1,77 @@
-# PICO.md — Working on Pico
+# PICO.md
 
-Pico is a small terminal coding agent written in Python. This file is loaded automatically into Pico's system prompt when Pico runs in this repository. It is also a reference example for other projects: put conventions, commands, and boundaries in `PICO.md` at the workspace root.
+This file contains instructions for AI coding agents working on Pico. It is Pico's equivalent of `CLAUDE.md` / `AGENTS.md`: Pico loads it automatically into the system prompt when run in this repository. Read it before making changes.
+
+## Project summary
+
+Pico is a small terminal coding agent written in Python (>= 3.10) and managed with `uv`. It talks to **DeepSeek V4.1 Flash 1214** (`deepseek-v4.1-flash`) through OpenCode Go's OpenAI-compatible Chat Completions API at `https://opencode.ai/inference/go/openai/v1`.
 
 ## Commands
 
-Use `uv` for everything (environment, tests, tools):
+Use `uv` for everything:
 
 ```powershell
 uv sync                             # create/update .venv from pyproject.toml + uv.lock
-uv run pytest -q                    # full offline test suite
+uv run pytest -q                    # full offline test suite; must stay green
 uv run python pico.py --help        # run from the working tree
-uv run python pico.py --check       # verify config/key resolution (needs OPENCODE_API_KEY)
+uv run python pico.py --check       # validate config/key (no network; needs a non-empty key or dummy value)
 uv run pico                         # run via the editable entry point
-uv tool install --editable .        # expose/refresh the global `pico` command
-uv lock                             # refresh uv.lock after editing dependencies
+uv tool install --editable . --force  # refresh the global `pico` command
+uv add <package>                    # add runtime dependency (updates uv.lock)
+uv add --dev <package>              # add dev dependency (updates uv.lock)
 ```
 
-If `pico` resolves to an old build, reinstall it with `uv tool install --editable . --force` and confirm the bin directory from `uv tool dir --bin` is on `PATH`.
+If `pico` resolves to an old build, check `uv tool dir --bin` is on `PATH`.
 
-## Layout
+## Code map
 
-- `pico.py` — thin main entry point: argparse, startup checks, banner, one-shot mode, REPL launch. Keep orchestration here and logic in `pico_core/`.
-- `pico_core/agent.py` — the model/tool loop, tool dispatch, cancellation cleanup, token accounting.
-- `pico_core/llm.py` — `LLMProvider` ABC, `OpenAICompatibleProvider`, SSE parsing, retries, error mapping.
-- `pico_core/config.py` — `Config` dataclass, layering (`user < project < --config < env < flags`), validation.
-- `pico_core/context.py` / `prompts.py` — history, system prompt assembly, context compaction.
+- `pico.py` — thin main entry: argparse, startup checks, workspace scan, banner, one-shot mode, REPL launch. Keep orchestration here; put logic in `pico_core/`.
+- `pico_core/agent.py` — model/tool loop, tool dispatch, termination, cancellation cleanup, token accounting.
+- `pico_core/llm.py` — `LLMProvider` ABC, `OpenAICompatibleProvider`, request building, SSE assembly, retries, error hints.
+- `pico_core/config.py` — `Config` dataclass, layering, environment parsing, validation.
+- `pico_core/context.py` / `prompts.py` — history, system prompt assembly, compaction.
 - `pico_core/codebase.py` — `.gitignore`-aware discovery, binary detection, `PICO.md` loading.
-- `pico_core/planner.py` — `Plan` / `TodoItem`, validated todo updates.
+- `pico_core/planner.py` — validated todo list (`Plan` / `TodoItem`).
 - `pico_core/permissions.py` — approval requests, policies, session grants.
 - `pico_core/ui.py` / `repl.py` — Rich rendering and the prompt_toolkit chat loop.
-- `pico_core/tools/` — tool definitions and handlers; `base.py` holds shared validation/path helpers.
-- `docs/` — Markdown reference. Update it when behaviour changes.
-- `tests/` — offline pytest suite; `tests/helpers.py` has fakes (`FakeUI`, `FakeProvider`, scripted approvers).
+- `pico_core/tools/` — tool schemas and handlers; `base.py` has shared validation and path helpers.
+- `tests/` — offline pytest suite; `tests/helpers.py` provides fakes (`FakeUI`, `FakeProvider`, scripted approvers).
+- `docs/` — detailed reference: `flow.md`, `agent-loop.md`, `compaction.md`, `tools.md`, `configuration.md`, `development.md`. Update the relevant page when behaviour changes.
 
-## Model and API defaults
+## Invariants to preserve
 
-- Default model: **DeepSeek V4.1 Flash 1214**, model ID `deepseek-v4.1-flash`.
-- Default provider: `opencode-go` via `https://opencode.ai/inference/go/openai/v1` (OpenAI Chat Completions).
-- Pay-as-you-go keys use `https://opencode.ai/inference/openai/v1` (override `base_url`/`provider`).
-- Requests send `Authorization: Bearer <key>`, `User-Agent: pico/<version>`, a stable `x-opencode-session: ses_...`, `stream: true`, `stream_options.include_usage`, and `reasoning_effort`.
-- DeepSeek-compatible history keeps `reasoning_content` on prior assistant messages (`send_reasoning: true`). Do not break this unless a config option controls it.
-- API keys come from `config.api_key` or the env var named by `api_key_env` (default `OPENCODE_API_KEY`). Never log, print, or commit them. `run_shell` removes the configured key env vars from child processes.
-- Do not make real network calls in tests; use `httpx.MockTransport` or the local mock server in `tests/test_e2e.py`.
-
-## Non-negotiable invariants
-
-1. **Approvals**: every mutating tool (`write_file`, `edit_file`, `run_shell`) must call `ctx.permissions.require(ApprovalRequest(...))` before doing anything. New mutating tools must do the same; `Tool.mutating` should be true.
-2. **Workspace sandbox**: resolve every file path with `resolve_workspace_path` (or the same containment check). Never allow absolute paths, `..`, or symlinks to escape the workspace.
-3. **Transcript validity**: after any `assistant` message with `tool_calls`, the history must contain a `tool` message for every call ID before the next model request. If a turn is cancelled, `Agent._ensure_tool_results` supplies the missing results. When reasoning is enabled, assistant messages include `reasoning_content`.
-4. **Line endings**: `edit_file` matches on normalized `\n` text and restores the file's original EOL style (LF or CRLF). Do not silently convert CRLF files.
-5. **Streaming callbacks**: `on_stream_end` must always run, even when the provider raises. Retries must not happen after visible text/reasoning has been emitted. Do not store partial assistant messages when a stream is interrupted.
-6. **Plan mode**: only `read_file`, `list_dir`, `search_files`, and `update_plan` are exposed and allowed. Plan mode must never modify files or run commands.
-7. **Context trimming** happens on a copy of history and drops whole turns; never leave orphaned tool results or drop the current user request.
-8. **`update_plan`** replaces the whole list atomically, caps it at 30 items (240 chars each), and normalizes multiple `in_progress` entries to one. Do not mutate the plan on a failed update.
+1. **Approvals:** every mutating tool (`write_file`, `edit_file`, `run_shell`) must call `ctx.permissions.require(ApprovalRequest(...))` before any side effect. New mutating tools must do the same and set `mutating=True`.
+2. **Workspace sandbox:** resolve file paths with `resolve_workspace_path`; never allow absolute paths, `..`, or symlinks to escape the workspace.
+3. **Transcript validity:** after an assistant message with `tool_calls`, every call ID needs a matching `tool` message before the next request. Interrupted turns are repaired by `Agent._ensure_tool_results`. With `send_reasoning=True`, assistant messages include `reasoning_content`.
+4. **Plan mode is read-only:** only `read_file`, `list_dir`, `search_files`, and `update_plan` may be exposed or executed. Approvals do not apply there because mutations never run.
+5. **Streaming and retries:** `ui.on_stream_end()` always runs, even on errors. Never retry after reasoning/text has been emitted to the UI. Never store partial assistant messages from interrupted streams. Do not retry 400/401/403/404 or stream error events.
+6. **Compaction:** operate on a copy of history; drop whole turns only; keep the system message first and the latest user request; keep stored history immutable.
+7. **Line endings:** `edit_file` matches on normalized `\n` and restores the file's original EOL style (LF or CRLF).
+8. **Shell execution (Windows):** `run_shell` uses PowerShell `-EncodedCommand` with a trailing `if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }` guard. Keep native exit codes and process-tree killing intact.
+9. **API compatibility:** keep OpenAI Chat Completions request shape, streaming tool-call assembly, stable `x-opencode-session` per conversation (rotated by `new_session()`), `User-Agent: pico/<version>`, and `reasoning_content` round-tripping for DeepSeek.
 
 ## Conventions
 
-- Python 3.10+ syntax; start modules with `from __future__ import annotations`. Use dataclasses for data models and keep functions small.
-- Keep dependencies minimal: `httpx`, `pathspec`, `prompt-toolkit`, `rich`, plus `pytest` in the dev group. Add runtime dependencies only with a clear reason, and update `pyproject.toml` + `uv.lock`.
-- Raise `ConfigError`, `PlanError`, `ToolError`, or `LLMError` as appropriate. Tool handlers return `ToolResult`; expected tool failures raise `ToolError` so the agent converts them into an error result for the model instead of crashing.
-- `RichUI` is presentation only. The agent calls the callback interface documented in `docs/agent-loop.md`; tests use `FakeUI` and `NullUI`.
-- User-facing errors should include a concrete hint (e.g., missing API key, 401, 429, 404). Avoid raw tracebacks unless `PICO_DEBUG=1`.
-- UI glyphs use Unicode with ASCII fallbacks via `RichUI._icon`.
-- Shell execution on Windows uses PowerShell with `-EncodedCommand` and appends an `exit $LASTEXITCODE` guard so native exit codes survive; keep that behaviour when editing `tools/shell.py`.
-- Prefer Markdown documentation in `README.md`, `PICO.md`, and `docs/*.md`. Update them when you add a tool, config field, CLI flag, or behaviour.
+- Python 3.10+ syntax; start modules with `from __future__ import annotations`. Prefer dataclasses and small functions.
+- Keep dependencies minimal (`httpx`, `pathspec`, `prompt-toolkit`, `rich`, dev `pytest`). Only add a dependency with a clear reason, via `uv add`.
+- Raise `ConfigError`, `PlanError`, `ToolError`, or `LLMError` as appropriate. Tool handlers return `ToolResult`; expected failures raise `ToolError`, and the agent turns them into error results for the model. Unexpected tool exceptions become `summary="tool failed"` so the loop keeps running.
+- `RichUI` is presentation only. Agent code communicates through the UI callback interface documented in `docs/agent-loop.md`; tests use `FakeUI` / `NullUI`.
+- User-facing errors need actionable hints. Avoid raw tracebacks unless `PICO_DEBUG=1`.
+- Never log, print, or commit API keys. Tests must make no real network calls: use `httpx.MockTransport` or the local mock server in `tests/test_e2e.py`.
+- Use Unicode UI glyphs with ASCII fallbacks via `RichUI._icon`.
 
 ## Testing expectations
 
-- Run `uv run pytest -q` before finishing. Keep the suite fully offline and deterministic.
-- New tool: handler + `Tool` definition, registered in `build_default_registry()`, tests for success/validation/approval/path safety, and a section in `docs/tools.md` plus the README table.
-- New config field: add to `Config`, environment specs, validation, `pico.example.json`, and `docs/configuration.md`; cover invalid values in `tests/test_config.py`.
-- New provider: subclass `LLMProvider`, extend `create_provider`, update `SUPPORTED_PROVIDERS`/config validation, add transport-mocked tests, and document setup.
-- End-to-end tests run `python pico.py` as a subprocess against a local HTTP server; keep them fast (they set `PICO_RETRY_BASE_DELAY=0` where needed) and compare streamed behaviour, not terminal colours.
-- The current suite has 138 tests; adding tests is always preferred over loosening assertions.
+- Run `uv run pytest -q` before finishing. The suite is offline, deterministic, and currently has 138 tests; do not weaken assertions to make a change pass.
+- New tool: handler + `Tool` definition + registration in `build_default_registry()`; tests for success, argument validation, outside-workspace paths, approval denial, and Plan-mode availability; update `docs/tools.md` and the README tools table.
+- New config field: add to `Config`, `_ENV_SPECS` (if env-supported), `validate_config`, CLI mapping (if applicable), `pico.example.json`, `docs/configuration.md`, and `tests/test_config.py`.
+- New provider: subclass `LLMProvider`, extend `create_provider`, update `SUPPORTED_PROVIDERS`, add transport-mocked tests, and document its endpoint/preset.
+- End-to-end tests launch `pico.py` as a subprocess against a local HTTP server with isolated `HOME`/`USERPROFILE` and no real credentials. Keep them fast (for example `PICO_RETRY_BASE_DELAY=0`) and assert behaviour/output, not terminal colours.
+- Manual check with a real key: `uv run python pico.py "Reply with exactly: PONG"`.
 
-## Definition of done
+## Before finishing
 
-- [ ] `uv run pytest -q` is green.
-- [ ] `uv run python pico.py --help` works and any new flags appear there.
-- [ ] Mutating paths are approval-gated and workspace-confined.
-- [ ] `README.md`, `PICO.md` (if workflow changed), and relevant `docs/*.md` pages are in sync with the code.
+- `uv run pytest -q` passes.
+- `uv run python pico.py --help` works and any new flags appear there.
+- Mutating paths remain approval-gated and workspace-confined.
+- Relevant docs (`README.md`, `docs/*.md`) and this file are in sync with the code.

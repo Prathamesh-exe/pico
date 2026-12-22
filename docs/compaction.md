@@ -289,7 +289,7 @@ Numbers below are illustrative estimates (1 token ≈ 4 characters).
   - reasoning clip threshold `4000`;
   - final safety floor `1024`.
 - `/clear` empties history, clears the plan, clears session approvals, and starts a new provider session; use it when a conversation has accumulated irrelevant detail.
-- `PICO.md` is the place for durable project instructions that should survive compaction, because it lives in the system prompt rather than history.
+- `PICO.md` is the place for durable agent instructions that should survive compaction, because it lives in the system prompt rather than history.
 
 ---
 
