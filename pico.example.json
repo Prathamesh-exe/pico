@@ -1,0 +1,18 @@
+{
+  "provider": "opencode-go",
+  "model": "deepseek-v4.1-flash",
+  "base_url": "https://opencode.ai/inference/go/openai/v1",
+  "api_key_env": "OPENCODE_API_KEY",
+  "reasoning_effort": "high",
+  "max_tokens": 16384,
+  "max_steps": 30,
+  "max_retries": 4,
+  "retry_base_delay": 1.0,
+  "timeout": 300.0,
+  "shell_timeout": 120.0,
+  "approval": "ask",
+  "show_reasoning": true,
+  "send_reasoning": true,
+  "max_context_tokens": 128000,
+  "extra_ignore_dirs": []
+}

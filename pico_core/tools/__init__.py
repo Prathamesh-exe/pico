@@ -1,0 +1,45 @@
+"""Built-in tools exposed to the model."""
+
+from __future__ import annotations
+
+from .base import (
+    Tool,
+    ToolContext,
+    ToolError,
+    ToolRegistry,
+    ToolResult,
+)
+from .files import (
+    EDIT_FILE_TOOL,
+    LIST_DIR_TOOL,
+    READ_FILE_TOOL,
+    SEARCH_FILES_TOOL,
+    WRITE_FILE_TOOL,
+)
+from .plan_tool import UPDATE_PLAN_TOOL
+from .shell import RUN_SHELL_TOOL
+
+
+def build_default_registry() -> ToolRegistry:
+    """Return the full set of tools available to Pico."""
+    return ToolRegistry(
+        [
+            READ_FILE_TOOL,
+            WRITE_FILE_TOOL,
+            EDIT_FILE_TOOL,
+            LIST_DIR_TOOL,
+            SEARCH_FILES_TOOL,
+            RUN_SHELL_TOOL,
+            UPDATE_PLAN_TOOL,
+        ]
+    )
+
+
+__all__ = [
+    "Tool",
+    "ToolContext",
+    "ToolError",
+    "ToolRegistry",
+    "ToolResult",
+    "build_default_registry",
+]
