@@ -125,7 +125,7 @@ def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | Non
                     else ""
                 ),
             ),
-            ("reasoning", agent.config.reasoning_effort or "off"),
+            ("reasoning", agent.config.reasoning_effort or "default"),
         ]
         ui.print_kv(rows, title="Status")
         return "handled", None

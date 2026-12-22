@@ -118,7 +118,7 @@ No config file is needed. Settings layer as: defaults → `~/.config/pico/config
 | --- | --- |
 | `model` | `deepseek-v4.1-flash` |
 | `base_url` | `https://opencode.ai/inference/go/openai/v1` |
-| `reasoning_effort` | `high` |
+| `reasoning_effort` | `null` (model default, field omitted) |
 | `approval` | `ask` |
 | `max_steps` | `30` |
 | `max_retries` | `4` |

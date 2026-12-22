@@ -3,7 +3,7 @@
   "model": "deepseek-v4.1-flash",
   "base_url": "https://opencode.ai/inference/go/openai/v1",
   "api_key_env": "OPENCODE_API_KEY",
-  "reasoning_effort": "high",
+  "reasoning_effort": null,
   "max_tokens": 16384,
   "max_steps": 30,
   "max_retries": 4,

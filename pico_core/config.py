@@ -42,7 +42,7 @@ class Config:
     api_key: str | None = None
 
     # Generation
-    reasoning_effort: str | None = "high"
+    reasoning_effort: str | None = None
     max_tokens: int = 16384
     temperature: float | None = None
 

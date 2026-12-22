@@ -30,7 +30,7 @@ TypeScript-style view of the full schema is in [`pico.example.json`](../pico.exa
 | `base_url` | string | `"https://opencode.ai/inference/go/openai/v1"` | API root; Pico posts to `<base_url>/chat/completions`. Must be `http(s)` with a host; trailing slashes are stripped. |
 | `api_key_env` | string | `"OPENCODE_API_KEY"` | Name of the environment/.env variable that holds the API key. |
 | `api_key` | string \| null | `null` | Optional inline key fallback. Trimmed; blank becomes `null`. Prefer the environment variable. Masked as `"***"` in `Config.public_dict()`. |
-| `reasoning_effort` | string \| null | `"high"` | Sent as `reasoning_effort`. Allowed: `low`, `medium`, `high`, `max`; `none`/`off`/`false`/empty/`null` omit the field. DeepSeek V4.1 Flash 1214 supports `low`, `high`, `max`. |
+| `reasoning_effort` | string \| null | `null` | Omitted by default, so the model uses its own reasoning default. Allowed: `low`, `medium`, `high`, `max`; `none`/`off`/`false`/empty/`null` omit the field. DeepSeek V4.1 Flash 1214 supports `low`, `high`, `max`. |
 | `max_tokens` | integer ≥ 1 | `16384` | Output token ceiling per response. On reasoning models this includes reasoning tokens, so keep it generous enough for thinking + answer. |
 | `temperature` | number 0–2 \| null | `null` | Optional sampling temperature; omitted unless set. Reasoning models usually work best without it. |
 | `max_steps` | integer ≥ 1 | `30` | Maximum model requests per user turn. When reached, Pico stops and asks the user to continue. |
@@ -159,7 +159,7 @@ Flags that are not provided are not passed as overrides; CLI flags take preceden
   "model": "deepseek-v4.1-flash",
   "base_url": "https://opencode.ai/inference/go/openai/v1",
   "api_key_env": "OPENCODE_API_KEY",
-  "reasoning_effort": "high"
+  "reasoning_effort": null
 }
 ```
 
@@ -200,7 +200,7 @@ Point Pico at any server that implements OpenAI Chat Completions streaming with 
 Notes:
 
 - Pico still sends `Authorization: Bearer <key>`; if the local server ignores auth, any non-empty placeholder in `api_key` or the env var works. Pico requires a non-empty key at startup.
-- Set `reasoning_effort` to `null` if the server rejects that field.
+- `reasoning_effort` is omitted by default; set it only if the server accepts the field.
 - Set `send_reasoning` to `false` if the server rejects `reasoning_content` on prior assistant messages.
 - Adjust `max_context_tokens` and `max_tokens` to fit the local model's real context window.
 - Pico always sends `stream: true` and `stream_options.include_usage`; servers that reject `stream_options` are not supported out of the box (use a gateway that tolerates/ignores it).
@@ -247,7 +247,7 @@ Plan mode is separate from approvals: Plan mode removes mutating tools entirely 
 ```json
 {
   "model": "deepseek-v4.1-flash",
-  "reasoning_effort": "high",
+  "reasoning_effort": null,
   "max_steps": 30,
   "show_reasoning": true
 }

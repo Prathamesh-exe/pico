@@ -17,7 +17,7 @@ def test_defaults_target_opencode_go_model() -> None:
     assert config.model == "deepseek-v4.1-flash"
     assert config.base_url == "https://opencode.ai/inference/go/openai/v1"
     assert config.api_key_env == "OPENCODE_API_KEY"
-    assert config.reasoning_effort == "high"
+    assert config.reasoning_effort is None
     assert config.approval == "ask"
     assert config.max_tokens == 16384
     assert config.max_steps == 30

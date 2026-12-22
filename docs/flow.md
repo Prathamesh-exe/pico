@@ -122,7 +122,7 @@ The resolved workspace is the root for all file tools, shell commands, `.gitigno
 
 `load_config(workspace, explicit_path=args.config, overrides=<CLI flags>)` layers:
 
-1. Built-in defaults (DeepSeek V4.1 Flash 1214, OpenCode Go endpoint, reasoning `high`, approval `ask`, etc.).
+1. Built-in defaults (DeepSeek V4.1 Flash 1214, OpenCode Go endpoint, reasoning effort omitted so the model default applies, approval `ask`, etc.).
 2. `~/.config/pico/config.json` if present.
 3. `<workspace>/.pico/config.json` if present.
 4. `--config FILE` if given (must exist).

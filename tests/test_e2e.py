@@ -251,7 +251,7 @@ def test_e2e_one_shot_tool_call_pico_md_and_headers(tmp_path: Path) -> None:
             assert body["stream"] is True
             assert body["stream_options"] == {"include_usage": True}
             assert body["max_tokens"] == 16384
-            assert body["reasoning_effort"] == "high"
+            assert "reasoning_effort" not in body
             assert body["tool_choice"] == "auto"
         assert first["headers"]["x-opencode-session"] == second["headers"]["x-opencode-session"]
 

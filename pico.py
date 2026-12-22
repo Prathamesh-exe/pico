@@ -165,8 +165,8 @@ def _print_banner(
 ) -> None:
     file_count = f"{len(codebase.files)}{'+' if codebase.truncated else ''} files"
     pico_status = f"{codebase.pico_md_path or 'PICO.md'} loaded" if codebase.pico_md else "no PICO.md"
-    effort = config.reasoning_effort or "off"
-    if effort != "off" and not ui.show_reasoning:
+    effort = config.reasoning_effort or "default"
+    if not ui.show_reasoning:
         effort = f"{effort} (hidden)"
     provider_label = PROVIDER_LABELS.get(config.provider, config.provider)
     model_value = f"{config.model}  ({provider_label})"

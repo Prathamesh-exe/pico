@@ -348,12 +348,11 @@ Read-only tools still work normally, and `update_plan` is allowed so the model c
   "stream_options": {"include_usage": true},
   "max_tokens": 16384,
   "tools": [ ... ],
-  "tool_choice": "auto",
-  "reasoning_effort": "high"
+  "tool_choice": "auto"
 }
 ```
 
-Optional fields: `temperature` (when set), `reasoning_effort` (omitted when `None`); `tools`/`tool_choice` are omitted when no tools are supplied. Headers:
+Optional fields: `temperature` (when set), `reasoning_effort` (omitted when `None`, which is the default so the model applies its own reasoning effort); `tools`/`tool_choice` are omitted when no tools are supplied. Headers:
 
 ```text
 Authorization: Bearer <resolved key>

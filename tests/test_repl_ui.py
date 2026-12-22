@@ -344,7 +344,7 @@ def test_repl_todos_clear_and_status(tmp_path: Path) -> None:
     assert "ask" in table["approvals"]
     assert table["todos"] == "0/1 completed"
     assert table["messages"] == "1"
-    assert table["reasoning"] == "high"
+    assert table["reasoning"] == "default"
 
     assert _handle_command(agent, ui, "/clear") == ("handled", None)
     assert agent.context.history == []
