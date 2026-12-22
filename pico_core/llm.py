@@ -494,7 +494,8 @@ class OpenAICompatibleProvider(LLMProvider):
                 accumulator.add_delta(message)
             if choice.get("finish_reason") is not None:
                 finish_reason = str(choice["finish_reason"])
-        usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        raw_usage = data.get("usage")
+        usage: dict[str, Any] = raw_usage if isinstance(raw_usage, dict) else {}
         model = data.get("model") if isinstance(data.get("model"), str) and data["model"] else model_name
         return LLMResponse(
             content="".join(accumulator.content_parts),

@@ -186,14 +186,14 @@ def run_repl(agent: Agent, ui: RichUI) -> int:
 
     style = build_prompt_style()
 
-    def toolbar() -> list[tuple[str, str]]:
+    def toolbar() -> FormattedText:
         parts = [
             "PLAN" if agent.plan_mode else "ACT",
             agent.config.model,
             f"approval {agent.permissions.policy}",
             f"todos {agent.plan.progress}",
         ]
-        return [("class:toolbar", "  " + "  |  ".join(parts) + "  ")]
+        return FormattedText([("class:toolbar", "  " + "  |  ".join(parts) + "  ")])
 
     session: PromptSession[str] = PromptSession(
         history=history,

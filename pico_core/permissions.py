@@ -26,6 +26,7 @@ class ApprovalRequest:
 class Approver(Protocol):
     def ask(self, request: ApprovalRequest) -> ApprovalDecision:
         """Return the user's decision for one request."""
+        ...
 
 
 class AutoApprover:

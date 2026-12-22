@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Iterator, Sequence
+from typing import Any, Iterable, Iterator, Sequence
 
 from pathspec import PathSpec
 
@@ -47,7 +47,7 @@ class CodebaseInfo:
     pico_md_path: str | None = None
 
 
-def _load_gitignore(directory: Path, rel_dir: str) -> tuple[str, PathSpec] | None:
+def _load_gitignore(directory: Path, rel_dir: str) -> tuple[str, PathSpec[Any]] | None:
     ignore_path = directory / ".gitignore"
     if not ignore_path.is_file():
         return None
@@ -59,7 +59,9 @@ def _load_gitignore(directory: Path, rel_dir: str) -> tuple[str, PathSpec] | Non
     return rel_dir, spec
 
 
-def _is_ignored(rel_path: str, is_dir: bool, specs: Sequence[tuple[str, PathSpec]]) -> bool:
+def _is_ignored(
+    rel_path: str, is_dir: bool, specs: Sequence[tuple[str, PathSpec[Any]]]
+) -> bool:
     for base, spec in specs:
         if base == ".":
             sub = rel_path
@@ -80,7 +82,7 @@ def _is_ignored(rel_path: str, is_dir: bool, specs: Sequence[tuple[str, PathSpec
 def _walk_project(
     directory: Path,
     rel_dir: str,
-    specs: list[tuple[str, PathSpec]],
+    specs: list[tuple[str, PathSpec[Any]]],
     skipped_dirs: frozenset[str],
     depth: int,
 ) -> Iterator[str]:

@@ -196,7 +196,7 @@ def _print_check(
     codebase: CodebaseInfo,
     plan_mode: bool,
 ) -> None:
-    rows = [
+    rows: list[tuple[str, str]] = [
         ("model", f"{config.model} ({config.provider})"),
         ("base_url", config.base_url),
         ("api_key", f"{config.api_key_env} is set"),
@@ -204,7 +204,7 @@ def _print_check(
         ("mode", "PLAN (read-only)" if plan_mode else "ACT"),
         ("approvals", config.approval),
         ("files", f"{len(codebase.files)}{'+' if codebase.truncated else ''} discovered"),
-        ("PICO.md", codebase.pico_md_path if codebase.pico_md else "not found (optional)"),
+        ("PICO.md", codebase.pico_md_path or "not found (optional)"),
     ]
     ui.print_kv(rows, title=f"pico {__version__} is ready")
 

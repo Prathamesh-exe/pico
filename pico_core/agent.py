@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from .codebase import CodebaseInfo, scan_workspace
 from .config import Config
@@ -122,7 +122,9 @@ class Agent:
                 finally:
                     self.ui.on_stream_end()
 
-                prompt_tokens += _usage_int(response.usage, "prompt_tokens", "input_tokens")
+                prompt_tokens += _usage_int(
+                    response.usage, "prompt_tokens", "input_tokens"
+                )
                 completion_tokens += _usage_int(
                     response.usage, "completion_tokens", "output_tokens"
                 )
@@ -237,9 +239,13 @@ class Agent:
             try:
                 result = tool.handler(tool_call.arguments, self.tool_ctx)
             except ToolError as exc:
-                result = ToolResult(content=f"Error: {exc}", ok=False, summary=str(exc)[:90])
+                result = ToolResult(
+                    content=f"Error: {exc}", ok=False, summary=str(exc)[:90]
+                )
             except KeyboardInterrupt:
-                self.ui.on_tool_end(name, False, "cancelled", time.monotonic() - started)
+                self.ui.on_tool_end(
+                    name, False, "cancelled", time.monotonic() - started
+                )
                 raise
             except Exception as exc:  # keep the loop alive on unexpected tool bugs
                 result = ToolResult(
@@ -258,18 +264,29 @@ class Agent:
             message = history[index]
             if message.get("role") == "user":
                 return
-            if message.get("role") != "assistant" or not message.get("tool_calls"):
+            if message.get("role") != "assistant":
                 continue
-            expected = [
-                call.get("id")
-                for call in message["tool_calls"]
-                if isinstance(call, dict) and call.get("id")
-            ]
-            answered = {
-                later.get("tool_call_id")
-                for later in history[index + 1 :]
-                if later.get("role") == "tool"
-            }
+            raw_calls = message.get("tool_calls")
+            if not isinstance(raw_calls, list) or not raw_calls:
+                continue
+
+            expected: list[str] = []
+            # History holds wire-format message dicts, so narrow the call list explicitly.
+            for call in cast(list[object], raw_calls):
+                if not isinstance(call, dict):
+                    continue
+                call_id = cast(dict[str, object], call).get("id")
+                if isinstance(call_id, str) and call_id:
+                    expected.append(call_id)
+
+            answered: set[str] = set()
+            for later in history[index + 1 :]:
+                if later.get("role") != "tool":
+                    continue
+                tool_call_id = later.get("tool_call_id")
+                if isinstance(tool_call_id, str):
+                    answered.add(tool_call_id)
+
             for call_id in expected:
                 if call_id not in answered:
                     self.context.add_tool_result(call_id, content)
