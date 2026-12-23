@@ -600,6 +600,33 @@ def test_malformed_stream_chunk_after_output_is_not_retried() -> None:
     assert sleeps == []
 
 
+
+def test_opencode_provider_uses_session_header() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return ok_sse("ok")
+
+    config = Config(
+        provider="opencode-go",
+        model="deepseek-v4.1-flash",
+        base_url="https://opencode.ai/inference/go/openai/v1",
+        api_key_env="OPENCODE_API_KEY",
+        api_key="test-key",
+        retry_base_delay=0.0,
+    )
+    provider = create_provider(config, transport=httpx.MockTransport(handler))
+    assert isinstance(provider, OpenAICompatibleProvider)
+    provider.stream_chat(MESSAGES, TOOLS)
+    first_session = requests[0].headers["x-opencode-session"]
+    assert first_session.startswith("ses_")
+    assert str(requests[0].url) == "https://opencode.ai/inference/go/openai/v1/chat/completions"
+    provider.new_session()
+    provider.stream_chat(MESSAGES, TOOLS)
+    assert requests[1].headers["x-opencode-session"] != first_session
+    provider.close()
+
 def _anthropic_events(*events: dict[str, Any]) -> bytes:
     parts: list[str] = []
     for event in events:

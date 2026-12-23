@@ -420,7 +420,7 @@ def test_repl_models_and_providers_commands(tmp_path: Path, monkeypatch: pytest.
     assert _handle_command(agent, ui, "/providers") == ("handled", None)
     title, rows = ui.kv_tables[-1]
     assert title == "Providers"
-    assert len(rows) == 3
+    assert len(rows) == 4
     assert "current" in rows[0][1]
 
     assert _handle_command(agent, ui, "/models") == ("handled", None)
@@ -463,6 +463,16 @@ def test_repl_models_and_providers_commands(tmp_path: Path, monkeypatch: pytest.
     title, rows = ui.kv_tables[-1]
     assert title == "Models · openrouter"
     assert len(rows) == 5
+
+    monkeypatch.setenv("OPENCODE_API_KEY", "test-opencode")
+    assert _handle_command(agent, ui, "/providers opencode-go") == ("handled", None)
+    assert agent.config.provider == "opencode-go"
+    assert agent.config.model == "deepseek-v4.1-flash"
+    assert agent.config.base_url == "https://opencode.ai/inference/go/openai/v1"
+    assert agent.config.resolved_api_key() == "test-opencode"
+    title, rows = ui.kv_tables[-1]
+    assert title == "Models · opencode-go"
+    assert len(rows) == 3
 
     assert _handle_command(agent, ui, "/providers 9") == ("handled", None)
     assert "Unknown provider number" in ui.warnings[-1]

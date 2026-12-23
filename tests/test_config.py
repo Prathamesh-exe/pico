@@ -345,12 +345,13 @@ def test_load_config_dotenv_uses_configured_api_key_env(isolated_config: Path) -
 def test_model_catalog_has_five_varied_models_per_provider() -> None:
     from pico_core.config import PROVIDER_PRESETS
 
-    assert tuple(PROVIDER_PRESETS) == ("openai", "anthropic", "openrouter")
+    assert tuple(PROVIDER_PRESETS) == ("openai", "anthropic", "openrouter", "opencode-go")
     for preset in PROVIDER_PRESETS.values():
         assert preset.label
         assert preset.api_key_env.endswith("_API_KEY")
-        assert len(preset.models) == 5
-        assert len({option.id for option in preset.models}) == 5
+        expected_count = 3 if preset.name == "opencode-go" else 5
+        assert len(preset.models) == expected_count
+        assert len({option.id for option in preset.models}) == expected_count
         assert len({option.max_output_tokens for option in preset.models}) >= 2
 
 
@@ -375,3 +376,9 @@ def test_load_config_applies_provider_preset_defaults(isolated_config: Path) -> 
     assert openrouter.model == "meta-llama/llama-3.1-8b-instruct"
     assert openrouter.base_url == "https://openrouter.ai/api/v1"
     assert openrouter.api_key_env == "OPENROUTER_API_KEY"
+
+    opencode = load_config(workspace, env={"PICO_PROVIDER": "opencode"})
+    assert opencode.provider == "opencode-go"
+    assert opencode.model == "deepseek-v4.1-flash"
+    assert opencode.base_url == "https://opencode.ai/inference/go/openai/v1"
+    assert opencode.api_key_env == "OPENCODE_API_KEY"

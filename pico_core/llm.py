@@ -335,6 +335,24 @@ class OpenAICompatibleProvider(_BaseHTTPProvider):
 
     provider_label = "OpenAI-compatible"
 
+    def __init__(
+        self,
+        config: Config,
+        *,
+        on_retry: RetryCallback | None = None,
+        transport: httpx.BaseTransport | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        super().__init__(config, on_retry=on_retry, transport=transport, sleep=sleep)
+        self.session_id = self._new_session_id()
+
+    @staticmethod
+    def _new_session_id() -> str:
+        return "ses_" + secrets.token_hex(13)
+
+    def new_session(self) -> None:
+        self.session_id = self._new_session_id()
+
     def _missing_key_error(self) -> LLMError:
         return LLMError(
             f"No API key found. Set {self.config.api_key_env} or config `api_key`.",
@@ -351,12 +369,15 @@ class OpenAICompatibleProvider(_BaseHTTPProvider):
         api_key = self.config.resolved_api_key()
         if not api_key:
             raise self._missing_key_error()
-        return {
+        headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "Accept": "text/event-stream",
             "User-Agent": f"pico/{__version__}",
         }
+        if self.config.provider == "opencode-go":
+            headers["x-opencode-session"] = self.session_id
+        return headers
 
     def _payload(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
         payload: dict[str, Any] = {

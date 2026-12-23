@@ -79,11 +79,23 @@ PROVIDER_PRESETS: dict[str, ProviderPreset] = {
             ModelOption("openai/o3", "Reasoning · high output", 200_000, 100_000),
         ),
     ),
+    "opencode-go": ProviderPreset(
+        name="opencode-go",
+        label="OpenCode Go",
+        base_url="https://opencode.ai/inference/go/openai/v1",
+        api_key_env="OPENCODE_API_KEY",
+        models=(
+            ModelOption("deepseek-v4.1-flash", "Balanced · default", 128_000, 16_384),
+            ModelOption("deepseek-v4.1-flash-fast", "Fast · low cost", 128_000, 8_192),
+            ModelOption("deepseek-v4.1-pro", "Reasoning · high output", 200_000, 64_000),
+        ),
+    ),
 }
 PROVIDER_ALIASES = {
     "openai-compatible": "openai",
     "anthropic-compatible": "anthropic",
     "open-router": "openrouter",
+    "opencode": "opencode-go",
 }
 SUPPORTED_PROVIDERS = tuple(PROVIDER_PRESETS)
 DEFAULT_PROVIDER = "openai"

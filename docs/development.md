@@ -72,7 +72,7 @@ $env:PICO_API_KEY_ENV = "MY_API_KEY"; $env:MY_API_KEY = "dummy"; uv run python p
 
 ## Test suite
 
-All tests are offline and deterministic. No real network requests are made, and no real API key is needed. The suite currently has **234 tests**.
+All tests are offline and deterministic. No real network requests are made, and no real API key is needed. The suite currently has **235 tests**.
 
 ```powershell
 uv run pytest -q                      # all tests

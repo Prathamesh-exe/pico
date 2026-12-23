@@ -37,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="pico",
         description=(
             "Pico - a small, effective terminal coding agent with BYOK support "
-            "for OpenAI-compatible, Anthropic-compatible, and OpenRouter APIs."
+            "for OpenAI-compatible, Anthropic-compatible, OpenRouter, and OpenCode Go APIs."
         ),
     )
     parser.add_argument(
@@ -63,7 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--provider",
-        help="Provider: openai, anthropic, or openrouter (aliases: openai-compatible, anthropic-compatible).",
+        help="Provider: openai, anthropic, openrouter, or opencode-go.",
     )
     parser.add_argument("--base-url", help="Override the API base URL (e.g. a proxy).")
     parser.add_argument(
