@@ -6,8 +6,9 @@ from typing import Any, Iterable
 import httpx
 import pytest
 
+from pico_core.config import Config
 from pico_core.errors import ConfigError, LLMError
-from pico_core.llm import OpenAICompatibleProvider, create_provider
+from pico_core.llm import AnthropicProvider, OpenAICompatibleProvider, create_provider
 from tests.helpers import make_config
 
 SSE_HEADERS = {"content-type": "text/event-stream; charset=utf-8"}
@@ -32,7 +33,7 @@ def chunk(
     *,
     finish_reason: str | None = None,
     usage: dict[str, Any] | None = None,
-    model: str = "deepseek-v4.1-flash",
+    model: str = "gpt-4o-mini",
 ) -> dict[str, Any]:
     event: dict[str, Any] = {
         "id": "chatcmpl-test",
@@ -130,18 +131,15 @@ def test_request_headers_payload_and_session_id() -> None:
     assert len(requests) == 1
     request = requests[0]
     assert request.method == "POST"
-    assert str(request.url) == "https://opencode.ai/inference/go/openai/v1/chat/completions"
+    assert str(request.url) == "https://api.openai.com/v1/chat/completions"
     assert request.headers["authorization"] == "Bearer test-key"
     assert request.headers["content-type"].startswith("application/json")
     assert request.headers["accept"].startswith("text/event-stream")
     assert request.headers["user-agent"].startswith("pico/")
-    session_id = request.headers["x-opencode-session"]
-    assert session_id.startswith("ses_")
-    assert len(session_id) > 10
 
     body = json.loads(request.content)
     assert body == {
-        "model": "deepseek-v4.1-flash",
+        "model": "gpt-4o-mini",
         "messages": MESSAGES,
         "stream": True,
         "stream_options": {"include_usage": True},
@@ -151,14 +149,7 @@ def test_request_headers_payload_and_session_id() -> None:
         "reasoning_effort": "high",
     }
 
-    # Session ID stays stable across calls and rotates on new_session().
-    provider.stream_chat(MESSAGES, TOOLS)
-    assert requests[1].headers["x-opencode-session"] == session_id
     provider.new_session()
-    provider.stream_chat(MESSAGES, TOOLS)
-    new_session_id = requests[2].headers["x-opencode-session"]
-    assert new_session_id.startswith("ses_")
-    assert new_session_id != session_id
     provider.close()
 
 
@@ -210,7 +201,7 @@ def test_streams_reasoning_text_usage_and_ignores_comments() -> None:
             {
                 "id": "chatcmpl-test",
                 "object": "chat.completion.chunk",
-                "model": "deepseek-v4.1-flash",
+                "model": "gpt-4o-mini",
                 "choices": [],
                 "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18},
             },
@@ -242,7 +233,7 @@ def test_streams_reasoning_text_usage_and_ignores_comments() -> None:
     assert response.tool_calls == []
     assert response.finish_reason == "stop"
     assert response.usage == {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18}
-    assert response.model == "deepseek-v4.1-flash"
+    assert response.model == "gpt-4o-mini"
 
 
 def test_stream_without_done_marker_is_accepted_when_finish_reason_present() -> None:
@@ -313,7 +304,7 @@ def test_tool_call_parse_errors_and_generated_ids() -> None:
 def test_non_stream_json_response_is_supported() -> None:
     payload = {
         "id": "chatcmpl-test",
-        "model": "deepseek-v4.1-flash",
+        "model": "gpt-4o-mini",
         "choices": [
             {
                 "index": 0,
@@ -445,7 +436,7 @@ def test_401_and_400_are_not_retried() -> None:
     assert error.status_code == 401
     assert error.retryable is False
     assert "HTTP 401" in error.message and "invalid key" in error.message
-    assert error.hint is not None and "OPENCODE_API_KEY" in error.hint and "console" in error.hint
+    assert error.hint is not None and "OPENAI_API_KEY" in error.hint
     assert attempts["n"] == 1 and sleeps == [] and retries == []
 
     attempts["n"] = 0
@@ -607,6 +598,177 @@ def test_malformed_stream_chunk_after_output_is_not_retried() -> None:
     assert text_events == ["hi"]
     assert attempts["n"] == 1  # content was already streamed, so no retry
     assert sleeps == []
+
+
+def _anthropic_events(*events: dict[str, Any]) -> bytes:
+    parts: list[str] = []
+    for event in events:
+        parts.append(f"event: {event['type']}\n")
+        parts.append(f"data: {json.dumps(event)}\n\n")
+    return "".join(parts).encode("utf-8")
+
+
+def anthropic_config(**overrides: Any) -> Config:
+    values: dict[str, Any] = {
+        "provider": "anthropic",
+        "model": "claude-3-5-sonnet-latest",
+        "base_url": "https://api.anthropic.com/v1",
+        "api_key_env": "ANTHROPIC_API_KEY",
+        "api_key": "anthropic-key",
+        "retry_base_delay": 0.0,
+    }
+    values.update(overrides)
+    return Config(**values)
+
+
+def test_anthropic_request_headers_payload_and_tool_conversion() -> None:
+    requests: list[httpx.Request] = []
+    body = _anthropic_events(
+        {"type": "message_start", "message": {"model": "claude-3-5-sonnet-latest", "usage": {"input_tokens": 5}}},
+        {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+        {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "ok"}},
+        {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 2}},
+        {"type": "message_stop"},
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, headers=SSE_HEADERS, content=body)
+
+    messages = [
+        {"role": "system", "content": "You are Pico."},
+        {"role": "user", "content": "Read notes.txt"},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "call_read",
+                    "type": "function",
+                    "function": {"name": "read_file", "arguments": json.dumps({"path": "notes.txt"})},
+                }
+            ],
+        },
+        {"role": "tool", "tool_call_id": "call_read", "content": "notes"},
+    ]
+    provider = create_provider(
+        anthropic_config(temperature=0.2),
+        transport=httpx.MockTransport(handler),
+    )
+    assert isinstance(provider, AnthropicProvider)
+    response = provider.stream_chat(messages, TOOLS)
+
+    assert response.content == "ok"
+    assert response.finish_reason == "stop"
+    assert response.usage == {"input_tokens": 5, "output_tokens": 2}
+    assert response.model == "claude-3-5-sonnet-latest"
+    request = requests[0]
+    assert str(request.url) == "https://api.anthropic.com/v1/messages"
+    assert request.headers["x-api-key"] == "anthropic-key"
+    assert request.headers["anthropic-version"] == "2023-06-01"
+    assert request.headers["accept"].startswith("text/event-stream")
+    assert "authorization" not in request.headers
+    payload = json.loads(request.content)
+    assert payload["model"] == "claude-3-5-sonnet-latest"
+    assert payload["system"] == "You are Pico."
+    assert payload["stream"] is True
+    assert payload["max_tokens"] == 16384
+    assert payload["temperature"] == 0.2
+    assert payload["tool_choice"] == {"type": "auto"}
+    assert payload["tools"] == [
+        {
+            "name": "read_file",
+            "description": "Read a file",
+            "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}},
+        }
+    ]
+    assert payload["messages"] == [
+        {"role": "user", "content": "Read notes.txt"},
+        {
+            "role": "assistant",
+            "content": [
+                {
+                    "type": "tool_use",
+                    "id": "call_read",
+                    "name": "read_file",
+                    "input": {"path": "notes.txt"},
+                }
+            ],
+        },
+        {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "call_read", "content": "notes"}],
+        },
+    ]
+    provider.close()
+
+
+def test_anthropic_streams_reasoning_text_and_tool_calls() -> None:
+    body = _anthropic_events(
+        {"type": "message_start", "message": {"model": "claude-opus-4-test", "usage": {"input_tokens": 9}}},
+        {"type": "content_block_start", "index": 0, "content_block": {"type": "thinking", "thinking": ""}},
+        {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "Plan."}},
+        {"type": "content_block_stop", "index": 0},
+        {"type": "content_block_start", "index": 1, "content_block": {"type": "text", "text": ""}},
+        {"type": "content_block_delta", "index": 1, "delta": {"type": "text_delta", "text": "Doing it."}},
+        {"type": "content_block_stop", "index": 1},
+        {"type": "content_block_start", "index": 2, "content_block": {"type": "tool_use", "id": "toolu_1", "name": "read_file", "input": {}}},
+        {"type": "content_block_delta", "index": 2, "delta": {"type": "input_json_delta", "partial_json": "{\"path\": "}},
+        {"type": "content_block_delta", "index": 2, "delta": {"type": "input_json_delta", "partial_json": "\"a.txt\"}"}},
+        {"type": "content_block_stop", "index": 2},
+        {"type": "message_delta", "delta": {"stop_reason": "tool_use"}, "usage": {"output_tokens": 7}},
+        {"type": "message_stop"},
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers=SSE_HEADERS, content=body)
+
+    texts: list[str] = []
+    reasoning: list[str] = []
+    provider = create_provider(
+        anthropic_config(model="claude-opus-4-test"),
+        transport=httpx.MockTransport(handler),
+    )
+    response = provider.stream_chat(MESSAGES, TOOLS, on_text=texts.append, on_reasoning=reasoning.append)
+    assert texts == ["Doing it."]
+    assert reasoning == ["Plan."]
+    assert response.content == "Doing it."
+    assert response.reasoning == "Plan."
+    assert response.finish_reason == "tool_calls"
+    assert response.usage == {"input_tokens": 9, "output_tokens": 7}
+    assert response.model == "claude-opus-4-test"
+    assert len(response.tool_calls) == 1
+    call = response.tool_calls[0]
+    assert call.id == "toolu_1" and call.name == "read_file"
+    assert call.arguments == {"path": "a.txt"}
+    provider.close()
+
+
+def test_anthropic_non_stream_json_response() -> None:
+    payload = {
+        "model": "claude-test",
+        "content": [
+            {"type": "text", "text": "hi"},
+            {"type": "tool_use", "id": "toolu_1", "name": "list_dir", "input": {"path": "."}},
+        ],
+        "stop_reason": "tool_use",
+        "usage": {"input_tokens": 3, "output_tokens": 4},
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=payload)
+
+    texts: list[str] = []
+    provider = create_provider(
+        anthropic_config(),
+        transport=httpx.MockTransport(handler),
+    )
+    response = provider.stream_chat(MESSAGES, TOOLS, on_text=texts.append)
+    assert texts == ["hi"]
+    assert response.content == "hi"
+    assert response.finish_reason == "tool_calls"
+    assert response.tool_calls[0].arguments == {"path": "."}
+    provider.close()
 
 
 def test_factory_rejects_unknown_provider() -> None:

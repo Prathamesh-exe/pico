@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pico-agent"
 version = "0.1.0"
-description = "Pico - a small, effective terminal coding agent powered by OpenCode (DeepSeek V4.1 Flash 1214)."
+description = "Pico - a small, effective terminal coding agent with BYOK support for OpenAI-compatible and Anthropic-compatible APIs."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

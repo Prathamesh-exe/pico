@@ -12,8 +12,84 @@ from urllib.parse import urlparse
 
 from .errors import ConfigError
 
-DEFAULT_MODEL = "deepseek-v4.1-flash"
-DEFAULT_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
+@dataclass(frozen=True)
+class ModelOption:
+    """One selectable model preset."""
+
+    id: str
+    label: str
+    context_window: int
+    max_output_tokens: int
+
+
+@dataclass(frozen=True)
+class ProviderPreset:
+    """Provider defaults and hardcoded model options (BYOK)."""
+
+    name: str
+    label: str
+    base_url: str
+    api_key_env: str
+    models: tuple[ModelOption, ...]
+
+    @property
+    def default_model(self) -> str:
+        return self.models[0].id
+
+
+# Hardcoded model catalog for now. Ordered from lightweight/low-output to
+# heavier/higher-output options.
+PROVIDER_PRESETS: dict[str, ProviderPreset] = {
+    "openai": ProviderPreset(
+        name="openai",
+        label="OpenAI-compatible",
+        base_url="https://api.openai.com/v1",
+        api_key_env="OPENAI_API_KEY",
+        models=(
+            ModelOption("gpt-4o-mini", "Fast · low cost", 128_000, 16_384),
+            ModelOption("gpt-4o", "General · balanced", 128_000, 16_384),
+            ModelOption("gpt-4.1-mini", "Long context · low cost", 1_047_576, 32_768),
+            ModelOption("gpt-4.1", "Long context · flagship", 1_047_576, 32_768),
+            ModelOption("o3", "Reasoning · high output", 200_000, 100_000),
+        ),
+    ),
+    "anthropic": ProviderPreset(
+        name="anthropic",
+        label="Anthropic-compatible",
+        base_url="https://api.anthropic.com/v1",
+        api_key_env="ANTHROPIC_API_KEY",
+        models=(
+            ModelOption("claude-3-haiku-20240307", "Fast · low cost", 200_000, 4_096),
+            ModelOption("claude-3-5-haiku-latest", "Fast · balanced", 200_000, 8_192),
+            ModelOption("claude-3-5-sonnet-latest", "General · balanced", 200_000, 8_192),
+            ModelOption("claude-3-7-sonnet-latest", "Reasoning · long output", 200_000, 64_000),
+            ModelOption("claude-sonnet-4-20250514", "Flagship · long output", 200_000, 64_000),
+        ),
+    ),
+    "openrouter": ProviderPreset(
+        name="openrouter",
+        label="OpenRouter",
+        base_url="https://openrouter.ai/api/v1",
+        api_key_env="OPENROUTER_API_KEY",
+        models=(
+            ModelOption("meta-llama/llama-3.1-8b-instruct", "Fast · low cost", 131_072, 4_096),
+            ModelOption("google/gemini-2.0-flash-001", "Fast · large context", 1_048_576, 8_192),
+            ModelOption("anthropic/claude-3.5-sonnet", "General · balanced", 200_000, 8_192),
+            ModelOption("openai/gpt-4o-mini", "General · low cost", 128_000, 16_384),
+            ModelOption("openai/o3", "Reasoning · high output", 200_000, 100_000),
+        ),
+    ),
+}
+PROVIDER_ALIASES = {
+    "openai-compatible": "openai",
+    "anthropic-compatible": "anthropic",
+    "open-router": "openrouter",
+}
+SUPPORTED_PROVIDERS = tuple(PROVIDER_PRESETS)
+DEFAULT_PROVIDER = "openai"
+DEFAULT_MODEL = PROVIDER_PRESETS[DEFAULT_PROVIDER].default_model
+DEFAULT_BASE_URL = PROVIDER_PRESETS[DEFAULT_PROVIDER].base_url
+DEFAULT_API_KEY_ENV = PROVIDER_PRESETS[DEFAULT_PROVIDER].api_key_env
 
 USER_CONFIG_PATH = Path.home() / ".config" / "pico" / "config.json"
 USER_ENV_PATH = Path.home() / ".config" / "pico" / ".env"
@@ -22,23 +98,74 @@ WORKSPACE_ENV_NAME = ".env"
 
 _ENV_KEY_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
-SUPPORTED_PROVIDERS = ("opencode-go", "openai-compatible")
 REASONING_EFFORTS = ("low", "medium", "high", "max")
 APPROVAL_POLICIES = ("ask", "auto")
+
+
+def normalize_provider(value: str) -> str:
+    key = value.strip().lower()
+    return PROVIDER_ALIASES.get(key, key)
+
+
+def provider_preset(provider: str) -> ProviderPreset:
+    name = normalize_provider(provider)
+    preset = PROVIDER_PRESETS.get(name)
+    if preset is None:
+        raise ConfigError(
+            f"Unsupported provider {provider!r}. Use one of: {', '.join(SUPPORTED_PROVIDERS)}."
+        )
+    return preset
+
+
+def apply_provider_preset(
+    config: "Config", provider: str, *, model: str | None = None
+) -> ProviderPreset:
+    """Switch config to a provider preset and its default/base model."""
+    preset = provider_preset(provider)
+    config.provider = preset.name
+    config.base_url = preset.base_url
+    config.api_key_env = preset.api_key_env
+    if model is None:
+        config.model = preset.default_model
+    else:
+        option = model_option(model, preset.name)
+        config.model = option.id if option is not None else model
+    config.api_key = None
+    return preset
+
+
+def model_option(model_id: str, provider: str | None = None) -> ModelOption | None:
+    """Find a catalog model by ID, optionally restricted to one provider."""
+    providers = (provider,) if provider else tuple(PROVIDER_PRESETS)
+    for name in providers:
+        preset = PROVIDER_PRESETS.get(normalize_provider(name))
+        if preset is None:
+            continue
+        for option in preset.models:
+            if option.id == model_id:
+                return option
+    return None
+
+
+def find_model_provider(model_id: str) -> str | None:
+    for provider, preset in PROVIDER_PRESETS.items():
+        if any(option.id == model_id for option in preset.models):
+            return provider
+    return None
 
 
 @dataclass
 class Config:
     """All tunable settings for one Pico session."""
 
-    provider: str = "opencode-go"
+    provider: str = DEFAULT_PROVIDER
     model: str = DEFAULT_MODEL
     base_url: str = DEFAULT_BASE_URL
 
     # Credentials: explicit config ``api_key`` wins, then the environment
     # variable, then workspace/user .env files. Prefer env or .env; the config
     # field is a fallback and should not be committed.
-    api_key_env: str = "OPENCODE_API_KEY"
+    api_key_env: str = DEFAULT_API_KEY_ENV
     api_key: str | None = None
 
     # Generation
@@ -202,7 +329,7 @@ def validate_config(config: Config) -> Config:
 
     if not isinstance(config.provider, str) or not config.provider.strip():
         fail("provider must be a non-empty string.")
-    config.provider = config.provider.strip().lower()
+    config.provider = normalize_provider(config.provider)
     if config.provider not in SUPPORTED_PROVIDERS:
         fail(f"Unsupported provider {config.provider!r}. Use one of: {', '.join(SUPPORTED_PROVIDERS)}.")
 
@@ -387,20 +514,38 @@ def load_config(
             raise ConfigError(f"Unknown configuration override(s): {', '.join(unknown_overrides)}")
         merged.update({key: value for key, value in overrides.items() if value is not None})
 
+    raw_provider = merged.get("provider", DEFAULT_PROVIDER)
+    if not isinstance(raw_provider, str) or not raw_provider.strip():
+        raise ConfigError("provider must be a non-empty string.")
+    provider = normalize_provider(raw_provider)
+    preset = provider_preset(provider)
+    merged["provider"] = provider
+    merged.setdefault("model", preset.default_model)
+    merged.setdefault("base_url", preset.base_url)
+    merged.setdefault("api_key_env", preset.api_key_env)
+
     try:
         config = Config(**merged)
     except TypeError as exc:
         raise ConfigError(str(exc)) from exc
     validate_config(config)
 
-    # Resolve the key once at load time: explicit config > real environment >
-    # workspace .env > user .env. Dotenv values supply only this variable; they
-    # never feed PICO_* settings, so a repository's .env cannot change the base
-    # URL or approval policy.
     if config.api_key is None:
-        env_value = env_map.get(config.api_key_env)
-        env_key = env_value.strip() if isinstance(env_value, str) else ""
-        config.api_key = env_key or resolve_api_key_from_dotenv(
-            Path(workspace), config.api_key_env
-        )
+        config.api_key = resolve_api_key(config, Path(workspace), env_map)
     return config
+
+
+def resolve_api_key(
+    config: Config,
+    workspace: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> str | None:
+    """Resolve the configured provider key: env > workspace .env > user .env."""
+    source = os.environ if env is None else env
+    env_value = source.get(config.api_key_env)
+    env_key = env_value.strip() if isinstance(env_value, str) else ""
+    if env_key:
+        return env_key
+    if workspace is not None:
+        return resolve_api_key_from_dotenv(Path(workspace), config.api_key_env)
+    return None

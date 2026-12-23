@@ -99,7 +99,14 @@ def run_shell(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
 
     env = os.environ.copy()
     # Do not leak Pico's model credentials into model-generated commands.
-    for name in {ctx.config.api_key_env, "OPENCODE_API_KEY", "PICO_API_KEY"}:
+    for name in {
+        ctx.config.api_key_env,
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "OPENROUTER_API_KEY",
+        "OPENCODE_API_KEY",
+        "PICO_API_KEY",
+    }:
         env.pop(name, None)
     env["PICO"] = "1"
     env["PICO_WORKSPACE"] = str(ctx.workspace)

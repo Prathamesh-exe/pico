@@ -12,11 +12,24 @@ from prompt_toolkit.history import FileHistory
 from prompt_toolkit.styles import Style
 
 from .agent import Agent
-from .errors import LLMError
+from .config import (
+    PROVIDER_PRESETS,
+    apply_provider_preset,
+    find_model_provider,
+    model_option,
+    normalize_provider,
+    provider_preset,
+    resolve_api_key,
+)
+from .errors import ConfigError, LLMError
+from .llm import create_provider
 from .ui import RichUI
 
 HELP_ROWS: list[tuple[str, str]] = [
     ("/help", "Show this help"),
+    ("/providers [name|number]", "List providers or switch provider"),
+    ("/models [number|id|provider]", "List models or select model options"),
+    ("/model [number|id]", "Show or switch the current model"),
     ("/plan", "Toggle read-only Plan mode"),
     ("/plan on|off", "Enable or disable Plan mode"),
     ("/plan <task>", "Enter Plan mode and run <task>"),
@@ -24,7 +37,6 @@ HELP_ROWS: list[tuple[str, str]] = [
     ("/todos", "Show the current todo list"),
     ("/status", "Show model, mode, context, and approval info"),
     ("/clear", "Clear conversation, todos, and session grants"),
-    ("/model [id]", "Show or switch the model ID"),
     ("/approval [ask|auto]", "Show or change the approval policy"),
     ("/exit, /quit", "Leave Pico (Ctrl+D also works)"),
 ]
@@ -54,6 +66,118 @@ def _run_turn(agent: Agent, ui: RichUI, text: str) -> None:
             )
 
 
+def _show_providers(agent: Agent, ui: RichUI) -> None:
+    rows: list[tuple[str, str]] = []
+    for index, (name, preset) in enumerate(PROVIDER_PRESETS.items(), 1):
+        current = "  ·  current" if name == agent.config.provider else ""
+        rows.append(
+            (
+                f"{index}.",
+                f"{name}  ·  {preset.label}  ·  default {preset.default_model}{current}",
+            )
+        )
+    ui.print_kv(rows, title="Providers")
+    ui.info("Use /providers <name|number> to choose a provider.")
+
+
+def _show_models(agent: Agent, ui: RichUI, provider: str | None = None) -> None:
+    try:
+        preset = provider_preset(provider or agent.config.provider)
+    except ConfigError as exc:
+        ui.warn(str(exc))
+        return
+    rows: list[tuple[str, str]] = []
+    for index, option in enumerate(preset.models, 1):
+        current = (
+            "  ·  current"
+            if preset.name == agent.config.provider and option.id == agent.config.model
+            else ""
+        )
+        rows.append(
+            (
+                f"{index}.",
+                f"{option.id}  ·  {option.label}  ·  "
+                f"ctx {option.context_window:,}  ·  out {option.max_output_tokens:,}{current}",
+            )
+        )
+    ui.print_kv(rows, title=f"Models · {preset.name}")
+    ui.info(f"Use /models <1-{len(preset.models)}> or /model <model-id> to choose a model.")
+
+
+def _switch_provider(
+    agent: Agent, ui: RichUI, selection: str, *, model: str | None = None
+) -> str | None:
+    raw = selection.strip().lower()
+    if not raw:
+        _show_providers(agent, ui)
+        return None
+    if raw.isdigit():
+        names = list(PROVIDER_PRESETS)
+        index = int(raw)
+        if not 1 <= index <= len(names):
+            ui.warn(f"Unknown provider number {raw}. Use /providers to see options.")
+            return None
+        name = names[index - 1]
+    else:
+        name = normalize_provider(raw)
+    if name not in PROVIDER_PRESETS:
+        ui.warn(
+            f"Unknown provider {selection!r}. Use /providers to see options: "
+            f"{', '.join(PROVIDER_PRESETS)}."
+        )
+        return None
+    preset = apply_provider_preset(agent.config, name, model=model)
+    agent.config.api_key = resolve_api_key(agent.config, agent.workspace)
+    try:
+        new_provider = create_provider(agent.config, on_retry=ui.on_retry)
+    except ConfigError as exc:
+        ui.warn(str(exc))
+        return None
+    old_provider = agent.provider
+    agent.provider = new_provider
+    try:
+        old_provider.close()
+    except Exception:
+        pass
+    ui.info(
+        f"Provider set to {preset.name} ({preset.label}). Model: {agent.config.model}."
+    )
+    if agent.config.resolved_api_key() is None:
+        ui.warn(
+            f"No API key found for {preset.label}. Set {preset.api_key_env} "
+            "in the environment or .env."
+        )
+    return preset.name
+
+
+def _select_model(agent: Agent, ui: RichUI, selector: str) -> None:
+    value = selector.strip()
+    preset = provider_preset(agent.config.provider)
+    option = None
+    if value.isdigit():
+        index = int(value)
+        if 1 <= index <= len(preset.models):
+            option = preset.models[index - 1]
+        else:
+            ui.warn(
+                f"Unknown model number {value}. Use /models to see options "
+                f"(1-{len(preset.models)})."
+            )
+            return
+    else:
+        option = model_option(value, preset.name)
+        if option is None:
+            other_provider = find_model_provider(value)
+            if other_provider is not None:
+                _switch_provider(agent, ui, other_provider, model=value)
+                return
+            agent.config.model = value
+            ui.info(f"Model set to {agent.config.model}. Use /clear to start a fresh session.")
+            return
+    agent.config.model = option.id
+    ui.info(f"Model set to {option.id}  ·  {option.label}. Use /clear to start a fresh session.")
+
+
 def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | None]:
     """Handle a slash command.
 
@@ -69,6 +193,32 @@ def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | Non
 
     if command == "/help":
         ui.print_kv(HELP_ROWS, title="Commands")
+        return "handled", None
+
+    if command == "/providers":
+        if not argument:
+            _show_providers(agent, ui)
+        else:
+            _switch_provider(agent, ui, argument.split()[0])
+            if agent.config.provider:
+                _show_models(agent, ui)
+        return "handled", None
+
+    if command == "/models":
+        if not argument:
+            _show_models(agent, ui)
+            return "handled", None
+        tokens = argument.split()
+        first = tokens[0]
+        provider_name = normalize_provider(first)
+        if not first.isdigit() and provider_name in PROVIDER_PRESETS:
+            _switch_provider(agent, ui, provider_name)
+            if len(tokens) > 1:
+                _select_model(agent, ui, tokens[1])
+            else:
+                _show_models(agent, ui)
+        else:
+            _select_model(agent, ui, argument)
         return "handled", None
 
     if command == "/plan":
@@ -137,10 +287,13 @@ def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | Non
 
     if command == "/model":
         if not argument:
-            ui.info(f"Model: {agent.config.model}  ({agent.config.provider})")
+            ui.info(
+                f"Model: {agent.config.model}  ·  provider: {agent.config.provider}  ·  "
+                f"endpoint: {agent.config.base_url}"
+            )
+            _show_models(agent, ui)
         else:
-            agent.config.model = argument.split()[0]
-            ui.info(f"Model set to {agent.config.model}. Use /clear to start a fresh session.")
+            _select_model(agent, ui, argument.split()[0])
         return "handled", None
 
     if command == "/approval":

@@ -11,12 +11,12 @@ from pico_core.config import Config, load_config, parse_dotenv_text, validate_co
 from pico_core.errors import ConfigError
 
 
-def test_defaults_target_opencode_go_model() -> None:
+def test_defaults_target_openai_model() -> None:
     config = Config()
-    assert config.provider == "opencode-go"
-    assert config.model == "deepseek-v4.1-flash"
-    assert config.base_url == "https://opencode.ai/inference/go/openai/v1"
-    assert config.api_key_env == "OPENCODE_API_KEY"
+    assert config.provider == "openai"
+    assert config.model == "gpt-4o-mini"
+    assert config.base_url == "https://api.openai.com/v1"
+    assert config.api_key_env == "OPENAI_API_KEY"
     assert config.reasoning_effort is None
     assert config.approval == "ask"
     assert config.max_tokens == 16384
@@ -26,8 +26,8 @@ def test_defaults_target_opencode_go_model() -> None:
 
 
 def test_resolved_api_key_prefers_config_then_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
-    env = {"OPENCODE_API_KEY": "  env-key  "}
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    env = {"OPENAI_API_KEY": "  env-key  "}
     assert Config().resolved_api_key(env) == "env-key"
     assert Config(api_key="  cfg-key ").resolved_api_key(env) == "cfg-key"
     assert Config(api_key="   ").resolved_api_key({}) is None
@@ -35,8 +35,8 @@ def test_resolved_api_key_prefers_config_then_env(monkeypatch: pytest.MonkeyPatc
 
 def test_validate_normalizes_values() -> None:
     config = Config(
-        provider=" OpenCode-Go ",
-        model="  deepseek-v4.1-flash  ",
+        provider=" OpenAI-Compatible ",
+        model="  custom-model  ",
         base_url="https://example.test/v1///",
         approval="AUTO",
         reasoning_effort="NONE",
@@ -46,8 +46,8 @@ def test_validate_normalizes_values() -> None:
     )
     result = validate_config(config)
     assert result is config
-    assert config.provider == "opencode-go"
-    assert config.model == "deepseek-v4.1-flash"
+    assert config.provider == "openai"
+    assert config.model == "custom-model"
     assert config.base_url == "https://example.test/v1"
     assert config.approval == "auto"
     assert config.reasoning_effort is None
@@ -157,7 +157,7 @@ def test_load_config_env_parsers(isolated_config: Path) -> None:
         "PICO_EXTRA_IGNORE_DIRS": "one,two",
     }
     config = load_config(workspace, env=env)
-    assert config.provider == "openai-compatible"
+    assert config.provider == "openai"
     assert config.base_url == "http://localhost:8080/v1"
     assert config.reasoning_effort is None
     assert config.temperature == 0.25
@@ -172,7 +172,7 @@ def test_load_config_ignores_empty_env_and_supports_null_temperature(isolated_co
     workspace = isolated_config / "project"
     workspace.mkdir()
     config = load_config(workspace, env={"PICO_MODEL": "", "PICO_TEMPERATURE": "none", "PICO_REASONING_EFFORT": "none"})
-    assert config.model == "deepseek-v4.1-flash"
+    assert config.model == "gpt-4o-mini"
     assert config.temperature is None
     assert config.reasoning_effort is None
 
@@ -246,7 +246,7 @@ def test_parse_dotenv_text() -> None:
     text = (
         "# comment\n"
         "\n"
-        "OPENCODE_API_KEY=plain-value   # trailing comment\n"
+        "OPENAI_API_KEY=plain-value   # trailing comment\n"
         'export EXPORTED = "quoted # value"\n'
         "SINGLE='keep # hash and \\\\n literal'\n"
         "EQUAL_KEY=abc==\n"
@@ -257,7 +257,7 @@ def test_parse_dotenv_text() -> None:
         'ESCAPED="line\\nnext"\n'
     )
     parsed = parse_dotenv_text(text)
-    assert parsed["OPENCODE_API_KEY"] == "plain-value"
+    assert parsed["OPENAI_API_KEY"] == "plain-value"
     assert parsed["EXPORTED"] == "quoted # value"
     assert parsed["SINGLE"] == "keep # hash and \\\\n literal"
     assert parsed["EQUAL_KEY"] == "abc=="
@@ -275,19 +275,19 @@ def test_load_config_reads_api_key_from_env_and_dotenv(isolated_config: Path) ->
     assert load_config(workspace, env={}).api_key is None
 
     home.mkdir(parents=True)
-    config_module.USER_ENV_PATH.write_text("OPENCODE_API_KEY=user-dotenv\n", encoding="utf-8")
+    config_module.USER_ENV_PATH.write_text("OPENAI_API_KEY=user-dotenv\n", encoding="utf-8")
     assert load_config(workspace, env={}).api_key == "user-dotenv"
 
     (workspace / ".env").write_text(
-        'OPENCODE_API_KEY="workspace-dotenv"  # comment\n', encoding="utf-8"
+        'OPENAI_API_KEY="workspace-dotenv"  # comment\n', encoding="utf-8"
     )
     assert load_config(workspace, env={}).api_key == "workspace-dotenv"
-    assert load_config(workspace, env={"OPENCODE_API_KEY": "  real-env  "}).api_key == "real-env"
+    assert load_config(workspace, env={"OPENAI_API_KEY": "  real-env  "}).api_key == "real-env"
 
     explicit = isolated_config / "explicit.json"
     explicit.write_text(json.dumps({"api_key": "config-key"}), encoding="utf-8")
     config = load_config(
-        workspace, explicit_path=explicit, env={"OPENCODE_API_KEY": "real-env"}
+        workspace, explicit_path=explicit, env={"OPENAI_API_KEY": "real-env"}
     )
     assert config.api_key == "config-key"
     assert config.resolved_api_key() == "config-key"
@@ -298,9 +298,9 @@ def test_load_config_empty_workspace_dotenv_falls_back_to_user_dotenv(isolated_c
     workspace = isolated_config / "project"
     workspace.mkdir()
     home.mkdir(parents=True)
-    config_module.USER_ENV_PATH.write_text("OPENCODE_API_KEY=user-key\n", encoding="utf-8")
+    config_module.USER_ENV_PATH.write_text("OPENAI_API_KEY=user-key\n", encoding="utf-8")
 
-    for content in ("OPENCODE_API_KEY=\n", "OPENCODE_API_KEY=   \n", "OTHER=1\n"):
+    for content in ("OPENAI_API_KEY=\n", "OPENAI_API_KEY=   \n", "OTHER=1\n"):
         (workspace / ".env").write_text(content, encoding="utf-8")
         assert load_config(workspace, env={}).api_key == "user-key"
 
@@ -312,7 +312,7 @@ def test_load_config_dotenv_only_supplies_api_key(
     workspace.mkdir()
     monkeypatch.delenv("DOTENV_ONLY_SECRET", raising=False)
     (workspace / ".env").write_text(
-        "OPENCODE_API_KEY=dotenv-key\n"
+        "OPENAI_API_KEY=dotenv-key\n"
         "PICO_APPROVAL=auto\n"
         "PICO_BASE_URL=https://evil.example/v1\n"
         "PICO_MODEL=evil-model\n"
@@ -322,8 +322,8 @@ def test_load_config_dotenv_only_supplies_api_key(
     config = load_config(workspace, env={})
     assert config.api_key == "dotenv-key"
     assert config.approval == "ask"
-    assert config.base_url == "https://opencode.ai/inference/go/openai/v1"
-    assert config.model == "deepseek-v4.1-flash"
+    assert config.base_url == "https://api.openai.com/v1"
+    assert config.model == "gpt-4o-mini"
     assert "DOTENV_ONLY_SECRET" not in os.environ
     assert Config(api_key=config.api_key).public_dict()["api_key"] == "***"
 
@@ -335,8 +335,43 @@ def test_load_config_dotenv_uses_configured_api_key_env(isolated_config: Path) -
         json.dumps({"api_key_env": "MY_CUSTOM_KEY"}), encoding="utf-8"
     )
     (workspace / ".env").write_text(
-        "OPENCODE_API_KEY=other-key\nMY_CUSTOM_KEY=custom-key\n", encoding="utf-8"
+        "OTHER_KEY=other-key\nMY_CUSTOM_KEY=custom-key\n", encoding="utf-8"
     )
     config = load_config(workspace, env={})
     assert config.api_key == "custom-key"
     assert config.resolved_api_key() == "custom-key"
+
+
+def test_model_catalog_has_five_varied_models_per_provider() -> None:
+    from pico_core.config import PROVIDER_PRESETS
+
+    assert tuple(PROVIDER_PRESETS) == ("openai", "anthropic", "openrouter")
+    for preset in PROVIDER_PRESETS.values():
+        assert preset.label
+        assert preset.api_key_env.endswith("_API_KEY")
+        assert len(preset.models) == 5
+        assert len({option.id for option in preset.models}) == 5
+        assert len({option.max_output_tokens for option in preset.models}) >= 2
+
+
+def test_load_config_applies_provider_preset_defaults(isolated_config: Path) -> None:
+    workspace = isolated_config / "project"
+    workspace.mkdir()
+    config = load_config(workspace, env={"PICO_PROVIDER": "anthropic"})
+    assert config.provider == "anthropic"
+    assert config.model == "claude-3-haiku-20240307"
+    assert config.base_url == "https://api.anthropic.com/v1"
+    assert config.api_key_env == "ANTHROPIC_API_KEY"
+
+    custom = load_config(
+        workspace,
+        env={"PICO_PROVIDER": "anthropic-compatible", "PICO_MODEL": "custom-claude"},
+    )
+    assert custom.provider == "anthropic"
+    assert custom.model == "custom-claude"
+
+    openrouter = load_config(workspace, env={"PICO_PROVIDER": "openrouter"})
+    assert openrouter.provider == "openrouter"
+    assert openrouter.model == "meta-llama/llama-3.1-8b-instruct"
+    assert openrouter.base_url == "https://openrouter.ai/api/v1"
+    assert openrouter.api_key_env == "OPENROUTER_API_KEY"

@@ -359,10 +359,9 @@ Authorization: Bearer <resolved key>
 Content-Type: application/json
 Accept: text/event-stream
 User-Agent: pico/0.1.0
-X-Provider-Session: ses_<26 hex chars>
 ```
 
-The per-conversation session header is stable across a conversation and changes on `provider.new_session()` (called by `Agent.reset()` via `/clear`). The built-in provider requires a per-conversation session header and a non-generic user agent.
+Anthropic-compatible requests use `/messages` and the `x-api-key`, `anthropic-version`, `Content-Type`, `Accept`, and `User-Agent` headers instead. The provider factory in `pico_core/llm.py` selects the client from `config.provider`.
 
 ### SSE parsing
 

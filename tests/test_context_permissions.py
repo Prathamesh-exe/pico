@@ -99,7 +99,7 @@ def test_system_prompt_contains_project_awareness_and_todos(tmp_path: Path) -> N
     system = messages[0]["content"]
 
     assert str(workspace) in system
-    assert "deepseek-v4.1-flash" in system
+    assert make_config().model in system
     assert "Mode: ACT" in system
     assert "House rules" in system and "Always run pytest." in system
     assert 'PICO.md' in system

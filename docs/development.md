@@ -72,7 +72,7 @@ $env:PICO_API_KEY_ENV = "MY_API_KEY"; $env:MY_API_KEY = "dummy"; uv run python p
 
 ## Test suite
 
-All tests are offline and deterministic. No real network requests are made, and no real API key is needed. The suite currently has **228 tests**.
+All tests are offline and deterministic. No real network requests are made, and no real API key is needed. The suite currently has **234 tests**.
 
 ```powershell
 uv run pytest -q                      # all tests
@@ -127,14 +127,14 @@ uv run python pico.py --plan "Propose a tiny improvement to this repository"
 uv run python pico.py --no-reasoning "List the files here and summarize each in one line"
 ```
 
-The first real request verifies the API key, endpoint entitlement, streaming, and the provider session header. If you see `HTTP 401`, check the key; `403`, check subscription/workspace permissions; `429`, wait for limits to reset.
+The first real request verifies the API key, endpoint entitlement, and streaming. If you see `HTTP 401`, check the key; `403`, check subscription/workspace permissions; `429`, wait for limits to reset.
 
 ## Debugging
 
 - `PICO_DEBUG=1` — show full tracebacks for unexpected exceptions in the CLI and REPL. (Expected `LLMError`s still show the friendly panel plus hint.)
 - `pico --check` — print resolved model, base URL, key env status, workspace, mode, approvals, file count, and `PICO.md` presence.
 - `/status` in chat — model, provider, base URL, workspace, mode, approval policy + session grants, todos, message count, last context token estimate, trimmed-turn count, reasoning effort.
-- `/clear` — reset history, plan, session grants, and provider session ID without changing config or mode.
+- `/clear` — reset history, plan, and session grants without changing config or mode.
 - `--no-reasoning` — quiet long reasoning streams while debugging output.
 - `PICO_HISTORY` — point REPL history at a throwaway file.
 - `uv run pytest tests/test_agent.py -vv` or `tests/test_llm.py` to isolate loop vs. transport problems.

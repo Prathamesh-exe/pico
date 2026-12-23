@@ -1,4 +1,4 @@
-"""End-to-end tests: real pico.py subprocess against a local mock OpenCode server."""
+"""End-to-end tests: real pico.py subprocess against a local mock API server."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def chunk(
     event: dict[str, Any] = {
         "id": "chatcmpl-e2e",
         "object": "chat.completion.chunk",
-        "model": "deepseek-v4.1-flash",
+        "model": "gpt-4o-mini",
         "choices": [],
     }
     if delta is not None:
@@ -160,7 +160,8 @@ def base_env(home: Path, *, key: str | None = "test-key", extra: dict[str, str] 
     env = os.environ.copy()
     for name in list(env):
         if name.startswith("PICO_") or name in {
-            "OPENCODE_API_KEY",
+            "OPENAI_API_KEY",
+            "ANTHROPIC_API_KEY",
             "HTTP_PROXY",
             "HTTPS_PROXY",
             "ALL_PROXY",
@@ -181,7 +182,7 @@ def base_env(home: Path, *, key: str | None = "test-key", extra: dict[str, str] 
         }
     )
     if key is not None:
-        env["OPENCODE_API_KEY"] = key
+        env["OPENAI_API_KEY"] = key
     if extra:
         env.update(extra)
     return env
@@ -245,15 +246,13 @@ def test_e2e_one_shot_tool_call_pico_md_and_headers(tmp_path: Path) -> None:
             assert headers["user-agent"].startswith("pico/")
             assert headers["accept"] == "text/event-stream"
             assert headers["content-type"].startswith("application/json")
-            assert headers["x-opencode-session"].startswith("ses_")
             body = request["body"]
-            assert body["model"] == "deepseek-v4.1-flash"
+            assert body["model"] == "gpt-4o-mini"
             assert body["stream"] is True
             assert body["stream_options"] == {"include_usage": True}
             assert body["max_tokens"] == 16384
             assert "reasoning_effort" not in body
             assert body["tool_choice"] == "auto"
-        assert first["headers"]["x-opencode-session"] == second["headers"]["x-opencode-session"]
 
         first_body = first["body"]
         tool_names = {tool["function"]["name"] for tool in first_body["tools"]}
@@ -339,7 +338,7 @@ def test_e2e_plan_mode_builds_and_completes_todo_list(tmp_path: Path) -> None:
             names = {tool["function"]["name"] for tool in body["tools"]}
             assert names == PLAN_TOOL_NAMES, f"request {index} tools: {names}"
             assert "Plan mode (ACTIVE)" in body["messages"][0]["content"]
-            assert body["model"] == "deepseek-v4.1-flash"
+            assert body["model"] == "gpt-4o-mini"
         assert mock.requests[0]["body"]["messages"][-1]["content"] == "plan the work"
 
         second_system = mock.requests[1]["body"]["messages"][0]["content"]
@@ -368,14 +367,14 @@ def test_e2e_check_resolves_project_config_and_missing_key_is_clean(tmp_path: Pa
     assert checked.returncode == 0, f"STDOUT:\n{checked.stdout}\nSTDERR:\n{checked.stderr}"
     assert "pico 0.1.0 is ready" in checked.stdout
     assert "custom-model" in checked.stdout
-    assert "OPENCODE_API_KEY is set" in checked.stdout
+    assert "OPENAI_API_KEY is set" in checked.stdout
     assert "PICO.md" in checked.stdout
-    assert "opencode-go" in checked.stdout
+    assert "openai" in checked.stdout
 
     missing = run_pico(["--check"], cwd=workspace, env=base_env(home, key=None))
     assert missing.returncode == 2
-    assert "No OpenCode API key found" in missing.stderr
-    assert "OPENCODE_API_KEY" in missing.stderr
+    assert "No OpenAI-compatible API key found" in missing.stderr
+    assert "OPENAI_API_KEY" in missing.stderr
     assert ".env" in missing.stderr
     assert "Traceback" not in missing.stderr
 
@@ -385,7 +384,7 @@ def test_e2e_check_reads_api_key_from_workspace_dotenv(tmp_path: Path) -> None:
     workspace.mkdir()
     (workspace / ".env").write_text(
         "# local key\n"
-        "OPENCODE_API_KEY=dotenv-test-key\n"
+        "OPENAI_API_KEY=dotenv-test-key\n"
         "PICO_APPROVAL=auto\n"
         "PICO_BASE_URL=https://evil.example/v1\n",
         encoding="utf-8",
@@ -394,8 +393,8 @@ def test_e2e_check_reads_api_key_from_workspace_dotenv(tmp_path: Path) -> None:
 
     result = run_pico(["--check"], cwd=workspace, env=base_env(home, key=None))
     assert result.returncode == 0, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
-    assert "OPENCODE_API_KEY is set" in result.stdout
-    assert "https://opencode.ai/inference/go/openai/v1" in result.stdout
+    assert "OPENAI_API_KEY is set" in result.stdout
+    assert "https://api.openai.com/v1" in result.stdout
     assert "https://evil.example" not in result.stdout
     assert re.search(r"approvals\s+ask", result.stdout)
 
@@ -404,7 +403,7 @@ def test_e2e_check_reads_api_key_from_workspace_dotenv(tmp_path: Path) -> None:
     (no_key_workspace / ".env").write_text("PICO_APPROVAL=auto\n", encoding="utf-8")
     missing = run_pico(["--check"], cwd=no_key_workspace, env=base_env(home, key=None))
     assert missing.returncode == 2
-    assert "No OpenCode API key found" in missing.stderr
+    assert "No OpenAI-compatible API key found" in missing.stderr
 
 
 def test_e2e_retries_transient_http_error(tmp_path: Path) -> None:

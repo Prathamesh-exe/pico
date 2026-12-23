@@ -1,6 +1,6 @@
 # Configuration
 
-Pico is configured through layered JSON files, environment variables, and CLI flags. All fields are optional; the defaults target an OpenAI-compatible endpoint.
+Pico is configured through layered JSON files, environment variables, and CLI flags. All fields are optional; Pico supports BYOK access to OpenAI-compatible, Anthropic-compatible, and OpenRouter APIs with 5 built-in model options per provider.
 
 ## Precedence
 
@@ -25,10 +25,10 @@ TypeScript-style view of the full schema is in [`pico.example.json`](../pico.exa
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `provider` | string | Built-in preset | Provider preset label. Both presets use the same OpenAI-compatible streaming client; use `openai-compatible` for custom gateways/local servers. |
-| `model` | string | Configured model ID | Model ID sent to the API. Set any model ID supported by your endpoint. |
-| `base_url` | string | Configured endpoint | API root; Pico posts to `<base_url>/chat/completions`. Must be `http(s)` with a host; trailing slashes are stripped. |
-| `api_key_env` | string | Configured key variable | Name of the environment/.env variable that holds the API key. |
+| `provider` | string | `"openai"` | `openai` (OpenAI-compatible Chat Completions), `anthropic` (Anthropic-compatible Messages API), or `openrouter` (OpenRouter OpenAI-compatible API). Aliases `openai-compatible` and `anthropic-compatible` are accepted. Provider presets set `model`, `base_url`, and `api_key_env` defaults when not overridden. |
+| `model` | string | Provider default | Model ID sent to the API. Defaults to the first built-in option for the selected provider; any model ID supported by your endpoint can be configured. |
+| `base_url` | string | Provider default | API root. OpenAI-compatible posts to `<base_url>/chat/completions`; Anthropic-compatible posts to `<base_url>/messages` (or `/v1/messages` when no version suffix is present). Must be `http(s)` with a host; trailing slashes are stripped. |
+| `api_key_env` | string | Provider key variable | Name of the environment/.env variable that holds the BYOK API key (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `OPENROUTER_API_KEY` by default). |
 | `api_key` | string \| null | `null` | Optional inline key fallback. Trimmed; blank becomes `null`. Prefer the environment variable. Masked as `"***"` in `Config.public_dict()`. |
 | `reasoning_effort` | string \| null | `null` | Omitted by default, so the model uses its own reasoning default. Allowed: `low`, `medium`, `high`, `max`; `none`/`off`/`false`/empty/`null` omit the field. |
 | `max_tokens` | integer ≥ 1 | `16384` | Output token ceiling per response. On reasoning models this includes reasoning tokens, so keep it generous enough for thinking + answer. |
@@ -136,6 +136,8 @@ pico [prompt ...] [-h] [-C DIR] [--config FILE] [-m MODEL] [--provider PROVIDER]
 | `-m MODEL`, `--model MODEL` | Override the model ID. |
 | `--provider PROVIDER` | Override the provider preset (for example `openai-compatible`). |
 | `--base-url URL` | Override the API base URL. |
+| `--api-key-env VAR` | Override the environment/.env variable name holding the API key. |
+| `--list-models` | List built-in model options for each provider and exit. |
 | `--approval {ask,auto}` | Override the approval policy. |
 | `--plan` | Start in read-only Plan mode (interactive or one-shot). |
 | `--no-reasoning` | Set `show_reasoning=false`: hide the reasoning stream. |
@@ -151,19 +153,33 @@ Flags that are not provided are not passed as overrides; CLI flags take preceden
 
 ## Provider and endpoint presets
 
-### Built-in endpoint (default)
+### Built-in providers and model options
 
-Pico ships with a default OpenAI-compatible endpoint configuration. Use the API key variable named by `api_key_env` (or set `api_key` directly). Requests include `User-Agent: pico/<version>` and a stable per-conversation session header.
+Pico currently ships with three BYOK provider presets and 5 hardcoded model options each (ordered lightweight/low-output → heavier/higher-output). Run `pico --list-models` or use `/providers` and `/models` in the REPL to browse and select them.
 
-To use a different hosted endpoint, override `model`, `base_url`, and `api_key_env` in config or via flags/env vars.
+| Provider | Label | Default model | Base URL | API key env |
+| --- | --- | --- | --- | --- |
+| `openai` | OpenAI-compatible | `gpt-4o-mini` | `https://api.openai.com/v1` | `OPENAI_API_KEY` |
+| `anthropic` | Anthropic-compatible | `claude-3-haiku-20240307` | `https://api.anthropic.com/v1` | `ANTHROPIC_API_KEY` |
+| `openrouter` | OpenRouter | `meta-llama/llama-3.1-8b-instruct` | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
+
+OpenAI-compatible options: `gpt-4o-mini` (16k out), `gpt-4o` (16k out), `gpt-4.1-mini` (32k out), `gpt-4.1` (32k out), `o3` (100k out).
+
+Anthropic-compatible options: `claude-3-haiku-20240307` (4k out), `claude-3-5-haiku-latest` (8k out), `claude-3-5-sonnet-latest` (8k out), `claude-3-7-sonnet-latest` (64k out), `claude-sonnet-4-20250514` (64k out).
+
+OpenRouter options: `meta-llama/llama-3.1-8b-instruct` (4k out), `google/gemini-2.0-flash-001` (8k out), `anthropic/claude-3.5-sonnet` (8k out), `openai/gpt-4o-mini` (16k out), `openai/o3` (100k out).
+
+Switching provider resets `model`, `base_url`, and `api_key_env` to that provider's defaults unless you pass an explicit model. Use `/providers <name|number>` to switch, `/models <number|id>` to select a model, or `/models <provider> <number|id>` to switch and select in one step.
 
 ### Custom OpenAI-compatible endpoint
+
+> Note: the built-in default is the `openai` provider preset. Use `anthropic` for the Anthropic-compatible Messages API.
 
 Point Pico at any server that implements OpenAI Chat Completions streaming with tool calls:
 
 ```json
 {
-  "provider": "openai-compatible",
+  "provider": "openai",
   "model": "my-local-model",
   "base_url": "http://127.0.0.1:1234/v1",
   "api_key": "local",
@@ -190,7 +206,7 @@ Notes:
 pico -m your-model-id "run the tests and fix the first failure"
 ```
 
-`/model your-model-id` switches the model inside interactive mode for the rest of the session. `/clear` starts a fresh provider session ID without changing configuration.
+`/model your-model-id` switches the model inside interactive mode for the rest of the session. `/models` lists selectable model options for the active provider. `/clear` resets conversation history without changing configuration.
 
 ### Conservative context budget
 

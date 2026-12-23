@@ -3,11 +3,11 @@
 </p>
 
 <p align="center">
-  <strong>A small, effective terminal coding agent in Python, powered by any OpenAI-compatible model endpoint.</strong>
+  <strong>A small, effective terminal coding agent in Python with BYOK support for OpenAI-compatible, Anthropic-compatible, and OpenRouter APIs.</strong>
 </p>
 
 <p align="center">
-  <code>Python 3.10+</code> · <code>Rich TUI</code> · <code>Model-agnostic</code> · <code>OpenAI-compatible</code>
+  <code>Python 3.10+</code> · <code>Rich TUI</code> · <code>BYOK</code> · <code>OpenAI · Anthropic · OpenRouter compatible</code>
 </p>
 
 Pico works in your terminal: it explores the project, streams answers, edits files, runs commands with your approval, and keeps a visible todo list for multi-step work.
@@ -45,7 +45,7 @@ I'll add the validation and verify it with pytest.
 ## Features
 
 - **Agent loop** — streaming tool-calling loop with retries, a step limit, and transcript-safe Ctrl+C cancellation.
-- **Model** — model-agnostic; configure any model ID and OpenAI-compatible endpoint.
+- **Model** — bring your own key; choose from 5 built-in models for OpenAI-compatible, Anthropic-compatible, or OpenRouter APIs, or configure any model ID and endpoint.
 - **Tools** — `read_file`, `write_file`, `edit_file`, `search_files`, `list_dir`, `web_search`, `run_shell`, and `update_plan`.
 - **Web search** — DuckDuckGo via the `ddgs` library (no API key); structured JSON results, public-URL filtering, and a 10-second timeout.
 - **Planning** — read-only Plan mode, todo lists, live todo panels, and progress in the prompt toolbar.
@@ -55,25 +55,28 @@ I'll add the validation and verify it with pytest.
 
 ## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/) and an API key for your OpenAI-compatible endpoint.
+Requires [uv](https://docs.astral.sh/uv/) and your own API key for an OpenAI-compatible, Anthropic-compatible, or OpenRouter endpoint.
 
 ```powershell
 cd C:\Users\admin\Desktop\work\dev\pico
 uv sync
 uv tool install --editable .
-# copy .env.example to .env and add your provider API key
+# copy .env.example to .env and add OPENAI_API_KEY, ANTHROPIC_API_KEY, or OPENROUTER_API_KEY
+pico --list-models  # show built-in models for each provider
 pico --check
 pico
 ```
 
 Make sure `uv tool dir --bin` is on your `PATH`. Pico reads the key from the workspace `.env` first, then `~/.config/pico/.env`; a real environment variable named by `api_key_env` overrides both. `.env` is gitignored. Only the API key is read from `.env`; `PICO_*` settings there are ignored.
 
-Pico works with any OpenAI-compatible endpoint. Configure the model ID, base URL, and API key variable via config, environment variables, or CLI flags.
+Default provider is `openai` (OpenAI-compatible) with `gpt-4o-mini`. Use `--provider anthropic` or `--provider openrouter` for those APIs, or override `model`, `base_url`, and `api_key_env` via config, environment variables, or CLI flags.
 
 ```powershell
-pico --check        # show resolved model, URL, workspace, and key status
-pico                # interactive chat
-pico --version      # print the installed version
+pico --check                         # show resolved model, URL, workspace, and key status
+pico --provider anthropic --check    # check the Anthropic-compatible setup
+pico --provider openrouter --check   # check the OpenRouter setup
+pico                                 # interactive chat
+pico --version                       # print the installed version
 ```
 
 ## Usage
@@ -86,6 +89,8 @@ pico --plan "Design a caching layer for the API"
 pico --approval auto "Format the Python files under src/"
 pico -C C:\work\my-app "Explain how authentication works"
 pico --no-reasoning "Fix the failing test"
+pico --provider anthropic -m claude-3-7-sonnet-latest "Review this diff"
+pico --provider openrouter -m openai/o3 "Investigate this bug"
 ```
 
 **Interactive commands:**
@@ -93,11 +98,13 @@ pico --no-reasoning "Fix the failing test"
 | Command | Purpose |
 | --- | --- |
 | `/help` | List commands. |
+| `/providers [name\|number]` | List providers or switch between `openai`, `anthropic`, and `openrouter`. |
+| `/models [number\|id\|provider]` | List model options or select a model by number/ID. |
+| `/model [number\|id]` | Show or switch the current model. |
 | `/plan [on\|off]` / `/plan <task>` | Toggle or enter read-only Plan mode; optionally run a task. |
 | `/act` | Switch to Act mode so edits and commands can run. |
 | `/todos` / `/status` | Show the todo list / session status and context usage. |
 | `/clear` | Clear history, todos, and session grants. |
-| `/model [id]` | Show or change the model ID. |
 | `/approval [ask\|auto]` | Show or change the approval policy. |
 | `/exit`, `/quit` | Leave Pico (Ctrl+D also works). |
 
@@ -125,14 +132,24 @@ No config file is needed. Settings layer as: defaults → `~/.config/pico/config
 
 | Setting | Default |
 | --- | --- |
-| `model` | Configured OpenAI-compatible model ID |
-| `base_url` | Configured OpenAI-compatible endpoint |
+| `provider` | `openai` (or `anthropic`, `openrouter`) |
+| `model` | `gpt-4o-mini` / `claude-3-haiku-20240307` / `meta-llama/llama-3.1-8b-instruct` |
+| `base_url` | Provider endpoint (`https://api.openai.com/v1`, `https://api.anthropic.com/v1`, `https://openrouter.ai/api/v1`) |
+| `api_key_env` | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` |
 | `reasoning_effort` | `null` (model default, field omitted) |
 | `approval` | `ask` |
 | `max_steps` | `30` |
 | `max_retries` | `4` |
 | `shell_timeout` | `120` |
 | `max_context_tokens` | `128000` |
+
+Built-in model options (5 per provider, ordered lightweight → high token):
+
+| Provider | Built-in models | Output caps |
+| --- | --- | --- |
+| `openai` | `gpt-4o-mini`, `gpt-4o`, `gpt-4.1-mini`, `gpt-4.1`, `o3` | 16k, 16k, 32k, 32k, 100k |
+| `anthropic` | `claude-3-haiku-20240307`, `claude-3-5-haiku-latest`, `claude-3-5-sonnet-latest`, `claude-3-7-sonnet-latest`, `claude-sonnet-4-20250514` | 4k, 8k, 8k, 64k, 64k |
+| `openrouter` | `meta-llama/llama-3.1-8b-instruct`, `google/gemini-2.0-flash-001`, `anthropic/claude-3.5-sonnet`, `openai/gpt-4o-mini`, `openai/o3` | 4k, 8k, 8k, 16k, 100k |
 
 Full field, env, and CLI reference: [`docs/configuration.md`](docs/configuration.md). Example file: [`pico.example.json`](pico.example.json).
 

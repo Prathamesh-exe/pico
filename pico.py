@@ -21,7 +21,7 @@ from rich.text import Text
 from pico_core import __version__
 from pico_core.agent import Agent
 from pico_core.codebase import CodebaseInfo, scan_workspace
-from pico_core.config import DEFAULT_MODEL, Config, load_config
+from pico_core.config import PROVIDER_PRESETS, Config, load_config, provider_preset
 from pico_core.errors import ConfigError, LLMError
 from pico_core.llm import create_provider
 from pico_core.permissions import InteractiveApprover, PermissionManager
@@ -29,18 +29,15 @@ from pico_core.repl import run_repl
 from pico_core.tools import build_default_registry
 from pico_core.ui import RichUI, can_encode, safe_text
 
-PROVIDER_LABELS = {
-    "opencode-go": "OpenCode Go",
-    "openai-compatible": "OpenAI-compatible",
-}
+PROVIDER_LABELS = {name: preset.label for name, preset in PROVIDER_PRESETS.items()}
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pico",
         description=(
-            "Pico - a small, effective terminal coding agent powered by OpenCode "
-            "(DeepSeek V4.1 Flash 1214 by default)."
+            "Pico - a small, effective terminal coding agent with BYOK support "
+            "for OpenAI-compatible, Anthropic-compatible, and OpenRouter APIs."
         ),
     )
     parser.add_argument(
@@ -59,9 +56,26 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help="Extra JSON config file layered on top of project/user config.",
     )
-    parser.add_argument("-m", "--model", help="Model ID (default: deepseek-v4.1-flash).")
-    parser.add_argument("--provider", help="Provider: opencode-go or openai-compatible.")
+    parser.add_argument(
+        "-m",
+        "--model",
+        help="Model ID (see --list-models for built-in options).",
+    )
+    parser.add_argument(
+        "--provider",
+        help="Provider: openai, anthropic, or openrouter (aliases: openai-compatible, anthropic-compatible).",
+    )
     parser.add_argument("--base-url", help="Override the API base URL (e.g. a proxy).")
+    parser.add_argument(
+        "--api-key-env",
+        metavar="VAR",
+        help="Environment/.env variable holding your provider API key.",
+    )
+    parser.add_argument(
+        "--list-models",
+        action="store_true",
+        help="List built-in model options for each provider and exit.",
+    )
     parser.add_argument(
         "--approval",
         choices=["ask", "auto"],
@@ -126,19 +140,39 @@ def _pretty_path(path: Path) -> str:
 
 
 def _missing_key_message(config: Config) -> tuple[str, str]:
-    message = f"No OpenCode API key found for {config.model}."
+    preset = provider_preset(config.provider)
+    message = f"No {preset.label} API key found for {config.model}."
     hint = (
-        "Create an API key at https://opencode.ai/console -> API keys, then add it to a .env file:\n\n"
+        f"Add your own API key to a .env file or the environment:\n\n"
         f"  <workspace>\\.env  (or ~/.config/pico/.env to use it in every project)\n"
-        f"  {config.api_key_env}=oc_sk_...\n\n"
+        f"  {config.api_key_env}=your_api_key_here\n\n"
         "Workspace .env is checked first, then ~/.config/pico/.env. A real environment variable overrides both:\n"
-        f'  PowerShell:  $env:{config.api_key_env} = "oc_sk_..."\n'
-        f'  bash/zsh:    export {config.api_key_env}="oc_sk_..."\n\n'
+        f'  PowerShell:  $env:{config.api_key_env} = "your_api_key_here"\n'
+        f'  bash/zsh:    export {config.api_key_env}="your_api_key_here"\n\n'
         "Only the API key is read from .env; .env is gitignored and PICO_* settings in it are ignored.\n"
-        "DeepSeek V4.1 Flash 1214 is included with an OpenCode Go subscription (or use a pay-as-you-go key with "
-        "--base-url https://opencode.ai/inference/openai/v1)."
+        f"Provider: {preset.label} ({config.provider})  ·  endpoint: {config.base_url}\n"
+        "Run `pico --list-models` to see built-in models for each provider."
     )
     return message, hint
+
+
+def _print_model_options() -> None:
+    console = Console(highlight=False)
+    for name, preset in PROVIDER_PRESETS.items():
+        console.print()
+        console.print(
+            Text.assemble(
+                (f"{name}", "bold"),
+                (f"  {preset.label}  ·  default {preset.default_model}", "dim"),
+            )
+        )
+        console.print(Text(f"  endpoint: {preset.base_url}  ·  key env: {preset.api_key_env}", style="dim"))
+        for index, option in enumerate(preset.models, 1):
+            console.print(f"  {index}. {option.id}  ·  {option.label}")
+            console.print(
+                f"     ctx {option.context_window:,}  ·  out {option.max_output_tokens:,}",
+                style="dim",
+            )
 
 
 def _cli_overrides(args: argparse.Namespace) -> dict[str, Any]:
@@ -149,6 +183,8 @@ def _cli_overrides(args: argparse.Namespace) -> dict[str, Any]:
         overrides["model"] = args.model
     if args.base_url:
         overrides["base_url"] = args.base_url
+    if args.api_key_env:
+        overrides["api_key_env"] = args.api_key_env
     if args.approval:
         overrides["approval"] = args.approval
     if args.no_reasoning:
@@ -170,8 +206,6 @@ def _print_banner(
         effort = f"{effort} (hidden)"
     provider_label = PROVIDER_LABELS.get(config.provider, config.provider)
     model_value = f"{config.model}  ({provider_label})"
-    if config.model == DEFAULT_MODEL:
-        model_value = f"DeepSeek V4.1 Flash 1214  ·  {model_value}"
     rows = [
         ("model", model_value),
         ("workspace", f"{_pretty_path(workspace)}  ·  {file_count}  ·  {pico_status}"),
@@ -179,7 +213,7 @@ def _print_banner(
             "mode",
             f"{'PLAN (read-only)' if plan_mode else 'ACT'}  ·  approvals: {config.approval}  ·  reasoning: {effort}",
         ),
-        ("commands", "/help  /plan [task]  /todos  /status  /clear  /exit"),
+        ("commands", "/help  /models  /model  /plan [task]  /todos  /status  /clear  /exit"),
     ]
     ui.banner(
         title=f"pico {__version__}",
@@ -223,6 +257,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.list_models:
+        _print_model_options()
+        return 0
+
     try:
         workspace = _resolve_workspace(args.cwd)
         config = load_config(workspace, explicit_path=args.config, overrides=_cli_overrides(args))
@@ -232,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if config.resolved_api_key() is None:
         message, hint = _missing_key_message(config)
-        _startup_error(message, hint, title="OpenCode API key required")
+        _startup_error(message, hint, title="API key required")
         return 2
 
     ui = RichUI(show_reasoning=config.show_reasoning)

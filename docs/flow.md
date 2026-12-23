@@ -95,11 +95,11 @@ Dependency direction is one-way: `pico.py` → `pico_core.repl` / `pico_core.age
         │ OpenAICompatibleProvider (llm.py)    │
         │ HTTP POST /chat/completions, SSE     │
         └──────────────────┬───────────────────┘
-                           │  HTTPS + Bearer key + provider session header
+                           │  HTTPS + provider auth headers
                            ▼
         ┌────────────────────────────────────────────────────────┐
-        │ OpenAI-compatible endpoint: <base_url>/chat/completions │
-        │ Model: configured model ID                              │
+        │ OpenAI-compatible or Anthropic-compatible endpoint      │
+        │ Model: configured model ID from provider preset         │
         └────────────────────────────────────────────────────────┘
 ```
 

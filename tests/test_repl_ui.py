@@ -117,7 +117,7 @@ def test_run_repl_builds_session_with_valid_style_and_exits_on_eof(
     toolbar_fragments = captured[0]["bottom_toolbar"]()
     toolbar_text = "".join(fragment[1] for fragment in toolbar_fragments)
     assert "ACT" in toolbar_text
-    assert "deepseek-v4.1-flash" in toolbar_text
+    assert "gpt-4o-mini" in toolbar_text
     assert "approval ask" in toolbar_text
     assert "todos 0/0" in toolbar_text
     assert ui.infos[-1] == "Bye."
@@ -338,8 +338,8 @@ def test_repl_todos_clear_and_status(tmp_path: Path) -> None:
     title, rows = ui.kv_tables[-1]
     table = dict(rows)
     assert title == "Status"
-    assert table["model"] == "deepseek-v4.1-flash"
-    assert table["provider"] == "opencode-go"
+    assert table["model"] == "gpt-4o-mini"
+    assert table["provider"] == "openai"
     assert table["mode"] == "ACT"
     assert "ask" in table["approvals"]
     assert table["todos"] == "0/1 completed"
@@ -356,11 +356,11 @@ def test_repl_todos_clear_and_status(tmp_path: Path) -> None:
 def test_repl_model_and_approval_commands(tmp_path: Path) -> None:
     agent, _provider, ui = make_repl_agent(tmp_path)
     assert _handle_command(agent, ui, "/model") == ("handled", None)
-    assert "deepseek-v4.1-flash" in ui.infos[-1]
+    assert "gpt-4o-mini" in ui.infos[-2]
 
-    assert _handle_command(agent, ui, "/model deepseek-v4.1-flash-fast") == ("handled", None)
-    assert agent.config.model == "deepseek-v4.1-flash-fast"
-    assert "deepseek-v4.1-flash-fast" in ui.infos[-1]
+    assert _handle_command(agent, ui, "/model custom-model") == ("handled", None)
+    assert agent.config.model == "custom-model"
+    assert "custom-model" in ui.infos[-1]
 
     assert _handle_command(agent, ui, "/approval") == ("handled", None)
     assert "ask" in ui.infos[-1]
@@ -410,3 +410,59 @@ def test_repl_run_turn_success_error_and_cancel(tmp_path: Path) -> None:
     )
     _run_turn(cancel_agent, cancel_ui, "hi")
     assert "Cancelled." in cancel_ui.warnings[-1]
+
+
+def test_repl_models_and_providers_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "test-openai")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-anthropic")
+    agent, _provider, ui = make_repl_agent(tmp_path)
+
+    assert _handle_command(agent, ui, "/providers") == ("handled", None)
+    title, rows = ui.kv_tables[-1]
+    assert title == "Providers"
+    assert len(rows) == 3
+    assert "current" in rows[0][1]
+
+    assert _handle_command(agent, ui, "/models") == ("handled", None)
+    title, rows = ui.kv_tables[-1]
+    assert title == "Models · openai"
+    assert len(rows) == 5
+    assert "gpt-4o-mini" in rows[0][1] and "current" in rows[0][1]
+    assert "o3" in rows[4][1]
+
+    assert _handle_command(agent, ui, "/models 2") == ("handled", None)
+    assert agent.config.model == "gpt-4o"
+    assert "gpt-4o" in ui.infos[-1]
+
+    assert _handle_command(agent, ui, "/providers anthropic") == ("handled", None)
+    assert agent.config.provider == "anthropic"
+    assert agent.config.model == "claude-3-haiku-20240307"
+    assert agent.config.base_url == "https://api.anthropic.com/v1"
+    assert agent.config.api_key_env == "ANTHROPIC_API_KEY"
+    assert agent.config.resolved_api_key() == "test-anthropic"
+    assert agent.provider.provider_label == "Anthropic-compatible"
+
+    title, rows = ui.kv_tables[-1]
+    assert title == "Models · anthropic"
+    assert len(rows) == 5
+
+    assert _handle_command(agent, ui, "/models 5") == ("handled", None)
+    assert agent.config.model == "claude-sonnet-4-20250514"
+
+    assert _handle_command(agent, ui, "/models openai 3") == ("handled", None)
+    assert agent.config.provider == "openai"
+    assert agent.config.model == "gpt-4.1-mini"
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter")
+    assert _handle_command(agent, ui, "/providers openrouter") == ("handled", None)
+    assert agent.config.provider == "openrouter"
+    assert agent.config.model == "meta-llama/llama-3.1-8b-instruct"
+    assert agent.config.base_url == "https://openrouter.ai/api/v1"
+    assert agent.config.resolved_api_key() == "test-openrouter"
+    assert agent.provider.provider_label == "OpenRouter"
+    title, rows = ui.kv_tables[-1]
+    assert title == "Models · openrouter"
+    assert len(rows) == 5
+
+    assert _handle_command(agent, ui, "/providers 9") == ("handled", None)
+    assert "Unknown provider number" in ui.warnings[-1]
