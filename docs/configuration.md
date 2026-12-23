@@ -155,7 +155,7 @@ Flags that are not provided are not passed as overrides; CLI flags take preceden
 
 ### Built-in providers and model options
 
-Pico currently ships with four BYOK provider presets: 5 hardcoded model options for OpenAI, Anthropic, and OpenRouter, and 3 for OpenCode Go (ordered lightweight/low-output → heavier/higher-output). Run `pico --list-models` or use `/providers` and `/models` in the REPL to browse and select them.
+Pico currently ships with four BYOK provider presets: 5 hardcoded model options for OpenAI, Anthropic, and OpenRouter, and 3 for OpenCode Go (ordered lightweight/low-output → heavier/higher-output). Run `pico --list-models` or use `/providers` and `/models` in the REPL to browse and select them interactively (entering the command opens a numbered prompt, or pass a name/number directly).
 
 | Provider | Label | Default model | Base URL | API key env |
 | --- | --- | --- | --- | --- |

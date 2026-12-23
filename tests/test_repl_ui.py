@@ -508,3 +508,34 @@ def test_repl_apikey_command_and_missing_key_turn(
 
     assert _handle_command(agent, ui, "/status") == ("handled", None)
     assert dict(ui.kv_tables[-1][1])["api_key"] == "OPENAI_API_KEY (missing)"
+
+
+def test_repl_providers_and_models_prompt_for_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "test-openai")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-anthropic")
+    agent, _provider, ui = make_repl_agent(tmp_path)
+
+    ui.prompt_choice = lambda prompt: "2"  # type: ignore[attr-defined]
+    assert _handle_command(agent, ui, "/providers") == ("handled", None)
+    assert agent.config.provider == "anthropic"
+    assert agent.config.model == "claude-3-haiku-20240307"
+
+    ui.prompt_choice = lambda prompt: "4"  # type: ignore[attr-defined]
+    assert _handle_command(agent, ui, "/models") == ("handled", None)
+    assert agent.config.model == "claude-3-7-sonnet-latest"
+
+    ui.prompt_choice = lambda prompt: "2"  # type: ignore[attr-defined]
+    assert _handle_command(agent, ui, "/model") == ("handled", None)
+    assert agent.config.model == "claude-3-5-haiku-latest"
+
+    ui.prompt_choice = lambda prompt: ""  # type: ignore[attr-defined]
+    assert _handle_command(agent, ui, "/providers") == ("handled", None)
+    assert agent.config.provider == "anthropic"
+
+    choices = iter(["9", "1"])
+    ui.prompt_choice = lambda prompt: next(choices)  # type: ignore[attr-defined]
+    assert _handle_command(agent, ui, "/models") == ("handled", None)
+    assert agent.config.model == "claude-3-haiku-20240307"
+    assert "Choose a number from 1 to 5" in ui.warnings[-1]

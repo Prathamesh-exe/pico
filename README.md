@@ -99,9 +99,9 @@ pico --provider openrouter -m openai/o3 "Investigate this bug"
 | Command | Purpose |
 | --- | --- |
 | `/help` | List commands. |
-| `/providers [name\|number]` | List providers or switch between `openai`, `anthropic`, `openrouter`, and `opencode-go`. |
-| `/models [number\|id\|provider]` | List model options or select a model by number/ID. |
-| `/model [number\|id]` | Show or switch the current model. |
+| `/providers [name\|number]` | List providers and prompt to switch (or switch directly by name/number). |
+| `/models [number\|id\|provider]` | List model options and prompt to select (or select directly by number/ID). |
+| `/model [number\|id]` | Show current model, prompt to select, or switch directly. |
 | `/apikey [key\|clear]` | Show or set the provider API key for this session. |
 | `/plan [on\|off]` / `/plan <task>` | Toggle or enter read-only Plan mode; optionally run a task. |
 | `/act` | Switch to Act mode so edits and commands can run. |

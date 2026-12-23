@@ -240,6 +240,9 @@ class NullUI:
     def prompt_approval(self) -> ApprovalDecision:
         return ApprovalDecision.DENY
 
+    def prompt_choice(self, prompt: str) -> str | None:
+        return None
+
     def render_todos(self, plan: Plan) -> None:
         pass
 
@@ -622,6 +625,20 @@ class RichUI:
             if choice in {"a", "always"}:
                 return ApprovalDecision.ALLOW_SESSION
             self.console.print(Text("  Please answer y, n, or a.", style=_MUTED))
+
+    def prompt_choice(self, prompt: str) -> str | None:
+        """Prompt for a menu choice; returns None when non-interactive or cancelled."""
+        try:
+            interactive = bool(self.stdin.isatty())
+        except Exception:
+            interactive = False
+        if not interactive:
+            return None
+        try:
+            answer = self.console.input(f"[bold {_BRAND}]{self._safe(prompt)}[/] ")
+        except (EOFError, KeyboardInterrupt):
+            return None
+        return answer.strip()
 
     # ------------------------------------------------------------------ messages
     def info(self, text: str) -> None:

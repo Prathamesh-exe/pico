@@ -85,7 +85,46 @@ def _show_providers(agent: Agent, ui: RichUI) -> None:
             )
         )
     ui.print_kv(rows, title="Providers")
-    ui.info("Use /providers <name|number> to choose a provider.")
+    ui.info("Choose a number or use /providers <name|number>.")
+
+
+def _ask_choice(ui: RichUI, prompt: str, count: int) -> int | None:
+    ask = getattr(ui, "prompt_choice", None)
+    if ask is None:
+        return None
+    while True:
+        answer = ask(prompt)
+        if answer is None:
+            return None
+        value = str(answer).strip().lower()
+        if value in {"", "q", "quit", "cancel", "n", "no"}:
+            return None
+        if value.isdigit():
+            index = int(value)
+            if 1 <= index <= count:
+                return index
+        ui.warn(f"Choose a number from 1 to {count}, or press Enter to cancel.")
+
+
+def _choose_provider(agent: Agent, ui: RichUI) -> None:
+    index = _ask_choice(
+        ui,
+        f"Choose provider [1-{len(PROVIDER_PRESETS)}, Enter to cancel]: ",
+        len(PROVIDER_PRESETS),
+    )
+    if index is not None:
+        _switch_provider(agent, ui, str(index))
+
+
+def _choose_model(agent: Agent, ui: RichUI) -> None:
+    preset = provider_preset(agent.config.provider)
+    index = _ask_choice(
+        ui,
+        f"Choose model [1-{len(preset.models)}, Enter to cancel]: ",
+        len(preset.models),
+    )
+    if index is not None:
+        _select_model(agent, ui, str(index))
 
 
 def _show_models(agent: Agent, ui: RichUI, provider: str | None = None) -> None:
@@ -109,7 +148,7 @@ def _show_models(agent: Agent, ui: RichUI, provider: str | None = None) -> None:
             )
         )
     ui.print_kv(rows, title=f"Models · {preset.name}")
-    ui.info(f"Use /models <1-{len(preset.models)}> or /model <model-id> to choose a model.")
+    ui.info(f"Choose 1-{len(preset.models)} or use /model <model-id>.")
 
 
 def _switch_provider(
@@ -206,6 +245,7 @@ def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | Non
     if command in {"/providers", "/provider"}:
         if not argument:
             _show_providers(agent, ui)
+            _choose_provider(agent, ui)
         else:
             _switch_provider(agent, ui, argument.split()[0])
             if agent.config.provider:
@@ -240,6 +280,7 @@ def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | Non
     if command == "/models":
         if not argument:
             _show_models(agent, ui)
+            _choose_model(agent, ui)
             return "handled", None
         tokens = argument.split()
         first = tokens[0]
@@ -250,6 +291,7 @@ def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | Non
                 _select_model(agent, ui, tokens[1])
             else:
                 _show_models(agent, ui)
+                _choose_model(agent, ui)
         else:
             _select_model(agent, ui, argument)
         return "handled", None
@@ -327,6 +369,7 @@ def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | Non
                 f"endpoint: {agent.config.base_url}"
             )
             _show_models(agent, ui)
+            _choose_model(agent, ui)
         else:
             _select_model(agent, ui, argument.split()[0])
         return "handled", None
