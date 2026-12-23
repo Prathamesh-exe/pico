@@ -91,7 +91,7 @@ Final assistant answers look like:
 {"role": "assistant", "content": "It contains alpha and beta.", "reasoning_content": "..."}
 ```
 
-- `reasoning_content` is added to every assistant message when `send_reasoning=True` (the default, required by DeepSeek-compatible endpoints); an empty string is included when the model produced no reasoning. Set `send_reasoning=False` to omit the field entirely (for strict backends).
+- `reasoning_content` is added to every assistant message when `send_reasoning=True` (the default, expected by reasoning-capable endpoints); an empty string is included when the model produced no reasoning. Set `send_reasoning=False` to omit the field entirely (for strict backends).
 - `tool_calls` is present only on assistant messages that requested tools.
 - Tool arguments are the raw JSON strings received from the model, not a re-serialization.
 - The system prompt is **not** stored in `history`; it is prepended at build time.
@@ -118,7 +118,7 @@ def estimate_tokens(text: str) -> int:
 
 For the budget calculation, the system prompt is estimated with the same character-based function.
 
-**Accuracy caveat:** roughly 4 characters per token is a common English/code approximation. Dense code, punctuation-heavy text, many short messages, and non-Latin scripts can consume more tokens. That is why the default internal budget (`max_context_tokens = 128000`) is far below the model's full context window (DeepSeek V4.1 Flash 1214 lists a 1,000,000-token context), leaving ample headroom. Lower `max_context_tokens` if you want to cap input cost, but keep a margin for estimation error and output tokens.
+**Accuracy caveat:** roughly 4 characters per token is a common English/code approximation. Dense code, punctuation-heavy text, many short messages, and non-Latin scripts can consume more tokens. That is why the default internal budget (`max_context_tokens = 128000`) leaves headroom below typical model context windows. Lower `max_context_tokens` if you want to cap input cost, but keep a margin for estimation error and output tokens.
 
 `max_context_tokens` is validated as an integer of at least `1000`.
 
@@ -271,7 +271,7 @@ Numbers below are illustrative estimates (1 token ≈ 4 characters).
 
 - The system prompt changes when mode changes, when todos change, when turns are omitted, and daily (the date field). Otherwise it is stable, so providers with prompt caching can reuse the prefix.
 - The message prefix also grows append-only during a session until Step 1/2 starts modifying or dropping old content; at that point cached prefixes after the change are invalidated. This is normal for truncation-based compaction.
-- Input cost is roughly proportional to tokens sent; the default 128k-token internal budget with DeepSeek V4.1 Flash 1214 pricing is intentionally generous for coding-agent sessions while leaving a large margin below the 1M-token window.
+- Input cost is roughly proportional to tokens sent; the default 128k-token internal budget is intentionally generous for coding-agent sessions while leaving margin below typical model context limits.
 
 ---
 

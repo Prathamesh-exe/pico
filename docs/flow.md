@@ -61,7 +61,7 @@ pico/
     ├── test_llm.py             # Payload, headers, SSE parsing, retries, errors
     ├── test_agent.py           # Loop, termination, cancellation, plan mode, todos
     ├── test_repl_ui.py         # RichUI rendering and slash commands
-    └── test_e2e.py             # Subprocess runs against a local mock OpenCode server
+    └── test_e2e.py             # Subprocess runs against a local mock API server
 ```
 
 Dependency direction is one-way: `pico.py` → `pico_core.repl` / `pico_core.agent` → `pico_core.llm`, `pico_core.context`, `pico_core.tools`, `pico_core.permissions`; `ui.py` only consumes data models from `permissions.py` and `planner.py`. Nothing in the core prints directly to stdout; presentation goes through the UI callback object.
@@ -95,11 +95,11 @@ Dependency direction is one-way: `pico.py` → `pico_core.repl` / `pico_core.age
         │ OpenAICompatibleProvider (llm.py)    │
         │ HTTP POST /chat/completions, SSE     │
         └──────────────────┬───────────────────┘
-                           │  HTTPS + Bearer key + x-opencode-session
+                           │  HTTPS + Bearer key + provider session header
                            ▼
         ┌────────────────────────────────────────────────────────┐
-        │ OpenCode Go API: https://opencode.ai/inference/go/openai/v1 │
-        │ Model: deepseek-v4.1-flash (DeepSeek V4.1 Flash 1214)       │
+        │ OpenAI-compatible endpoint: <base_url>/chat/completions │
+        │ Model: configured model ID                              │
         └────────────────────────────────────────────────────────┘
 ```
 
@@ -122,7 +122,7 @@ The resolved workspace is the root for all file tools, shell commands, `.gitigno
 
 `load_config(workspace, explicit_path=args.config, overrides=<CLI flags>)` layers:
 
-1. Built-in defaults (DeepSeek V4.1 Flash 1214, OpenCode Go endpoint, reasoning effort omitted so the model default applies, approval `ask`, etc.).
+1. Built-in defaults (default endpoint/model preset, reasoning effort omitted so the model default applies, approval `ask`, etc.).
 2. `~/.config/pico/config.json` if present.
 3. `<workspace>/.pico/config.json` if present.
 4. `--config FILE` if given (must exist).
@@ -133,9 +133,9 @@ Unknown keys, bad JSON, wrong types, invalid URLs, or invalid ranges raise `Conf
 
 ### 4. API key check
 
-During `load_config`, the API key is resolved once (first non-empty wins): explicit `config.api_key` from config files, then the real environment variable named by `api_key_env` (default `OPENCODE_API_KEY`), then `<workspace>/.env`, then `~/.config/pico/.env`. The value is stored in memory on `config.api_key`. Empty `.env` values count as unset, so a blank workspace entry falls through to the user-level `.env`.
+During `load_config`, the API key is resolved once (first non-empty wins): explicit `config.api_key` from config files, then the real environment variable named by `api_key_env`, then `<workspace>/.env`, then `~/.config/pico/.env`. The value is stored in memory on `config.api_key`. Empty `.env` values count as unset, so a blank workspace entry falls through to the user-level `.env`.
 
-Only the variable named by `api_key_env` is read from `.env`; `PICO_*` settings and other values there are ignored and never merged into `os.environ`. This prevents a repository's `.env` from changing the base URL or approval policy. If no source yields a key, Pico prints an "OpenCode API key required" panel with `.env` and environment setup instructions and exits `2`. No network call is made yet.
+Only the variable named by `api_key_env` is read from `.env`; `PICO_*` settings and other values there are ignored and never merged into `os.environ`. This prevents a repository's `.env` from changing the base URL or approval policy. If no source yields a key, Pico prints an "API key required" panel with `.env` and environment setup instructions and exits `2`. No network call is made yet.
 
 ### 5. Workspace scan
 
@@ -264,7 +264,7 @@ If the model keeps calling tools until `max_steps` (30 by default) is reached, P
 | --- | --- | --- |
 | How are flags parsed and startup wired? | `pico.py` | `build_parser`, `main`, `_print_banner`, `_print_check` |
 | How does a turn advance? | `pico_core/agent.py` | `Agent.run_turn`, `Agent._execute_tool`, `Agent._ensure_tool_results` |
-| What is sent to OpenCode and how is the stream read? | `pico_core/llm.py` | `OpenAICompatibleProvider.stream_chat`, `_stream_once`, `_ResponseAccumulator` |
+| What is sent to the model API and how is the stream read? | `pico_core/llm.py` | `OpenAICompatibleProvider.stream_chat`, `_stream_once`, `_ResponseAccumulator` |
 | How are settings merged and validated? | `pico_core/config.py` | `load_config`, `validate_config`, `Config` |
 | How is history stored and trimmed? | `pico_core/context.py` | `ContextManager.build_messages`, `_compact`, `split_turns` |
 | What does the model get told? | `pico_core/prompts.py` | `build_system_prompt` |
@@ -291,7 +291,7 @@ If the model keeps calling tools until `max_steps` (30 by default) is reached, P
 
 ### Terminal output safety
 
-`RichUI` reads the output stream encoding and passes dynamic text through `safe_text` before rendering, so Unicode from model output, paths, or diffs cannot crash a legacy Windows/cp1252 console. When the stream cannot encode the preferred glyphs or rounded box characters, icons fall back to ASCII (`*`, `+`, `x`, `->`) and panels use `box.ASCII`. The `prompt_toolkit` style uses only valid color names (`ansigreen`, `ansiyellow`, `#1f2937`, `#9ca3af`). `pico._startup_error` applies the same sanitization for early errors. Regression tests cover a strict cp1252 buffer and prompt-style construction.
+`RichUI` reads the output stream encoding and passes dynamic text through `safe_text` before rendering, so Unicode from model output, paths, or diffs cannot crash a legacy Windows/cp1252 console. When the stream cannot encode the preferred glyphs or rounded box characters, icons fall back to ASCII (`*`, `+`, `x`, `->`) and panels use `box.ASCII`. The `prompt_toolkit` style uses the retro amber terminal palette. `pico._startup_error` applies the same sanitization for early errors. Regression tests cover a strict cp1252 buffer and prompt-style construction.
 
 ## Startup, one-shot, and exit codes at a glance
 
@@ -300,7 +300,7 @@ If the model keeps calling tools until `max_steps` (30 by default) is reached, P
 | `pico --version` | `pico 0.1.0` | `0` |
 | `pico --check` with config and key | "pico 0.1.0 is ready" table | `0` |
 | Bad config / bad workspace | "Configuration error" panel (stderr) | `2` |
-| Missing API key | "OpenCode API key required" panel (stderr) | `2` |
+| Missing API key | "API key required" panel (stderr) | `2` |
 | No prompt and stdin not a TTY | "Nothing to do" panel (stderr) | `2` |
 | One-shot turn completes | streamed output + summary | `0` |
 | One-shot hits `max_steps` | warning + summary | `1` |

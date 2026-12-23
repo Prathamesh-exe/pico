@@ -392,8 +392,8 @@ Run a shell command in the workspace root. **Mutating — requires approval.** N
 
 The child inherits the parent environment except these names are removed:
 
-- `ctx.config.api_key_env` (e.g. `OPENCODE_API_KEY`),
-- `OPENCODE_API_KEY` (always),
+- `ctx.config.api_key_env` (the configured provider key variable),
+- common provider API-key variables,
 - `PICO_API_KEY`.
 
 `PICO=1` and `PICO_WORKSPACE=<resolved workspace>` are added. Other environment variables, `.env` files, and files in the workspace remain accessible to approved commands; approval is the security boundary.

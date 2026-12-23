@@ -1,6 +1,6 @@
 # Configuration
 
-Pico is configured through layered JSON files, environment variables, and CLI flags. All fields are optional; the defaults target DeepSeek V4.1 Flash 1214 on OpenCode Go.
+Pico is configured through layered JSON files, environment variables, and CLI flags. All fields are optional; the defaults target an OpenAI-compatible endpoint.
 
 ## Precedence
 
@@ -25,12 +25,12 @@ TypeScript-style view of the full schema is in [`pico.example.json`](../pico.exa
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `provider` | string | `"opencode-go"` | `opencode-go` or `openai-compatible`. Both use the same OpenAI-compatible streaming client; `openai-compatible` is intended for custom gateways/local servers. |
-| `model` | string | `"deepseek-v4.1-flash"` | Model ID sent to the API. The default is DeepSeek V4.1 Flash 1214. |
-| `base_url` | string | `"https://opencode.ai/inference/go/openai/v1"` | API root; Pico posts to `<base_url>/chat/completions`. Must be `http(s)` with a host; trailing slashes are stripped. |
-| `api_key_env` | string | `"OPENCODE_API_KEY"` | Name of the environment/.env variable that holds the API key. |
+| `provider` | string | Built-in preset | Provider preset label. Both presets use the same OpenAI-compatible streaming client; use `openai-compatible` for custom gateways/local servers. |
+| `model` | string | Configured model ID | Model ID sent to the API. Set any model ID supported by your endpoint. |
+| `base_url` | string | Configured endpoint | API root; Pico posts to `<base_url>/chat/completions`. Must be `http(s)` with a host; trailing slashes are stripped. |
+| `api_key_env` | string | Configured key variable | Name of the environment/.env variable that holds the API key. |
 | `api_key` | string \| null | `null` | Optional inline key fallback. Trimmed; blank becomes `null`. Prefer the environment variable. Masked as `"***"` in `Config.public_dict()`. |
-| `reasoning_effort` | string \| null | `null` | Omitted by default, so the model uses its own reasoning default. Allowed: `low`, `medium`, `high`, `max`; `none`/`off`/`false`/empty/`null` omit the field. DeepSeek V4.1 Flash 1214 supports `low`, `high`, `max`. |
+| `reasoning_effort` | string \| null | `null` | Omitted by default, so the model uses its own reasoning default. Allowed: `low`, `medium`, `high`, `max`; `none`/`off`/`false`/empty/`null` omit the field. |
 | `max_tokens` | integer ≥ 1 | `16384` | Output token ceiling per response. On reasoning models this includes reasoning tokens, so keep it generous enough for thinking + answer. |
 | `temperature` | number 0–2 \| null | `null` | Optional sampling temperature; omitted unless set. Reasoning models usually work best without it. |
 | `max_steps` | integer ≥ 1 | `30` | Maximum model requests per user turn. When reached, Pico stops and asks the user to continue. |
@@ -40,7 +40,7 @@ TypeScript-style view of the full schema is in [`pico.example.json`](../pico.exa
 | `shell_timeout` | number > 0 | `120.0` | Default timeout in seconds for `run_shell`. The effective maximum is 600 s even if a larger default is configured. |
 | `approval` | string | `"ask"` | `ask` prompts before every mutating tool; `auto` approves all mutations automatically. |
 | `show_reasoning` | boolean | `true` | Whether the UI streams and displays `reasoning_content`. Hiding it does not stop the model from reasoning; it only changes terminal output. |
-| `send_reasoning` | boolean | `true` | Include `reasoning_content` (possibly empty) on prior assistant messages when sending history. DeepSeek-compatible endpoints expect this. Set `false` only for strict backends that reject the field. |
+| `send_reasoning` | boolean | `true` | Include `reasoning_content` (possibly empty) on prior assistant messages when sending history. Reasoning-capable endpoints commonly expect this. Set `false` only for strict backends that reject the field. |
 | `max_context_tokens` | integer ≥ 1000 | `128000` | Approximate input token budget used for history compaction. The system prompt is excluded from the history budget but subtracted before trimming. See [compaction.md](compaction.md). |
 | `extra_ignore_dirs` | array of strings | `[]` | Extra directory names to skip during discovery/search, in addition to the built-in skip list. In config files this must be a JSON array (non-string entries are errors; blank strings are ignored). |
 
@@ -87,23 +87,23 @@ Environment overrides are read after config files and before CLI flags. A variab
 The model API key is resolved once during config loading, in this order (first non-empty value wins):
 
 1. `config.api_key` (from a config file or override; no CLI flag exists);
-2. the real process environment variable named by `config.api_key_env` (default `OPENCODE_API_KEY`);
+2. the real process environment variable named by `config.api_key_env`;
 3. `<workspace>/.env`, variable `config.api_key_env`;
 4. `~/.config/pico/.env`, variable `config.api_key_env`.
 
-The resolved value is kept in memory on `config.api_key`. Restart Pico after editing a `.env` file since lookup happens at startup. At startup, if no source yields a key, Pico prints the "OpenCode API key required" panel with setup commands and exits `2`. The key is never written back to config files or shown in the UI; `Config.public_dict()` masks it as `"***"`.
+The resolved value is kept in memory on `config.api_key`. Restart Pico after editing a `.env` file since lookup happens at startup. At startup, if no source yields a key, Pico prints an "API key required" panel with setup commands and exits `2`. The key is never written back to config files or shown in the UI; `Config.public_dict()` masks it as `"***"`.
 
 ### `.env` files
 
-`.env` is intended for local secrets, especially `OPENCODE_API_KEY` (copy `.env.example` to `.env`):
+`.env` is intended for local secrets, especially the variable named by `api_key_env` (copy `.env.example` to `.env`):
 
 ```dotenv
 # <workspace>/.env or ~/.config/pico/.env
-OPENCODE_API_KEY=oc_sk_...
+YOUR_API_KEY=your_key_here
 ```
 
 - Parsing is intentionally small: `KEY=VALUE` lines, blank lines and `#` comments, optional `export `, single/double-quoted values (double quotes support `\n`, `\r`, `\t`, `\"`, `\\`), and inline `#` comments after unquoted or quoted values. Malformed lines are ignored. Values may contain `=` (for example `abc==`).
-- Empty values are treated as unset, so a blank `OPENCODE_API_KEY=` in a workspace `.env` falls through to `~/.config/pico/.env`.
+- Empty values are treated as unset, so a blank `YOUR_API_KEY=` in a workspace `.env` falls through to `~/.config/pico/.env`.
 - Workspace `.env` takes precedence over `~/.config/pico/.env`; a real environment variable takes precedence over both; config `api_key` takes precedence over everything.
 - **Only the API key variable named by `api_key_env` is read from `.env`.** Other values are not applied and `.env` is never merged into `os.environ`. In particular, `PICO_*` settings in `.env` are ignored, so a repository's `.env` cannot silently change the base URL, model, or approval policy. Use config files, real environment variables, or CLI flags for those settings.
 - `.env` is gitignored (`.env.*` too, except `.env.example`). Commit `.env.example`, never `.env`.
@@ -116,7 +116,7 @@ The environment variables `PICO_DEBUG` and `PICO_HISTORY` are runtime controls, 
 | `PICO_DEBUG` | Any non-empty value makes the CLI/REPL print a Python traceback for unexpected exceptions (normally only a friendly error panel is shown). |
 | `PICO_HISTORY` | Overrides the REPL history file path (default `~/.config/pico/history`). |
 
-`run_shell` removes the configured `api_key_env`, `OPENCODE_API_KEY`, and `PICO_API_KEY` from child environments so approved commands do not inherit the model credential.
+`run_shell` removes the configured `api_key_env`, common provider API-key variables, and `PICO_API_KEY` from child environments so approved commands do not inherit the model credential.
 
 ---
 
@@ -134,7 +134,7 @@ pico [prompt ...] [-h] [-C DIR] [--config FILE] [-m MODEL] [--provider PROVIDER]
 | `-C DIR`, `--cwd DIR` | Workspace directory (default: current directory). Must exist. |
 | `--config FILE` | Extra JSON config layered over user/project config. Must exist. |
 | `-m MODEL`, `--model MODEL` | Override the model ID. |
-| `--provider PROVIDER` | Override the provider (`opencode-go` or `openai-compatible`). |
+| `--provider PROVIDER` | Override the provider preset (for example `openai-compatible`). |
 | `--base-url URL` | Override the API base URL. |
 | `--approval {ask,auto}` | Override the approval policy. |
 | `--plan` | Start in read-only Plan mode (interactive or one-shot). |
@@ -151,33 +151,11 @@ Flags that are not provided are not passed as overrides; CLI flags take preceden
 
 ## Provider and endpoint presets
 
-### OpenCode Go (default)
+### Built-in endpoint (default)
 
-```json
-{
-  "provider": "opencode-go",
-  "model": "deepseek-v4.1-flash",
-  "base_url": "https://opencode.ai/inference/go/openai/v1",
-  "api_key_env": "OPENCODE_API_KEY",
-  "reasoning_effort": null
-}
-```
+Pico ships with a default OpenAI-compatible endpoint configuration. Use the API key variable named by `api_key_env` (or set `api_key` directly). Requests include `User-Agent: pico/<version>` and a stable per-conversation session header.
 
-Use an API key from a workspace with an active OpenCode Go subscription. Requests include `User-Agent: pico/<version>` and a stable `x-opencode-session` header as required by Go.
-
-### OpenCode pay-as-you-go
-
-DeepSeek V4.1 Flash 1214 is also available through Console at the pay-as-you-go endpoint. Change only the base URL (and use a key from a workspace with credit):
-
-```json
-{
-  "provider": "opencode-go",
-  "model": "deepseek-v4.1-flash",
-  "base_url": "https://opencode.ai/inference/openai/v1"
-}
-```
-
-Or pass `--base-url https://opencode.ai/inference/openai/v1` once. (`provider` is mostly a label here; both values use the same OpenAI-compatible implementation.)
+To use a different hosted endpoint, override `model`, `base_url`, and `api_key_env` in config or via flags/env vars.
 
 ### Custom OpenAI-compatible endpoint
 
@@ -209,10 +187,10 @@ Notes:
 ### Faster / cheaper session
 
 ```powershell
-pico -m deepseek-v4.1-flash-fast "run the tests and fix the first failure"
+pico -m your-model-id "run the tests and fix the first failure"
 ```
 
-`/model deepseek-v4.1-flash-fast` switches the model inside interactive mode for the rest of the session. `/clear` starts a fresh provider session ID without changing configuration.
+`/model your-model-id` switches the model inside interactive mode for the rest of the session. `/clear` starts a fresh provider session ID without changing configuration.
 
 ### Conservative context budget
 
@@ -246,7 +224,7 @@ Plan mode is separate from approvals: Plan mode removes mutating tools entirely 
 
 ```json
 {
-  "model": "deepseek-v4.1-flash",
+  "model": "your-model-id",
   "reasoning_effort": null,
   "max_steps": 30,
   "show_reasoning": true
@@ -257,7 +235,7 @@ Plan mode is separate from approvals: Plan mode removes mutating tools entirely 
 
 ```json
 {
-  "model": "deepseek-v4.1-flash",
+  "model": "your-model-id",
   "approval": "ask",
   "extra_ignore_dirs": ["generated", "vendor"],
   "max_context_tokens": 96000
@@ -278,7 +256,7 @@ pico --config .\pico.ci.json --approval auto "apply the formatter and run tests"
 
 ```json
 {
-  "model": "deepseek-v4.1-flash",
+  "model": "your-model-id",
   "max_steps": 12,
   "max_tokens": 8192,
   "show_reasoning": false,
@@ -321,8 +299,8 @@ base_url must be an http(s) URL, got 'localhost:8080'.
 ```
 
 ```text
-OpenCode API key required
-No OpenCode API key found for deepseek-v4.1-flash.
+API key required
+No API key found for your-model-id.
 ...
 ```
 

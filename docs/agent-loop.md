@@ -177,7 +177,7 @@ Token usage is added from `usage.prompt_tokens`/`usage.input_tokens` and `usage.
 
 Details:
 
-- `reasoning_content` is included only when `config.send_reasoning` is true. DeepSeek expects this field on prior assistant messages; an empty string is stored when the model produced no reasoning.
+- `reasoning_content` is included only when `config.send_reasoning` is true. Reasoning-capable endpoints commonly expect this field on prior assistant messages; an empty string is stored when the model produced no reasoning.
 - `tool_calls` is omitted entirely when there are none, and is absent from the stored final answer.
 - Argument strings are stored exactly as received (`ToolCall.raw_arguments`, defaulting to `"{}"`), not reserialized JSON, so later requests replay the model's own arguments.
 
@@ -342,7 +342,7 @@ Read-only tools still work normally, and `update_plan` is allowed so the model c
 
 ```json
 {
-  "model": "deepseek-v4.1-flash",
+  "model": "your-model-id",
   "messages": [ ... ],
   "stream": true,
   "stream_options": {"include_usage": true},
@@ -359,10 +359,10 @@ Authorization: Bearer <resolved key>
 Content-Type: application/json
 Accept: text/event-stream
 User-Agent: pico/0.1.0
-x-opencode-session: ses_<26 hex chars>
+X-Provider-Session: ses_<26 hex chars>
 ```
 
-`x-opencode-session` is stable across a conversation and changes on `provider.new_session()` (called by `Agent.reset()` via `/clear`). OpenCode Go requires a per-conversation session header and a non-generic user agent.
+The per-conversation session header is stable across a conversation and changes on `provider.new_session()` (called by `Agent.reset()` via `/clear`). The built-in provider requires a per-conversation session header and a non-generic user agent.
 
 ### SSE parsing
 
@@ -413,7 +413,7 @@ Backoff:
 | Status | Hint shown to the user |
 | --- | --- |
 | 400 | Request rejected; try defaults if model settings changed. |
-| 401 | Check `api_key_env` (default `OPENCODE_API_KEY`); create a key at the OpenCode Console. |
+| 401 | Check `api_key_env`; create a fresh key with your API provider. |
 | 403 | Key may lack model access; a Go subscription or workspace permission may be required. |
 | 404 | Check the model ID and `base_url`. |
 | 429 | Rate/usage limit reached; wait for reset or switch models. |

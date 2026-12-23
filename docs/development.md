@@ -62,17 +62,17 @@ uv run pico                          # interactive, via editable install
 $env:PICO_DEBUG = "1"; uv run python pico.py "..."   # tracebacks for unexpected errors
 ```
 
-The CLI requires an API key before it will start. The key comes from config `api_key`, a real environment variable named by `api_key_env` (default `OPENCODE_API_KEY`), `<workspace>/.env`, or `~/.config/pico/.env`. For a no-network sanity check without a real key:
+The CLI requires an API key before it will start. The key comes from config `api_key`, a real environment variable named by `api_key_env`, `<workspace>/.env`, or `~/.config/pico/.env`. For a no-network sanity check without a real key:
 
 ```powershell
-$env:OPENCODE_API_KEY = "dummy"; uv run python pico.py --check
+$env:PICO_API_KEY_ENV = "MY_API_KEY"; $env:MY_API_KEY = "dummy"; uv run python pico.py --check
 ```
 
 `--check` never calls the API; it only validates configuration and prints the resolved values. Test runs isolate `HOME`/`USERPROFILE`, so a developer's real `.env` or environment key never leaks into tests.
 
 ## Test suite
 
-All tests are offline and deterministic. No real OpenCode requests are made, and no real API key is needed. The suite currently has **228 tests**.
+All tests are offline and deterministic. No real network requests are made, and no real API key is needed. The suite currently has **228 tests**.
 
 ```powershell
 uv run pytest -q                      # all tests
@@ -101,8 +101,8 @@ uv run pytest -vv                     # verbose failures
 `tests/test_e2e.py` starts a local HTTP server on `127.0.0.1` with port `0` (random free port) in a daemon thread. Each request's body and headers are recorded; scripted responses are raw SSE byte streams (or `(status, headers, body)` tuples for error tests). Pico runs as a subprocess with:
 
 - `HOME` and `USERPROFILE` pointed at a temporary directory, isolating user config, user `.env`, and history;
-- all inherited `PICO_*`, `OPENCODE_API_KEY`, and proxy variables removed;
-- `OPENCODE_API_KEY=test-key` unless the test checks the missing-key path;
+- all inherited `PICO_*`, provider API-key variables, and proxy variables removed;
+- a dummy API key variable set unless the test checks the missing-key path;
 - `NO_PROXY=127.0.0.1,localhost`, `PYTHONIOENCODING=utf-8`, `NO_COLOR=1`, and a wide `COLUMNS` so Rich output is easy to assert.
 
 This exercises argument parsing, config loading, workspace scanning, the real HTTP client, SSE parsing, the agent loop, approvals (`--approval auto` or Plan mode), Rich UI, and exit codes together without touching the network.
@@ -111,14 +111,14 @@ For interactive/manual checks that the automated tests cannot cover (real prompt
 
 ```powershell
 mkdir $env:TEMP\pico-demo; cd $env:TEMP\pico-demo
-# put OPENCODE_API_KEY=oc_sk_... in .env, or set it in the environment
+# configure api_key_env and put the matching key in .env, or set it in the environment
 pico --check
 pico
 ```
 
 ## Manual API smoke test (uses your key)
 
-Create `.env` in the current workspace (or put it in `~/.config/pico/.env`) with `OPENCODE_API_KEY=oc_sk_...`, then:
+Create `.env` in the current workspace (or put it in `~/.config/pico/.env`) with your configured API key variable, then:
 
 ```powershell
 uv run python pico.py --check
@@ -127,7 +127,7 @@ uv run python pico.py --plan "Propose a tiny improvement to this repository"
 uv run python pico.py --no-reasoning "List the files here and summarize each in one line"
 ```
 
-The first real request verifies the API key, OpenCode Go entitlement, streaming, and the `x-opencode-session` header. If you see `HTTP 401`, check the key; `403`, check Go subscription/workspace permissions; `429`, wait for limits to reset.
+The first real request verifies the API key, endpoint entitlement, streaming, and the provider session header. If you see `HTTP 401`, check the key; `403`, check subscription/workspace permissions; `429`, wait for limits to reset.
 
 ## Debugging
 
@@ -208,7 +208,7 @@ The agent loop automatically calls the new handler for matching `tool_calls` and
    Return a fully assembled `LLMResponse(content, reasoning, tool_calls, finish_reason, usage, model)`. Call `on_reasoning`/`on_text` as deltas arrive. Parse fragmented tool calls into `ToolCall` objects with `raw_arguments`, `arguments`, and `parse_error`. Optionally implement `new_session()` and `close()`.
 
 2. Add the provider name to `SUPPORTED_PROVIDERS` in `config.py` so validation accepts it.
-3. Extend `create_provider(config, ...)` to return the new implementation for that name. Keep `OpenAICompatibleProvider` for `opencode-go`/`openai-compatible`.
+3. Extend `create_provider(config, ...)` to return the new implementation for that name. Keep `OpenAICompatibleProvider` for the built-in and `openai-compatible` presets.
 4. Add `httpx.MockTransport` tests for request shape, streaming assembly, retries/cancellation semantics, and error hints. No real network calls.
 5. Document its endpoint, config preset, and quirks in `docs/configuration.md` and `docs/flow.md`.
 

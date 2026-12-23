@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="pico-logo.svg" alt="Pico — pixel PiCO wordmark in retro amber" width="760">
+  <img src="pico-logo.svg" alt="Pico — pixel PiCO wordmark in retro amber" width="380">
 </p>
 
 <p align="center">
-  <strong>A small, effective terminal coding agent in Python, powered by DeepSeek V4.1 Flash 1214 through the OpenCode Go API.</strong>
+  <strong>A small, effective terminal coding agent in Python, powered by any OpenAI-compatible model endpoint.</strong>
 </p>
 
 <p align="center">
-  <code>Python 3.10+</code> · <code>Rich TUI</code> · <code>DeepSeek V4.1 Flash 1214</code> · <code>OpenCode Go</code>
+  <code>Python 3.10+</code> · <code>Rich TUI</code> · <code>Model-agnostic</code> · <code>OpenAI-compatible</code>
 </p>
 
 Pico works in your terminal: it explores the project, streams answers, edits files, runs commands with your approval, and keeps a visible todo list for multi-step work.
@@ -45,7 +45,7 @@ I'll add the validation and verify it with pytest.
 ## Features
 
 - **Agent loop** — streaming tool-calling loop with retries, a step limit, and transcript-safe Ctrl+C cancellation.
-- **Model** — DeepSeek V4.1 Flash 1214 (`deepseek-v4.1-flash`) via OpenCode Go; any OpenAI-compatible endpoint can be configured.
+- **Model** — model-agnostic; configure any model ID and OpenAI-compatible endpoint.
 - **Tools** — `read_file`, `write_file`, `edit_file`, `search_files`, `list_dir`, `web_search`, `run_shell`, and `update_plan`.
 - **Web search** — DuckDuckGo via the `ddgs` library (no API key); structured JSON results, public-URL filtering, and a 10-second timeout.
 - **Planning** — read-only Plan mode, todo lists, live todo panels, and progress in the prompt toolbar.
@@ -55,20 +55,20 @@ I'll add the validation and verify it with pytest.
 
 ## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/) and an OpenCode API key from [opencode.ai/console](https://opencode.ai/console) → **API keys**.
+Requires [uv](https://docs.astral.sh/uv/) and an API key for your OpenAI-compatible endpoint.
 
 ```powershell
 cd C:\Users\admin\Desktop\work\dev\pico
 uv sync
 uv tool install --editable .
-# create .env from .env.example and set OPENCODE_API_KEY=oc_sk_... in it
+# copy .env.example to .env and add your provider API key
 pico --check
 pico
 ```
 
-Make sure `uv tool dir --bin` is on your `PATH`. Pico reads the key from the workspace `.env` first, then `~/.config/pico/.env`; a real `OPENCODE_API_KEY` environment variable overrides both. `.env` is gitignored. Only the API key is read from `.env`; `PICO_*` settings there are ignored.
+Make sure `uv tool dir --bin` is on your `PATH`. Pico reads the key from the workspace `.env` first, then `~/.config/pico/.env`; a real environment variable named by `api_key_env` overrides both. `.env` is gitignored. Only the API key is read from `.env`; `PICO_*` settings there are ignored.
 
-The default model needs an OpenCode Go subscription. For pay-as-you-go, pass `--base-url https://opencode.ai/inference/openai/v1`.
+Pico works with any OpenAI-compatible endpoint. Configure the model ID, base URL, and API key variable via config, environment variables, or CLI flags.
 
 ```powershell
 pico --check        # show resolved model, URL, workspace, and key status
@@ -125,8 +125,8 @@ No config file is needed. Settings layer as: defaults → `~/.config/pico/config
 
 | Setting | Default |
 | --- | --- |
-| `model` | `deepseek-v4.1-flash` |
-| `base_url` | `https://opencode.ai/inference/go/openai/v1` |
+| `model` | Configured OpenAI-compatible model ID |
+| `base_url` | Configured OpenAI-compatible endpoint |
 | `reasoning_effort` | `null` (model default, field omitted) |
 | `approval` | `ask` |
 | `max_steps` | `30` |
@@ -156,10 +156,3 @@ uv run python pico.py --help
 uv tool install --editable . --force   # refresh the global `pico` command
 ```
 
-## Limitations
-
-- UTF-8 text files up to 2 MB for reads/searches; no image/PDF input.
-- File tools are confined to the workspace; `run_shell` runs approved commands with your user privileges.
-- `web_search` needs network access; results are untrusted external content, unsafe/private URLs are filtered, and result pages are never fetched.
-- Tool calls run sequentially. Context trimming is deterministic (no summary model call).
-- API keys resolve from config `api_key`, environment, workspace `.env`, or `~/.config/pico/.env`; missing keys exit with setup instructions.
