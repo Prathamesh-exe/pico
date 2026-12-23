@@ -139,21 +139,12 @@ def _pretty_path(path: Path) -> str:
     return "~" if rel.as_posix() == "." else f"~/{rel.as_posix()}"
 
 
-def _missing_key_message(config: Config) -> tuple[str, str]:
+def _missing_key_notice(config: Config) -> str:
     preset = provider_preset(config.provider)
-    message = f"No {preset.label} API key found for {config.model}."
-    hint = (
-        f"Add your own API key to a .env file or the environment:\n\n"
-        f"  <workspace>\\.env  (or ~/.config/pico/.env to use it in every project)\n"
-        f"  {config.api_key_env}=your_api_key_here\n\n"
-        "Workspace .env is checked first, then ~/.config/pico/.env. A real environment variable overrides both:\n"
-        f'  PowerShell:  $env:{config.api_key_env} = "your_api_key_here"\n'
-        f'  bash/zsh:    export {config.api_key_env}="your_api_key_here"\n\n'
-        "Only the API key is read from .env; .env is gitignored and PICO_* settings in it are ignored.\n"
-        f"Provider: {preset.label} ({config.provider})  ·  endpoint: {config.base_url}\n"
-        "Run `pico --list-models` to see built-in models for each provider."
+    return (
+        f"No API key for {preset.label} ({config.provider}). "
+        f"Set {config.api_key_env} in .env/environment or switch with --provider."
     )
-    return message, hint
 
 
 def _print_model_options() -> None:
@@ -213,7 +204,7 @@ def _print_banner(
             "mode",
             f"{'PLAN (read-only)' if plan_mode else 'ACT'}  ·  approvals: {config.approval}  ·  reasoning: {effort}",
         ),
-        ("commands", "/help  /models  /model  /plan [task]  /todos  /status  /clear  /exit"),
+        ("commands", "/help  /providers  /models  /apikey  /plan [task]  /todos  /status  /exit"),
     ]
     ui.banner(
         title=f"pico {__version__}",
@@ -230,10 +221,11 @@ def _print_check(
     codebase: CodebaseInfo,
     plan_mode: bool,
 ) -> None:
+    key_status = f"{config.api_key_env} is set" if config.resolved_api_key() else f"{config.api_key_env} is missing"
     rows: list[tuple[str, str]] = [
         ("model", f"{config.model} ({config.provider})"),
         ("base_url", config.base_url),
-        ("api_key", f"{config.api_key_env} is set"),
+        ("api_key", key_status),
         ("workspace", str(workspace)),
         ("mode", "PLAN (read-only)" if plan_mode else "ACT"),
         ("approvals", config.approval),
@@ -268,11 +260,6 @@ def main(argv: list[str] | None = None) -> int:
         _startup_error(str(exc), title="Configuration error")
         return 2
 
-    if config.resolved_api_key() is None:
-        message, hint = _missing_key_message(config)
-        _startup_error(message, hint, title="API key required")
-        return 2
-
     ui = RichUI(show_reasoning=config.show_reasoning)
     try:
         codebase = scan_workspace(workspace, ignore_dirs=config.extra_ignore_dirs)
@@ -287,6 +274,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     prompt_text = " ".join(args.prompt).strip()
+    if prompt_text and config.resolved_api_key() is None:
+        ui.warn(_missing_key_notice(config))
+        return 2
     if not prompt_text and not sys.stdin.isatty():
         _startup_error(
             "No prompt was provided and stdin is not an interactive terminal.",

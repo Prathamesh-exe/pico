@@ -69,7 +69,7 @@ pico
 
 Make sure `uv tool dir --bin` is on your `PATH`. Pico reads the key from the workspace `.env` first, then `~/.config/pico/.env`; a real environment variable named by `api_key_env` overrides both. `.env` is gitignored. Only the API key is read from `.env`; `PICO_*` settings there are ignored.
 
-Default provider is `openai` (OpenAI-compatible) with `gpt-4o-mini`. Use `--provider anthropic`, `--provider openrouter`, or `--provider opencode-go` for those APIs, or override `model`, `base_url`, and `api_key_env` via config, environment variables, or CLI flags.
+Default provider is `openai` (OpenAI-compatible) with `gpt-4o-mini`. Use `--provider anthropic`, `--provider openrouter`, or `--provider opencode-go` for those APIs, or override `model`, `base_url`, and `api_key_env` via config, environment variables, or CLI flags. Pico starts without a key; in the REPL use `/providers` to switch and `/apikey <key>` to set a session key.
 
 ```powershell
 pico --check                         # show resolved model, URL, workspace, and key status
@@ -102,6 +102,7 @@ pico --provider openrouter -m openai/o3 "Investigate this bug"
 | `/providers [name\|number]` | List providers or switch between `openai`, `anthropic`, `openrouter`, and `opencode-go`. |
 | `/models [number\|id\|provider]` | List model options or select a model by number/ID. |
 | `/model [number\|id]` | Show or switch the current model. |
+| `/apikey [key\|clear]` | Show or set the provider API key for this session. |
 | `/plan [on\|off]` / `/plan <task>` | Toggle or enter read-only Plan mode; optionally run a task. |
 | `/act` | Switch to Act mode so edits and commands can run. |
 | `/todos` / `/status` | Show the todo list / session status and context usage. |

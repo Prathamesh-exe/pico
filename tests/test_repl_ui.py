@@ -476,3 +476,35 @@ def test_repl_models_and_providers_commands(tmp_path: Path, monkeypatch: pytest.
 
     assert _handle_command(agent, ui, "/providers 9") == ("handled", None)
     assert "Unknown provider number" in ui.warnings[-1]
+
+
+def test_repl_apikey_command_and_missing_key_turn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    agent, provider, ui = make_repl_agent(tmp_path)
+    agent.config.api_key = None
+
+    assert _handle_command(agent, ui, "/apikey") == ("handled", None)
+    assert "not set" in ui.infos[-1]
+
+    _run_turn(agent, ui, "hello")
+    assert "No API key for OpenAI-compatible" in ui.warnings[-1]
+    assert "/apikey <key>" in ui.warnings[-1]
+    assert provider.calls == []
+
+    assert _handle_command(agent, ui, "/apikey sk-test-secret") == ("handled", None)
+    assert agent.config.api_key == "sk-test-secret"
+    assert "updated for openai" in ui.infos[-1]
+    assert "sk-test-secret" not in ui.infos[-1]
+
+    assert _handle_command(agent, ui, "/apikey") == ("handled", None)
+    assert "set" in ui.infos[-1]
+
+    assert _handle_command(agent, ui, "/apikey clear") == ("handled", None)
+    assert agent.config.api_key is None
+    assert "cleared" in ui.infos[-1]
+
+    assert _handle_command(agent, ui, "/status") == ("handled", None)
+    assert dict(ui.kv_tables[-1][1])["api_key"] == "OPENAI_API_KEY (missing)"

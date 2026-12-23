@@ -30,6 +30,7 @@ HELP_ROWS: list[tuple[str, str]] = [
     ("/providers [name|number]", "List providers or switch provider"),
     ("/models [number|id|provider]", "List models or select model options"),
     ("/model [number|id]", "Show or switch the current model"),
+    ("/apikey [key|clear]", "Show or set the provider API key for this session"),
     ("/plan", "Toggle read-only Plan mode"),
     ("/plan on|off", "Enable or disable Plan mode"),
     ("/plan <task>", "Enter Plan mode and run <task>"),
@@ -50,6 +51,13 @@ def default_history_path() -> Path:
 
 
 def _run_turn(agent: Agent, ui: RichUI, text: str) -> None:
+    if agent.config.resolved_api_key() is None:
+        preset = provider_preset(agent.config.provider)
+        ui.warn(
+            f"No API key for {preset.label} ({agent.config.provider}). "
+            "Use /apikey <key> to set it or /providers to switch."
+        )
+        return
     try:
         result = agent.run_turn(text)
         if result.stop_reason == "cancelled":
@@ -144,8 +152,8 @@ def _switch_provider(
     )
     if agent.config.resolved_api_key() is None:
         ui.warn(
-            f"No API key found for {preset.label}. Set {preset.api_key_env} "
-            "in the environment or .env."
+            f"No API key for {preset.label} ({preset.name}). "
+            "Use /apikey <key> to set it for this session."
         )
     return preset.name
 
@@ -195,13 +203,38 @@ def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | Non
         ui.print_kv(HELP_ROWS, title="Commands")
         return "handled", None
 
-    if command == "/providers":
+    if command in {"/providers", "/provider"}:
         if not argument:
             _show_providers(agent, ui)
         else:
             _switch_provider(agent, ui, argument.split()[0])
             if agent.config.provider:
                 _show_models(agent, ui)
+        return "handled", None
+
+    if command in {"/apikey", "/key"}:
+        if not argument:
+            preset = provider_preset(agent.config.provider)
+            status = "set" if agent.config.resolved_api_key() else "not set"
+            ui.info(
+                f"API key for {preset.name} ({preset.label}): {status}  ·  "
+                f"env: {agent.config.api_key_env}  ·  endpoint: {agent.config.base_url}"
+            )
+        elif argument.strip().lower() in {"clear", "unset", "none"}:
+            agent.config.api_key = None
+            ui.info(f"API key cleared for {agent.config.provider}.")
+        else:
+            value = argument.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+                value = value[1:-1].strip()
+            if not value:
+                ui.warn("API key cannot be empty. Use /apikey <key> or /apikey clear.")
+            else:
+                agent.config.api_key = value
+                ui.info(
+                    f"API key updated for {agent.config.provider} "
+                    "(session only, not saved to disk)."
+                )
         return "handled", None
 
     if command == "/models":
@@ -257,9 +290,11 @@ def _handle_command(agent: Agent, ui: RichUI, text: str) -> tuple[str, str | Non
 
     if command == "/status":
         grants = ", ".join(sorted(agent.permissions.session_allowed)) or "none"
+        api_key_status = "set" if agent.config.resolved_api_key() else "missing"
         rows = [
             ("model", agent.config.model),
             ("provider", agent.config.provider),
+            ("api_key", f"{agent.config.api_key_env} ({api_key_status})"),
             ("base_url", agent.config.base_url),
             ("workspace", str(agent.workspace)),
             ("mode", "PLAN (read-only)" if agent.plan_mode else "ACT"),

@@ -91,7 +91,7 @@ The model API key is resolved once during config loading, in this order (first n
 3. `<workspace>/.env`, variable `config.api_key_env`;
 4. `~/.config/pico/.env`, variable `config.api_key_env`.
 
-The resolved value is kept in memory on `config.api_key`. Restart Pico after editing a `.env` file since lookup happens at startup. At startup, if no source yields a key, Pico prints an "API key required" panel with setup commands and exits `2`. The key is never written back to config files or shown in the UI; `Config.public_dict()` masks it as `"***"`.
+The resolved value is kept in memory on `config.api_key`. Restart Pico after editing a `.env` file since lookup happens at startup. Pico starts without a key: `--check` reports it as missing, and sending a request shows a concise warning instead of a startup panel. In the REPL, `/apikey <key>` sets a session-only key and `/apikey clear` removes it. The key is never written back to config files or shown in the UI; `Config.public_dict()` masks it as `"***"`.
 
 ### `.env` files
 
@@ -147,7 +147,7 @@ pico [prompt ...] [-h] [-C DIR] [--config FILE] [-m MODEL] [--provider PROVIDER]
 
 `pico --check` reports `model`, `base_url`, `api_key` (whether the env var is set), `workspace`, `mode`, `approvals`, discovered `files`, and whether `PICO.md` was found.
 
-Flags that are not provided are not passed as overrides; CLI flags take precedence over environment variables and all config files. There is no CLI flag to force a missing key or to set `api_key` directly; use the environment variable.
+Flags that are not provided are not passed as overrides; CLI flags take precedence over environment variables and all config files. There is no CLI flag to set `api_key` directly; use the environment/.env variable or `/apikey` in the REPL.
 
 ---
 
@@ -315,12 +315,6 @@ PICO_MAX_STEPS must be an integer, got 'many'.
 ```text
 Configuration error
 base_url must be an http(s) URL, got 'localhost:8080'.
-```
-
-```text
-API key required
-No API key found for your-model-id.
-...
 ```
 
 Run `pico --check` after changing configuration to see the resolved effective settings.

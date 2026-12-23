@@ -135,7 +135,7 @@ Unknown keys, bad JSON, wrong types, invalid URLs, or invalid ranges raise `Conf
 
 During `load_config`, the API key is resolved once (first non-empty wins): explicit `config.api_key` from config files, then the real environment variable named by `api_key_env`, then `<workspace>/.env`, then `~/.config/pico/.env`. The value is stored in memory on `config.api_key`. Empty `.env` values count as unset, so a blank workspace entry falls through to the user-level `.env`.
 
-Only the variable named by `api_key_env` is read from `.env`; `PICO_*` settings and other values there are ignored and never merged into `os.environ`. This prevents a repository's `.env` from changing the base URL or approval policy. If no source yields a key, Pico prints an "API key required" panel with `.env` and environment setup instructions and exits `2`. No network call is made yet.
+Only the variable named by `api_key_env` is read from `.env`; `PICO_*` settings and other values there are ignored and never merged into `os.environ`. This prevents a repository's `.env` from changing the base URL or approval policy. Pico starts even when no source yields a key; `--check` reports it as missing, and a request without a key shows a concise warning (`/apikey <key>` sets a session key in the REPL). No network call is made before a key is available.
 
 ### 5. Workspace scan
 
@@ -300,7 +300,7 @@ If the model keeps calling tools until `max_steps` (30 by default) is reached, P
 | `pico --version` | `pico 0.1.0` | `0` |
 | `pico --check` with config and key | "pico 0.1.0 is ready" table | `0` |
 | Bad config / bad workspace | "Configuration error" panel (stderr) | `2` |
-| Missing API key | "API key required" panel (stderr) | `2` |
+| One-shot request without API key | concise warning | `2` |
 | No prompt and stdin not a TTY | "Nothing to do" panel (stderr) | `2` |
 | One-shot turn completes | streamed output + summary | `0` |
 | One-shot hits `max_steps` | warning + summary | `1` |

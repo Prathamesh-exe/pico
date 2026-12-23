@@ -372,10 +372,8 @@ def test_e2e_check_resolves_project_config_and_missing_key_is_clean(tmp_path: Pa
     assert "openai" in checked.stdout
 
     missing = run_pico(["--check"], cwd=workspace, env=base_env(home, key=None))
-    assert missing.returncode == 2
-    assert "No OpenAI-compatible API key found" in missing.stderr
-    assert "OPENAI_API_KEY" in missing.stderr
-    assert ".env" in missing.stderr
+    assert missing.returncode == 0
+    assert "OPENAI_API_KEY is missing" in missing.stdout
     assert "Traceback" not in missing.stderr
 
 
@@ -402,8 +400,9 @@ def test_e2e_check_reads_api_key_from_workspace_dotenv(tmp_path: Path) -> None:
     no_key_workspace.mkdir()
     (no_key_workspace / ".env").write_text("PICO_APPROVAL=auto\n", encoding="utf-8")
     missing = run_pico(["--check"], cwd=no_key_workspace, env=base_env(home, key=None))
-    assert missing.returncode == 2
-    assert "No OpenAI-compatible API key found" in missing.stderr
+    assert missing.returncode == 0
+    assert "OPENAI_API_KEY is missing" in missing.stdout
+    assert "Traceback" not in missing.stderr
 
 
 def test_e2e_retries_transient_http_error(tmp_path: Path) -> None:
@@ -422,3 +421,14 @@ def test_e2e_retries_transient_http_error(tmp_path: Path) -> None:
         assert "Recovered after retry." in result.stdout
         assert "Retry 1/2 in 0.0s" in result.stdout
         assert len(mock.requests) == 2
+
+
+def test_e2e_one_shot_missing_key_is_concise(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    home = tmp_path / "home"
+    result = run_pico(["say hi"], cwd=workspace, env=base_env(home, key=None))
+    assert result.returncode == 2
+    assert "No API key for OpenAI-compatible" in result.stdout
+    assert "API key required" not in result.stdout
+    assert "Traceback" not in result.stderr
