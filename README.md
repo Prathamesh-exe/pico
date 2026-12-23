@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Pico — pixel PICO wordmark in amber on a dark retro terminal header" width="900">
+  <img src="pico-logo.svg" alt="Pico — pixel PiCO wordmark in retro amber" width="760">
 </p>
 
 <p align="center">
