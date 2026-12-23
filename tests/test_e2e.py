@@ -231,7 +231,7 @@ def test_e2e_one_shot_tool_call_pico_md_and_headers(tmp_path: Path) -> None:
 
         out = result.stdout
         assert "Created hello.txt (PICO_RULE_42)." in out
-        assert "Thinking" in out and "I should create hello.txt." in out
+        assert "let me cook" in out and "I should create hello.txt." in out
         assert "write_file" in out
         assert "wrote hello.txt" in out
         assert "2 steps" in out

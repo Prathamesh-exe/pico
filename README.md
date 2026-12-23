@@ -1,13 +1,21 @@
-# Pico
+<p align="center">
+  <img src="docs/banner.svg" alt="Pico — pixel PICO wordmark in amber on a dark retro terminal header" width="900">
+</p>
 
-**A small, effective terminal coding agent in Python, powered by DeepSeek V4.1 Flash 1214 through the OpenCode Go API.**
+<p align="center">
+  <strong>A small, effective terminal coding agent in Python, powered by DeepSeek V4.1 Flash 1214 through the OpenCode Go API.</strong>
+</p>
+
+<p align="center">
+  <code>Python 3.10+</code> · <code>Rich TUI</code> · <code>DeepSeek V4.1 Flash 1214</code> · <code>OpenCode Go</code>
+</p>
 
 Pico works in your terminal: it explores the project, streams answers, edits files, runs commands with your approval, and keeps a visible todo list for multi-step work.
 
 ```text
 pico > add validation to the signup handler and run the tests
 
-✻ Thinking
+✻ let me cook
 I'll inspect src/auth/signup.py and its tests first...
 
 ● Pico
@@ -65,6 +73,7 @@ The default model needs an OpenCode Go subscription. For pay-as-you-go, pass `--
 ```powershell
 pico --check        # show resolved model, URL, workspace, and key status
 pico                # interactive chat
+pico --version      # print the installed version
 ```
 
 ## Usage

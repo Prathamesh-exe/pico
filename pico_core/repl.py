@@ -165,9 +165,10 @@ def build_prompt_style() -> Style:
     """Prompt-toolkit style for the interactive REPL."""
     return Style.from_dict(
         {
-            "prompt": "bold ansigreen",
-            "prompt.plan": "bold ansiyellow",
-            "toolbar": "bg:#1f2937 #9ca3af",
+            "prompt": "bold #FFB000",
+            "prompt.plan": "bold #E69A32",
+            "toolbar": "bg:#0B0B0B #85816F",
+            "bottom-toolbar": "bg:#0B0B0B #85816F",
         }
     )
 

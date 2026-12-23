@@ -64,7 +64,7 @@ def test_ui_streams_reasoning_then_text() -> None:
     ui.on_text_delta(" world")
     ui.on_stream_end()
     output = buffer.getvalue()
-    assert "Thinking" in output
+    assert "let me cook" in output
     assert "Let me think." in output
     assert "Pico" in output
     assert "Hello world" in output
@@ -80,7 +80,7 @@ def test_ui_can_hide_reasoning_and_handles_reasoning_only() -> None:
     ui.on_stream_end()
     output = buffer.getvalue()
     assert "secret thoughts" not in output
-    assert "Thinking" not in output
+    assert "let me cook" not in output
     assert "Visible answer" in output
 
     only_reasoning_ui, only_reasoning_buffer = make_ui(show_reasoning=True)

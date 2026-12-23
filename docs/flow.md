@@ -222,7 +222,7 @@ User: "Fix the failing test in tests/test_math.py and run pytest"
 2. Agent calls provider.stream_chat(messages, tools):
      messages = [system prompt] + history
      tools    = schemas for all tools allowed in the current mode
-     stream   = reasoning deltas → dim "Thinking" block
+     stream   = reasoning deltas → muted "let me cook" block
                 content deltas   → "Pico" answer block
                 tool_calls       → collected silently
 3. Model responds with tool call update_plan(todos=[...]):

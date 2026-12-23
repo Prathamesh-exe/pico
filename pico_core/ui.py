@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import atexit
 import re
 import sys
 from typing import Any, TextIO
 
+from pygments.style import Style as PygmentsStyle
+from pygments.token import Comment, Keyword, Name, Number, Operator, String, Token
 from rich import box
-from rich.console import Console, Group
+from rich.console import Console
+from rich.markdown import Heading, Markdown
+from rich.padding import Padding
 from rich.panel import Panel
-from rich.rule import Rule
 from rich.table import Table
 from rich.text import Text
+from rich.theme import Theme
 
 from .permissions import ApprovalDecision, ApprovalRequest
 from .planner import Plan
@@ -22,40 +27,151 @@ _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 
 _MAX_PREVIEW_LINES = 80
 
-# Palette: mid-tones chosen to stay readable on dark and light backgrounds.
-_ACCENT = "#8a70d6"  # Pico itself
-_INFO = "#3d8fd1"  # tools, labels, diff hunks, todos
-_SUCCESS = "#3a9d5d"
-_WARNING = "#bf7f1f"
-_ERROR = "#d75f5f"
+# Retro amber terminal palette.
+_BG = "#0B0B0B"  # primary background
+_PANEL = "#1B1916"  # elevated panels
+_BORDER = "#2E2A24"  # 1px borders
+_TEXT = "#EDE6D6"  # main answers
+_MUTED = "#85816F"  # logs and paths
+_BRAND = "#FFB000"  # primary amber phosphor accents
+_SECONDARY = "#E69A32"  # secondary amber for the wordmark
+_LOGO_GRAY = "#A6A6A6"  # wordmark body
+_LOGO_DOT = "#FFB000"  # signature amber dot above i
+_TAGLINE = "#777777"  # subtle banner tagline
+_SEPARATOR = "#303030"  # thin banner separators
+_TOOL_NAME = "#E59838"  # tool names
+_TOOL_ARGS = "#A69882"  # tool arguments
+_TODO_PENDING = "#7A7062"
+_TODO_ACTIVE = "#FFB000"
+_TODO_DONE = "#7FB069"
+_DIFF_ADD_FG = "#8FC977"
+_DIFF_ADD_BG = "#192416"
+_DIFF_DEL_FG = "#E06C60"
+_DIFF_DEL_BG = "#261715"
+_WARNING = "#F2A93B"
+_ERROR = "#E5534B"
 
-_LOGO = (
-    "██████╗ ██╗ ██████╗ ██████╗ ",
-    "██╔══██╗██║██╔════╝██╔═══██╗",
-    "██████╔╝██║██║     ██║   ██║",
-    "██╔═══╝ ██║██║     ██║   ██║",
-    "██║     ██║╚██████╗╚██████╔╝",
-    "╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ",
+# Markdown rendering uses the same palette as the rest of the UI.
+_MARKDOWN_THEME = Theme(
+    {
+        "markdown.text": _TEXT,
+        "markdown.paragraph": _TEXT,
+        "markdown.em": f"italic {_TEXT}",
+        "markdown.strong": f"bold {_TEXT}",
+        "markdown.code": f"bold {_TOOL_NAME}",
+        "markdown.code_block": _TEXT,
+        "markdown.block_quote": f"italic {_MUTED}",
+        "markdown.list": _TEXT,
+        "markdown.item.bullet": f"bold {_BRAND}",
+        "markdown.item.number": f"bold {_BRAND}",
+        "markdown.hr": _MUTED,
+        "markdown.h1.border": _BORDER,
+        "markdown.h1": f"bold underline {_BRAND}",
+        "markdown.h2": f"bold {_BRAND}",
+        "markdown.h3": f"bold {_TEXT}",
+        "markdown.h4": f"italic {_TEXT}",
+        "markdown.h5": _TEXT,
+        "markdown.h6": _MUTED,
+        "markdown.h7": f"italic {_MUTED}",
+        "markdown.link": f"underline {_TOOL_NAME}",
+        "markdown.link_url": f"underline {_MUTED}",
+        "markdown.table.border": _BORDER,
+        "markdown.table.header": f"bold {_BRAND}",
+        "markdown.kbd": f"bold {_TOOL_NAME}",
+    }
 )
-_LOGO_ASCII = (
-    r" ____  ___ ____ ___  ",
-    r"|  _ \|_ _/ ___/ _ \ ",
-    r"| |_) || | |  | | | |",
-    r"|  __/ | | |__| |_| |",
-    r"|_|   |___\____\___/ ",
-)
-# Gradient stops for the logo, left to right.
-_GRADIENT = ((184, 112, 214), (138, 112, 214), (61, 143, 209), (47, 168, 160))
 
 
-def _gradient_color(position: float) -> str:
-    """Return the gradient colour at ``position``, between 0 and 1."""
-    scaled = min(max(position, 0.0), 1.0) * (len(_GRADIENT) - 1)
-    index = min(int(scaled), len(_GRADIENT) - 2)
-    mix = scaled - index
-    start, end = _GRADIENT[index], _GRADIENT[index + 1]
-    red, green, blue = (round(a + (b - a) * mix) for a, b in zip(start, end))
-    return f"#{red:02x}{green:02x}{blue:02x}"
+class _AmberCodeStyle(PygmentsStyle):
+    """Transparent-background code blocks in the amber palette."""
+
+    background_color = "default"
+    default_style = ""
+    styles = {
+        Token: _TEXT,
+        Keyword: f"bold {_BRAND}",
+        Name: _TEXT,
+        Comment: f"italic {_MUTED}",
+        String: _TODO_DONE,
+        Number: _TOOL_NAME,
+        Operator: _TOOL_ARGS,
+    }
+
+
+# Rich centres h1 headings by default; keep terminal markdown left-aligned.
+Heading.LEVEL_ALIGN = {tag: "left" for tag in Heading.LEVEL_ALIGN}
+
+# Set the terminal's default background (OSC 11) so the theme fills every
+# cell, including empty space and new scrollback lines. Reset on exit.
+_BG_OSC = f"\x1b]11;{_BG}\x07"
+_BG_OSC_RESET = "\x1b]110\x07"
+_bg_reset_stream: TextIO | None = None
+
+
+def _restore_terminal_bg() -> None:
+    if _bg_reset_stream is None:
+        return
+    try:
+        _bg_reset_stream.write(_BG_OSC_RESET)
+        _bg_reset_stream.flush()
+    except Exception:
+        pass
+
+
+def apply_terminal_background(stream: TextIO) -> None:
+    """Paint the terminal's full background using OSC 11 when supported."""
+    global _bg_reset_stream
+    try:
+        stream.write(_BG_OSC)
+        stream.flush()
+    except Exception:
+        return
+    if _bg_reset_stream is None:
+        _bg_reset_stream = stream
+        atexit.register(_restore_terminal_bg)
+
+
+_LOGO_GLYPHS = {
+    "P": (
+        "####.",
+        "#...#",
+        "####.",
+        "#....",
+        "#....",
+    ),
+    "i": (
+        "#",
+        ".",
+        "#",
+        "#",
+        "#",
+    ),
+    "C": (
+        ".####",
+        "#....",
+        "#....",
+        "#....",
+        ".####",
+    ),
+    "O": (
+        ".###.",
+        "#...#",
+        "#...#",
+        "#...#",
+        ".###.",
+    ),
+}
+
+_LOGO_LETTERS = "PiCO"
+
+_LOGO_PIXEL = "██"
+_LOGO_PIXEL_ASCII = "##"
+_LOGO_BLANK = "  "
+_LOGO_GAP = "  "
+
+_LOGO_WIDTH = sum(len(_LOGO_GLYPHS[letter][0]) * 2 for letter in _LOGO_LETTERS) + (
+    len(_LOGO_LETTERS) - 1
+) * len(_LOGO_GAP)
 
 
 def can_encode(text: str, encoding: str | None) -> bool:
@@ -149,7 +265,9 @@ class RichUI:
         show_reasoning: bool = True,
         stdin: TextIO | None = None,
     ) -> None:
-        self.console = console or Console(highlight=False)
+        self.console = console or Console(highlight=False, style=f"on {_BG}")
+        if self.console.is_terminal:
+            apply_terminal_background(self.console.file)
         self.show_reasoning = show_reasoning
         self.stdin = stdin if stdin is not None else sys.stdin
         self._encoding = getattr(self.console.file, "encoding", None) or "utf-8"
@@ -158,6 +276,7 @@ class RichUI:
         self._reasoning_last = ""
         self._text_open = False
         self._text_last = ""
+        self._answer_buffer = ""
         self._step = 0
 
     # ------------------------------------------------------------------ helpers
@@ -193,6 +312,7 @@ class RichUI:
         self._reasoning_last = ""
         self._text_open = False
         self._text_last = ""
+        self._answer_buffer = ""
 
     def on_reasoning_delta(self, text: str) -> None:
         if not text or not self.show_reasoning:
@@ -200,12 +320,12 @@ class RichUI:
         if not self._reasoning_open:
             self._close_stream_blocks()
             header = Text.assemble(
-                (f"{self._icon('✻', '*')} ", "dim bold"),
-                ("Thinking", "dim bold"),
+                (f"{self._icon('✻', '*')} ", f"bold {_MUTED}"),
+                ("let me cook", f"bold {_MUTED}"),
             )
             self.console.print(header)
             self._reasoning_open = True
-        self._write(text, style="dim")
+        self._write(text, style=_MUTED)
         self._reasoning_last = text[-1]
 
     def on_text_delta(self, text: str) -> None:
@@ -218,12 +338,12 @@ class RichUI:
             self._reasoning_open = False
         if not self._text_open:
             header = Text.assemble(
-                (f"{self._icon('●', '*')} ", f"bold {_ACCENT}"),
-                ("Pico", f"bold {_ACCENT}"),
+                (f"{self._icon('●', '*')} ", f"bold {_BRAND}"),
+                ("Pico", f"bold {_BRAND}"),
             )
             self.console.print(header)
             self._text_open = True
-        self._write(text)
+        self._answer_buffer += text
         self._text_last = text[-1]
 
     def on_stream_end(self) -> None:
@@ -236,9 +356,17 @@ class RichUI:
                 self.console.print()
             self._reasoning_open = False
         if self._text_open:
-            if self._text_last != "\n":
+            answer = self._safe(self._answer_buffer)
+            if answer:
+                self.console.print()
+                with self.console.use_theme(_MARKDOWN_THEME):
+                    self.console.print(
+                        Markdown(answer, style=_TEXT, code_theme=_AmberCodeStyle)
+                    )
+            elif self._text_last != "\n":
                 self.console.print()
             self._text_open = False
+            self._answer_buffer = ""
 
     def on_retry(
         self, attempt: int, retries_total: int, delay: float, reason: str
@@ -274,27 +402,28 @@ class RichUI:
         return ""
 
     def on_tool_start(self, name: str, args: dict[str, Any]) -> None:
-        text = Text.assemble(
-            (f"{self._icon('✦', '*')} ", _INFO),
-            (self._safe(name), f"bold {_INFO}"),
-        )
+        text = Text()
+        text.append(f" {self._icon('✦', '*')} ", style=f"bold {_TOOL_NAME}")
+        text.append(self._safe(name), style=f"bold {_TOOL_NAME}")
         detail = self._describe_tool(name, args)
         if detail:
-            text.append(f"  {self._safe(detail)}", style="dim")
+            text.append(f"  {self._safe(detail)}", style=_TOOL_ARGS)
+        text.append(" ")
         self.console.print(text)
 
     def on_tool_end(self, name: str, ok: bool, summary: str, duration: float) -> None:
         icon = self._icon("✓", "+") if ok else self._icon("✗", "x")
         arrow = self._icon("↳", "->")
         text = Text.assemble(
-            (f"  {arrow} ", "dim"),
-            (f"{icon} ", _SUCCESS if ok else _ERROR),
+            (f"  {arrow} ", _MUTED),
+            (f"{icon} ", _TODO_DONE if ok else _ERROR),
         )
         if summary:
             text.append(
-                self._safe(self._clip(summary, 110)), style="" if ok else _ERROR
+                self._safe(self._clip(summary, 110)),
+                style=_TEXT if ok else _ERROR,
             )
-        text.append(f"  ({duration:.2f}s)", style="dim")
+        text.append(f"  ({duration:.2f}s)", style=_MUTED)
         self.console.print(text)
 
     def on_todos_updated(self, plan: Plan) -> None:
@@ -303,26 +432,35 @@ class RichUI:
     # ---------------------------------------------------------------- rendering
     def _kv_grid(self, rows: list[tuple[str, str]]) -> Table:
         grid = Table.grid(padding=(0, 2))
-        grid.add_column(style=f"bold {_INFO}", no_wrap=True)
+        grid.add_column(style=f"bold {_MUTED}", no_wrap=True)
         grid.add_column(overflow="fold")
         for label, value in rows:
-            grid.add_row(self._safe(label), Text(self._safe(value)))
+            grid.add_row(self._safe(label), Text(self._safe(value), style=_TEXT))
         return grid
 
-    def _logo(self) -> Text | None:
-        """Build the gradient wordmark, or None if the terminal is too narrow."""
-        lines = _LOGO if can_encode("".join(_LOGO), self._encoding) else _LOGO_ASCII
-        width = max(len(line) for line in lines)
-        if self.console.width < width + 8:  # border and padding
+    def _logo(self, indent: int = 0) -> Text | None:
+        """Build the dual-tone Concept 1 wordmark, highlighting lowercase i."""
+        if self.console.width < _LOGO_WIDTH + 8:  # border and padding
             return None
+        pixel = (
+            _LOGO_PIXEL
+            if can_encode(_LOGO_PIXEL, self._encoding)
+            else _LOGO_PIXEL_ASCII
+        )
         logo = Text(no_wrap=True)
-        for row, line in enumerate(lines):
+        for row in range(5):
             if row:
                 logo.append("\n")
-            for column, char in enumerate(line):
-                # The row offset slants the gradient diagonally.
-                color = _gradient_color((column + row * 2) / (width + len(lines) * 2))
-                logo.append(char, style=f"bold {color}")
+            if indent:
+                logo.append(" " * indent)
+            for index, letter in enumerate(_LOGO_LETTERS):
+                if index:
+                    logo.append(_LOGO_GAP)
+                glyph_row = _LOGO_GLYPHS[letter][row]
+                rendered = "".join(
+                    pixel if cell == "#" else _LOGO_BLANK for cell in glyph_row
+                )
+                logo.append(rendered, style=f"bold {_BRAND}")
         return logo
 
     def banner(
@@ -334,36 +472,46 @@ class RichUI:
         footer: str = "",
     ) -> None:
         spark = self._icon("✻", "*")
-        parts: list[Any] = []
-        logo = self._logo()
-        if logo is not None:
-            parts += [logo, Text()]
-        if subtitle:
-            parts.append(Text(self._safe(subtitle), style="italic dim"))
-        if rows:
-            if parts:
-                # Rule picks its own ASCII fallback only for non-UTF consoles.
-                line = self._icon("─", "-")
-                parts.append(Rule(characters=line, style=_ACCENT))
-            parts.append(self._kv_grid(rows))
-        heading = Text.assemble(
-            (f" {spark} ", f"bold {_ACCENT}"),
-            (self._safe(title), "bold"),
-            " ",
-        )
-        panel = Panel(
-            Group(*parts),
-            title=heading,
-            title_align="left",
-            border_style=_ACCENT,
-            box=self._box,
-            padding=(1, 3),
-            expand=False,
-        )
+        line_char = self._icon("─", "-")
+        width = min(max(self.console.width, 20), 66)
+        separator = Text(line_char * width, style=_SEPARATOR)
         self.console.print()
-        self.console.print(panel)
+        self.console.print(separator)
+        self.console.print(
+            Text.assemble(
+                ("  ", ""),
+                (f"{spark} ", f"bold {_BRAND}"),
+                (self._safe(title), f"bold {_BRAND}"),
+            )
+        )
+        self.console.print(separator)
+        self.console.print()
+        pad = max((width - _LOGO_WIDTH) // 2, 1)
+        logo = self._logo(indent=pad)
+        if logo is not None:
+            self.console.print(logo)
+            self.console.print()
+        if subtitle:
+            subtitle_text = self._safe(subtitle)
+            pad = max((width - len(subtitle_text)) // 2, 1)
+            self.console.print(
+                Text(" " * pad + subtitle_text, style=f"italic {_TAGLINE}")
+            )
+            self.console.print()
+        if rows:
+            self.console.print(Padding(self._kv_grid(rows), (0, 2)))
+            self.console.print()
+        self.console.print(separator)
         if footer:
-            self.console.print(Text(f"  {self._safe(footer)}", style="dim"))
+            cursor = self._icon("█", "#")
+            self.console.print(
+                Text.assemble(
+                    ("  >_  ", f"bold {_BRAND}"),
+                    (self._safe(footer), _MUTED),
+                    (f"  {cursor}", f"bold {_BRAND}"),
+                )
+            )
+        self.console.print(separator)
         self.console.print()
 
     def print_kv(
@@ -372,7 +520,7 @@ class RichUI:
         grid = self._kv_grid(rows)
         if title:
             self.console.print()
-            self.console.print(Text(self._safe(title), style="bold"))
+            self.console.print(Text(self._safe(title), style=f"bold {_BRAND}"))
         self.console.print(grid)
         if title:
             self.console.print()
@@ -381,37 +529,38 @@ class RichUI:
         if not plan.items:
             self.info("Todo list is empty.")
             return
-        grid = Table.grid(padding=(0, 1))
-        grid.add_column(width=2, no_wrap=True)
-        grid.add_column(overflow="fold")
+        self.console.print()
+        self.console.print(
+            Text(
+                f"Todos  {plan.completed}/{plan.total} completed",
+                style=f"bold {_MUTED}",
+            )
+        )
         for item in plan.items:
             content = self._safe(item.content)
             if item.status == "completed":
-                icon = self._icon("✓", "v")
-                grid.add_row(Text(icon, style=_SUCCESS), Text(content, style="dim"))
+                marker, marker_style = "[x]", _TODO_DONE
+                content_style = _MUTED
             elif item.status == "in_progress":
-                icon = self._icon("◐", "~")
-                grid.add_row(
-                    Text(icon, style=f"bold {_WARNING}"), Text(content, style="bold")
-                )
+                marker, marker_style = "[~]", f"bold {_TODO_ACTIVE}"
+                content_style = f"bold {_TEXT}"
             else:
-                icon = self._icon("○", "-")
-                grid.add_row(Text(icon, style="dim"), Text(content))
-        all_done = plan.total > 0 and plan.completed == plan.total
-        panel = Panel(
-            grid,
-            title=Text(f"Todos  {plan.completed}/{plan.total} completed", style="bold"),
-            title_align="left",
-            border_style=_SUCCESS if all_done else _INFO,
-            box=self._box,
-            padding=(0, 1),
-        )
-        self.console.print(panel)
+                marker, marker_style = "[ ]", _TODO_PENDING
+                content_style = _TEXT
+            self.console.print(
+                Text.assemble(
+                    ("  ", ""),
+                    (marker, marker_style),
+                    ("  ", ""),
+                    (content, content_style),
+                )
+            )
+        self.console.print()
 
     def render_approval(self, request: ApprovalRequest) -> None:
         body = Text()
         if request.target:
-            body.append(self._safe(request.target), style="bold")
+            body.append(self._safe(request.target), style=f"bold {_TEXT}")
         preview_lines = request.preview.splitlines() if request.preview else []
         if preview_lines:
             if request.target:
@@ -420,18 +569,18 @@ class RichUI:
             for line in preview_lines[:_MAX_PREVIEW_LINES]:
                 if line.startswith("diff "):
                     in_hunk = False
-                    style = ""
+                    style = _TEXT
                 elif not in_hunk and line.startswith(("+++", "---")):
-                    style = "dim"
+                    style = _MUTED
                 elif line.startswith("@@"):
                     in_hunk = True
-                    style = _INFO
+                    style = _WARNING
                 elif line.startswith("+"):
-                    style = _SUCCESS
+                    style = f"{_DIFF_ADD_FG} on {_DIFF_ADD_BG}"
                 elif line.startswith("-"):
-                    style = _ERROR
+                    style = f"{_DIFF_DEL_FG} on {_DIFF_DEL_BG}"
                 else:
-                    style = ""
+                    style = _TEXT
                 body.append(self._safe(line) + "\n", style=style)
             hidden = len(preview_lines) - _MAX_PREVIEW_LINES
             if hidden > 0:
@@ -442,9 +591,10 @@ class RichUI:
             body,
             title=Text(title, style=f"bold {_WARNING}"),
             title_align="left",
-            border_style=_WARNING,
+            border_style=_BORDER,
             box=self._box,
             padding=(0, 1),
+            style=f"on {_PANEL}",
         )
         self.console.print(panel)
 
@@ -471,11 +621,11 @@ class RichUI:
                 return ApprovalDecision.DENY
             if choice in {"a", "always"}:
                 return ApprovalDecision.ALLOW_SESSION
-            self.console.print(Text("  Please answer y, n, or a.", style="dim"))
+            self.console.print(Text("  Please answer y, n, or a.", style=_MUTED))
 
     # ------------------------------------------------------------------ messages
     def info(self, text: str) -> None:
-        self.console.print(Text(self._safe(text), style="dim"))
+        self.console.print(Text(self._safe(text), style=_MUTED))
 
     def warn(self, text: str) -> None:
         self.console.print(
@@ -485,14 +635,15 @@ class RichUI:
     def error(self, message: str, hint: str | None = None) -> None:
         body = Text(self._safe(message), style=_ERROR)
         if hint:
-            body.append("\n\n" + self._safe(hint), style="dim")
+            body.append("\n\n" + self._safe(hint), style=_MUTED)
         panel = Panel(
             body,
-            title="Error",
+            title=Text("Error", style=f"bold {_ERROR}"),
             title_align="left",
-            border_style=_ERROR,
+            border_style=_BORDER,
             box=self._box,
             padding=(0, 1),
+            style=f"on {_PANEL}",
         )
         self.console.print(panel)
 
@@ -511,4 +662,4 @@ class RichUI:
         if prompt_tokens or completion_tokens:
             parts.append(f"{prompt_tokens:,} in / {completion_tokens:,} out")
         separator = self._icon("·", "-")
-        self.console.print(Text("  " + f" {separator} ".join(parts), style="dim"))
+        self.console.print(Text("  " + f" {separator} ".join(parts), style=_MUTED))
