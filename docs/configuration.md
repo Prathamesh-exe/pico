@@ -1,6 +1,6 @@
 # Configuration
 
-Pico is configured through layered JSON files, environment variables, and CLI flags. All fields are optional; Pico supports BYOK access to OpenAI-compatible, OpenRouter, and OpenCode Go APIs with built-in model options per provider (5 for OpenAI, 4 for OpenRouter, and 3 for OpenCode Go).
+Pico is configured through layered JSON files, environment variables, and CLI flags. All fields are optional; Pico supports BYOK access to OpenAI-compatible, Anthropic-compatible, OpenRouter, and OpenCode Go APIs with built-in model options per provider (5 each; 3 for OpenCode Go).
 
 ## Precedence
 
@@ -25,10 +25,10 @@ TypeScript-style view of the full schema is in [`pico.example.json`](../pico.exa
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `provider` | string | `"openai"` | `openai` (OpenAI-compatible Chat Completions), `openrouter` (OpenRouter OpenAI-compatible API), or `opencode-go` (OpenCode Go OpenAI-compatible API, alias `opencode`). The alias `openai-compatible` is accepted. Provider presets set `model`, `base_url`, and `api_key_env` defaults when not overridden. |
+| `provider` | string | `"openai"` | `openai` (OpenAI-compatible Chat Completions), `anthropic` (Anthropic-compatible Messages API), `openrouter` (OpenRouter OpenAI-compatible API), or `opencode-go` (OpenCode Go OpenAI-compatible API, alias `opencode`). Aliases `openai-compatible` and `anthropic-compatible` are accepted. Provider presets set `model`, `base_url`, and `api_key_env` defaults when not overridden. |
 | `model` | string | Provider default | Model ID sent to the API. Defaults to the first built-in option for the selected provider; any model ID supported by your endpoint can be configured. |
-| `base_url` | string | Provider default | API root. Requests post to `<base_url>/chat/completions`. Must be `http(s)` with a host; trailing slashes are stripped. |
-| `api_key_env` | string | Provider key variable | Name of the environment/.env variable that holds the BYOK API key (`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, or `OPENCODE_API_KEY` by default). |
+| `base_url` | string | Provider default | API root. OpenAI-compatible posts to `<base_url>/chat/completions`; Anthropic-compatible posts to `<base_url>/messages` (or `/v1/messages` when no version suffix is present). Must be `http(s)` with a host; trailing slashes are stripped. |
+| `api_key_env` | string | Provider key variable | Name of the environment/.env variable that holds the BYOK API key (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, or `OPENCODE_API_KEY` by default). |
 | `api_key` | string \| null | `null` | Optional inline key fallback. Trimmed; blank becomes `null`. Prefer the environment variable. Masked as `"***"` in `Config.public_dict()`. |
 | `reasoning_effort` | string \| null | `null` | Omitted by default, so the model uses its own reasoning default. Allowed: `low`, `medium`, `high`, `max`; `none`/`off`/`false`/empty/`null` omit the field. |
 | `max_tokens` | integer ≥ 1 | `16384` | Output token ceiling per response. On reasoning models this includes reasoning tokens, so keep it generous enough for thinking + answer. |
@@ -155,24 +155,28 @@ Flags that are not provided are not passed as overrides; CLI flags take preceden
 
 ### Built-in providers and model options
 
-Pico currently ships with three BYOK provider presets: 5 hardcoded model options for OpenAI, 4 for OpenRouter, and 3 for OpenCode Go (ordered lightweight/low-output → heavier/higher-output). Run `pico --list-models` or use `/providers` and `/models` in the REPL to browse and select them interactively (entering the command opens a numbered prompt, or pass a name/number directly).
+Pico currently ships with four BYOK provider presets: 5 hardcoded model options for OpenAI, Anthropic, and OpenRouter, and 3 for OpenCode Go (ordered lightweight/low-output → heavier/higher-output). Run `pico --list-models` or use `/providers` and `/models` in the REPL to browse and select them interactively (entering the command opens a numbered prompt, or pass a name/number directly).
 
 | Provider | Label | Default model | Base URL | API key env |
 | --- | --- | --- | --- | --- |
 | `openai` | OpenAI-compatible | `gpt-4o-mini` | `https://api.openai.com/v1` | `OPENAI_API_KEY` |
+| `anthropic` | Anthropic-compatible | `claude-3-haiku-20240307` | `https://api.anthropic.com/v1` | `ANTHROPIC_API_KEY` |
 | `openrouter` | OpenRouter | `meta-llama/llama-3.1-8b-instruct` | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
 | `opencode-go` | OpenCode Go | `deepseek-v4.1-flash` | `https://opencode.ai/inference/go/openai/v1` | `OPENCODE_API_KEY` |
 
 OpenAI-compatible options: `gpt-4o-mini` (16k out), `gpt-4o` (16k out), `gpt-4.1-mini` (32k out), `gpt-4.1` (32k out), `o3` (100k out).
 
+Anthropic-compatible options: `claude-3-haiku-20240307` (4k out), `claude-3-5-haiku-latest` (8k out), `claude-3-5-sonnet-latest` (8k out), `claude-3-7-sonnet-latest` (64k out), `claude-sonnet-4-20250514` (64k out).
 
-OpenRouter options: `meta-llama/llama-3.1-8b-instruct` (4k out), `google/gemini-2.0-flash-001` (8k out), `openai/gpt-4o-mini` (16k out), `openai/o3` (100k out).
+OpenRouter options: `meta-llama/llama-3.1-8b-instruct` (4k out), `google/gemini-2.0-flash-001` (8k out), `anthropic/claude-3.5-sonnet` (8k out), `openai/gpt-4o-mini` (16k out), `openai/o3` (100k out).
 
 OpenCode Go options: `deepseek-v4.1-flash` (16k out), `deepseek-v4.1-flash-fast` (8k out), `deepseek-v4.1-pro` (64k out).
 
 Switching provider resets `model`, `base_url`, and `api_key_env` to that provider's defaults unless you pass an explicit model. Use `/providers <name|number>` to switch, `/models <number|id>` to select a model, or `/models <provider> <number|id>` to switch and select in one step.
 
 ### Custom OpenAI-compatible endpoint
+
+> Note: the built-in default is the `openai` provider preset. Use `anthropic` for the Anthropic-compatible Messages API.
 
 Point Pico at any server that implements OpenAI Chat Completions streaming with tool calls:
 
