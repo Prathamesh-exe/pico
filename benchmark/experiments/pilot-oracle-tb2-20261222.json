@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "experiment_id": "pilot-oracle-tb2-20261222",
+  "created_at": "2026-12-22T18:00:38Z",
+  "agent": {
+    "label": "oracle",
+    "name": "oracle",
+    "import_path": null,
+    "model_name": null,
+    "provider": null,
+    "model_id": null,
+    "base_url": null,
+    "model_api_key_name": null,
+    "model_api_format": null,
+    "kwargs": {},
+    "model_free": true,
+    "observed_version": "1.0.0"
+  },
+  "dataset": {
+    "source": "terminal-bench/terminal-bench-2@latest",
+    "version": "1.0.0",
+    "digest": "sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+    "local_path": "benchmark/datasets/terminal-bench-2",
+    "total_tasks": 89,
+    "selected_tasks": [
+      "adaptive-rejection-sampler",
+      "chess-best-move",
+      "crack-7z-hash",
+      "git-leak-recovery",
+      "large-scale-text-editing",
+      "modernize-scientific-stack",
+      "polyglot-c-py",
+      "qemu-startup",
+      "sqlite-db-truncate",
+      "write-compressor"
+    ],
+    "n_selected_tasks": 10,
+    "selection_file": "benchmark/pilot_tasks.txt",
+    "selection_file_sha256": "b529e7d8bba65c894050ce468c4cff62414bc4ae78b7ea8d4e761823c2c58497",
+    "selection_rule": "CPU-only tasks with agent timeout <= 1200 s and memory <= 4096 MB, sorted by name, then 10 evenly spaced indices round(i*(n-1)/9) for i=0..9",
+    "selected_task_content_sha256": "7dc45b2e66d397f63b64a114645fcaaf4aa26660f0ac5c10a1177a12a592dd56"
+  },
+  "settings": {
+    "n_samples": 1,
+    "n_concurrent_trials": 2,
+    "timeout_multiplier": 1.0,
+    "agent_timeout_multiplier": null,
+    "verifier_timeout_multiplier": null,
+    "agent_setup_timeout_multiplier": null,
+    "environment_build_timeout_multiplier": null,
+    "environment": {
+      "type": "docker",
+      "delete": true
+    },
+    "attempts_per_task": 1,
+    "agent_timeouts_sec": {
+      "adaptive-rejection-sampler": 900.0,
+      "chess-best-move": 900.0,
+      "crack-7z-hash": 900.0,
+      "git-leak-recovery": 900.0,
+      "large-scale-text-editing": 1200.0,
+      "modernize-scientific-stack": 600.0,
+      "polyglot-c-py": 900.0,
+      "qemu-startup": 900.0,
+      "sqlite-db-truncate": 900.0,
+      "write-compressor": 900.0
+    },
+    "verifier_timeouts_sec": {
+      "adaptive-rejection-sampler": 900.0,
+      "chess-best-move": 900.0,
+      "crack-7z-hash": 900.0,
+      "git-leak-recovery": 900.0,
+      "large-scale-text-editing": 1200.0,
+      "modernize-scientific-stack": 600.0,
+      "polyglot-c-py": 900.0,
+      "qemu-startup": 900.0,
+      "sqlite-db-truncate": 900.0,
+      "write-compressor": 900.0
+    },
+    "resources": {
+      "adaptive-rejection-sampler": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "chess-best-move": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "crack-7z-hash": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "git-leak-recovery": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "large-scale-text-editing": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "modernize-scientific-stack": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "polyglot-c-py": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "qemu-startup": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "sqlite-db-truncate": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "write-compressor": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      }
+    },
+    "task_metadata": {
+      "adaptive-rejection-sampler": {
+        "category": "scientific-computing",
+        "difficulty": "medium",
+        "tags": [
+          "applied-statistics",
+          "adaptive-rejection-sampling",
+          "Bayesian-inference",
+          "simulation"
+        ]
+      },
+      "chess-best-move": {
+        "category": "games",
+        "difficulty": "medium",
+        "tags": []
+      },
+      "crack-7z-hash": {
+        "category": "security",
+        "difficulty": "medium",
+        "tags": [
+          "decrypt",
+          "security",
+          "file-operations"
+        ]
+      },
+      "git-leak-recovery": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "git",
+          "security"
+        ]
+      },
+      "large-scale-text-editing": {
+        "category": "file-operations",
+        "difficulty": "medium",
+        "tags": [
+          "text-editing",
+          "large-scale-text-manipulation",
+          "vim",
+          "vim-macros"
+        ]
+      },
+      "modernize-scientific-stack": {
+        "category": "scientific-computing",
+        "difficulty": "medium",
+        "tags": [
+          "python-migration",
+          "scientific-computing",
+          "legacy-modernization",
+          "climate-science",
+          "data-processing"
+        ]
+      },
+      "polyglot-c-py": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "coding"
+        ]
+      },
+      "qemu-startup": {
+        "category": "system-administration",
+        "difficulty": "medium",
+        "tags": [
+          "sys-admin"
+        ]
+      },
+      "sqlite-db-truncate": {
+        "category": "debugging",
+        "difficulty": "medium",
+        "tags": [
+          "file-operations"
+        ]
+      },
+      "write-compressor": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "coding"
+        ]
+      }
+    }
+  },
+  "config": {
+    "path": "benchmark/configs/pilot-oracle.json",
+    "content": {
+      "schema_version": 1,
+      "jobs_dir": "benchmark/jobs",
+      "n_concurrent_trials": 2,
+      "datasets": [
+        {
+          "path": "benchmark/datasets/terminal-bench-2",
+          "task_names": [
+            "adaptive-rejection-sampler",
+            "chess-best-move",
+            "crack-7z-hash",
+            "git-leak-recovery",
+            "large-scale-text-editing",
+            "modernize-scientific-stack",
+            "polyglot-c-py",
+            "qemu-startup",
+            "sqlite-db-truncate",
+            "write-compressor"
+          ]
+        }
+      ],
+      "job_name": "pilot-oracle-tb2",
+      "agents": [
+        {
+          "name": "oracle"
+        }
+      ]
+    }
+  },
+  "runtime": {
+    "environment": {
+      "platform": "Windows-11-10.0.26300-SP0",
+      "python": "3.13.18",
+      "docker": "Docker version 29.9.3, build 5457199",
+      "harbor": "0.31.0"
+    },
+    "repo": {
+      "commit": "68159937381fc0c27337506c258cc59ce1724143",
+      "dirty": true,
+      "pico_package_version": "0.1.0"
+    },
+    "pico_wheel": null
+  },
+  "model_verification": {
+    "allowed_model_slug": "opencode-go/deepseek-v4.1-flash",
+    "allowed_base_url": "https://opencode.ai/inference/go/openai/v1",
+    "observed_agent_versions": [
+      "1.0.0"
+    ],
+    "observed_model_info": [],
+    "observed_response_models": [],
+    "observed_model_usage_keys": [],
+    "observed_trial_agent_configs": [
+      {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      }
+    ],
+    "trials_with_token_usage": 0,
+    "trials_with_cost_usage": 0,
+    "trials_with_model_usage": 0
+  },
+  "results": {
+    "job_dir": "benchmark/jobs/pilot-oracle-tb2-20261222",
+    "job_result_json": "benchmark/jobs/pilot-oracle-tb2-20261222/result.json",
+    "n_trials": 10,
+    "n_passed": 9,
+    "n_failed": 1,
+    "n_errored": 0,
+    "n_timeout": 0,
+    "finished_at": "2026-12-22T22:44:36.555077",
+    "job_started_at": "2026-12-22T22:32:38.545358",
+    "log": "benchmark/logs/oracle-pilot.log"
+  }
+}

@@ -1,0 +1,1060 @@
+{
+  "schema_version": 1,
+  "collected_at": "2026-12-22T18:00:42Z",
+  "job_name": "pilot-opencode-tb2-20261222",
+  "job_dir": "C:\\Users\\admin\\Desktop\\work\\dev\\pico\\benchmark\\jobs\\pilot-opencode-tb2-20261222",
+  "job_result": {
+    "id": "ec4f1368-4b09-4c5f-a34e-ed188535e7f2",
+    "started_at": "2026-12-22T23:01:47.000990",
+    "finished_at": "2026-12-22T23:30:13.762734",
+    "n_total_trials": 10,
+    "stats": {
+      "n_completed_trials": 10,
+      "n_errored_trials": 1,
+      "n_running_trials": 0,
+      "n_pending_trials": 0,
+      "n_cancelled_trials": 0,
+      "n_retries": 0,
+      "evals": {
+        "opencode-v2__opencode-go/deepseek-v4.1-flash__terminal-bench-2": {
+          "n_trials": 9,
+          "n_errors": 1,
+          "metrics": [
+            {
+              "mean": 0.7777777777777778
+            }
+          ],
+          "pass_at_k": {},
+          "reward_stats": {
+            "reward": {
+              "0.0": [
+                "adaptive-rejection-sampler__CVqRMbe",
+                "large-scale-text-editing__YHdTiFa"
+              ],
+              "1.0": [
+                "chess-best-move__6vYzFnX",
+                "crack-7z-hash__oTBWss4",
+                "git-leak-recovery__7FsvGfS",
+                "modernize-scientific-stack__XRge32C",
+                "polyglot-c-py__vfqs8oz",
+                "sqlite-db-truncate__XFyfqY2",
+                "write-compressor__sSTKEUt"
+              ]
+            }
+          },
+          "exception_stats": {
+            "NonZeroAgentExitCodeError": [
+              "qemu-startup__u2yWYt6"
+            ]
+          }
+        }
+      },
+      "n_input_tokens": 3577129,
+      "n_cache_tokens": 3409663,
+      "n_output_tokens": 34968,
+      "cost_usd": null
+    }
+  },
+  "experiment_metadata_path": "C:\\Users\\admin\\Desktop\\work\\dev\\pico\\benchmark\\experiments\\pilot-opencode-tb2-20261222.json",
+  "experiment_metadata": {
+    "schema_version": 1,
+    "experiment_id": "pilot-opencode-tb2-20261222",
+    "created_at": "2026-12-22T18:00:39Z",
+    "agent": {
+      "label": "opencode-v2",
+      "name": "opencode-v2",
+      "import_path": null,
+      "model_name": "opencode-go/deepseek-v4.1-flash",
+      "provider": "opencode-go",
+      "model_id": "deepseek-v4.1-flash",
+      "base_url": "https://opencode.ai/inference/go/openai/v1",
+      "model_api_key_name": "OPENCODE_API_KEY",
+      "model_api_format": "openai_chat_completions",
+      "kwargs": {
+        "version": "2.4.2"
+      },
+      "model_free": false,
+      "observed_version": "2.4.2"
+    },
+    "dataset": {
+      "source": "terminal-bench/terminal-bench-2@latest",
+      "version": "1.0.0",
+      "digest": "sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+      "local_path": "benchmark/datasets/terminal-bench-2",
+      "total_tasks": 89,
+      "selected_tasks": [
+        "adaptive-rejection-sampler",
+        "chess-best-move",
+        "crack-7z-hash",
+        "git-leak-recovery",
+        "large-scale-text-editing",
+        "modernize-scientific-stack",
+        "polyglot-c-py",
+        "qemu-startup",
+        "sqlite-db-truncate",
+        "write-compressor"
+      ],
+      "n_selected_tasks": 10,
+      "selection_file": "benchmark/pilot_tasks.txt",
+      "selection_file_sha256": "b529e7d8bba65c894050ce468c4cff62414bc4ae78b7ea8d4e761823c2c58497",
+      "selection_rule": "CPU-only tasks with agent timeout <= 1200 s and memory <= 4096 MB, sorted by name, then 10 evenly spaced indices round(i*(n-1)/9) for i=0..9",
+      "selected_task_content_sha256": "7dc45b2e66d397f63b64a114645fcaaf4aa26660f0ac5c10a1177a12a592dd56"
+    },
+    "settings": {
+      "n_samples": 1,
+      "n_concurrent_trials": 2,
+      "timeout_multiplier": 1.0,
+      "agent_timeout_multiplier": null,
+      "verifier_timeout_multiplier": null,
+      "agent_setup_timeout_multiplier": null,
+      "environment_build_timeout_multiplier": null,
+      "environment": {
+        "type": "docker",
+        "delete": true
+      },
+      "attempts_per_task": 1,
+      "agent_timeouts_sec": {
+        "adaptive-rejection-sampler": 900.0,
+        "chess-best-move": 900.0,
+        "crack-7z-hash": 900.0,
+        "git-leak-recovery": 900.0,
+        "large-scale-text-editing": 1200.0,
+        "modernize-scientific-stack": 600.0,
+        "polyglot-c-py": 900.0,
+        "qemu-startup": 900.0,
+        "sqlite-db-truncate": 900.0,
+        "write-compressor": 900.0
+      },
+      "verifier_timeouts_sec": {
+        "adaptive-rejection-sampler": 900.0,
+        "chess-best-move": 900.0,
+        "crack-7z-hash": 900.0,
+        "git-leak-recovery": 900.0,
+        "large-scale-text-editing": 1200.0,
+        "modernize-scientific-stack": 600.0,
+        "polyglot-c-py": 900.0,
+        "qemu-startup": 900.0,
+        "sqlite-db-truncate": 900.0,
+        "write-compressor": 900.0
+      },
+      "resources": {
+        "adaptive-rejection-sampler": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "chess-best-move": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "crack-7z-hash": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "git-leak-recovery": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "large-scale-text-editing": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "modernize-scientific-stack": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "polyglot-c-py": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "qemu-startup": {
+          "cpus": 1,
+          "memory_mb": 4096,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "sqlite-db-truncate": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "write-compressor": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        }
+      },
+      "task_metadata": {
+        "adaptive-rejection-sampler": {
+          "category": "scientific-computing",
+          "difficulty": "medium",
+          "tags": [
+            "applied-statistics",
+            "adaptive-rejection-sampling",
+            "Bayesian-inference",
+            "simulation"
+          ]
+        },
+        "chess-best-move": {
+          "category": "games",
+          "difficulty": "medium",
+          "tags": []
+        },
+        "crack-7z-hash": {
+          "category": "security",
+          "difficulty": "medium",
+          "tags": [
+            "decrypt",
+            "security",
+            "file-operations"
+          ]
+        },
+        "git-leak-recovery": {
+          "category": "software-engineering",
+          "difficulty": "medium",
+          "tags": [
+            "git",
+            "security"
+          ]
+        },
+        "large-scale-text-editing": {
+          "category": "file-operations",
+          "difficulty": "medium",
+          "tags": [
+            "text-editing",
+            "large-scale-text-manipulation",
+            "vim",
+            "vim-macros"
+          ]
+        },
+        "modernize-scientific-stack": {
+          "category": "scientific-computing",
+          "difficulty": "medium",
+          "tags": [
+            "python-migration",
+            "scientific-computing",
+            "legacy-modernization",
+            "climate-science",
+            "data-processing"
+          ]
+        },
+        "polyglot-c-py": {
+          "category": "software-engineering",
+          "difficulty": "medium",
+          "tags": [
+            "coding"
+          ]
+        },
+        "qemu-startup": {
+          "category": "system-administration",
+          "difficulty": "medium",
+          "tags": [
+            "sys-admin"
+          ]
+        },
+        "sqlite-db-truncate": {
+          "category": "debugging",
+          "difficulty": "medium",
+          "tags": [
+            "file-operations"
+          ]
+        },
+        "write-compressor": {
+          "category": "software-engineering",
+          "difficulty": "hard",
+          "tags": [
+            "coding"
+          ]
+        }
+      }
+    },
+    "config": {
+      "path": "benchmark/configs/pilot-opencode.json",
+      "content": {
+        "schema_version": 1,
+        "jobs_dir": "benchmark/jobs",
+        "n_concurrent_trials": 2,
+        "datasets": [
+          {
+            "path": "benchmark/datasets/terminal-bench-2",
+            "task_names": [
+              "adaptive-rejection-sampler",
+              "chess-best-move",
+              "crack-7z-hash",
+              "git-leak-recovery",
+              "large-scale-text-editing",
+              "modernize-scientific-stack",
+              "polyglot-c-py",
+              "qemu-startup",
+              "sqlite-db-truncate",
+              "write-compressor"
+            ]
+          }
+        ],
+        "job_name": "pilot-opencode-tb2",
+        "agents": [
+          {
+            "name": "opencode-v2",
+            "model_name": "opencode-go/deepseek-v4.1-flash",
+            "base_url": "https://opencode.ai/inference/go/openai/v1",
+            "model_api_key_name": "OPENCODE_API_KEY",
+            "model_api_format": "openai_chat_completions",
+            "kwargs": {
+              "version": "2.4.2"
+            }
+          }
+        ]
+      }
+    },
+    "runtime": {
+      "environment": {
+        "platform": "Windows-11-10.0.26300-SP0",
+        "python": "3.13.18",
+        "docker": "Docker version 29.9.3, build 5457199",
+        "harbor": "0.31.0"
+      },
+      "repo": {
+        "commit": "68159937381fc0c27337506c258cc59ce1724143",
+        "dirty": true,
+        "pico_package_version": "0.1.0"
+      },
+      "pico_wheel": null
+    },
+    "model_verification": {
+      "allowed_model_slug": "opencode-go/deepseek-v4.1-flash",
+      "allowed_base_url": "https://opencode.ai/inference/go/openai/v1",
+      "observed_agent_versions": [
+        "2.4.2"
+      ],
+      "observed_model_info": [
+        {
+          "name": "opencode-go/deepseek-v4.1-flash",
+          "provider": null
+        }
+      ],
+      "observed_response_models": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "observed_model_usage_keys": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "observed_trial_agent_configs": [
+        {
+          "name": "opencode-v2",
+          "import_path": null,
+          "model_name": "opencode-go/deepseek-v4.1-flash",
+          "base_url": "https://opencode.ai/inference/go/openai/v1",
+          "model_api_format": "openai_chat_completions",
+          "kwargs": {
+            "version": "2.4.2"
+          }
+        }
+      ],
+      "trials_with_token_usage": 9,
+      "trials_with_cost_usage": 0,
+      "trials_with_model_usage": 9
+    },
+    "results": {
+      "job_dir": "benchmark/jobs/pilot-opencode-tb2-20261222",
+      "job_result_json": "benchmark/jobs/pilot-opencode-tb2-20261222/result.json",
+      "n_trials": 10,
+      "n_passed": 7,
+      "n_failed": 2,
+      "n_errored": 1,
+      "n_timeout": 0,
+      "finished_at": "2026-12-22T23:30:13.762734",
+      "job_started_at": "2026-12-22T23:01:47.000990",
+      "log": "benchmark/logs/pilot-opencode-tb2-20261222.log"
+    }
+  },
+  "agent": {
+    "name": "opencode-v2",
+    "import_path": null,
+    "model_name": "opencode-go/deepseek-v4.1-flash",
+    "base_url": "https://opencode.ai/inference/go/openai/v1",
+    "model_api_format": "openai_chat_completions",
+    "kwargs": {
+      "version": "2.4.2"
+    }
+  },
+  "summary": {
+    "n_trials": 10,
+    "n_passed": 7,
+    "n_failed": 2,
+    "n_errors": 1,
+    "n_timeouts": 0,
+    "n_no_reward": 0,
+    "pass_rate": 0.7,
+    "fail_rate": 0.2,
+    "error_rate": 0.1,
+    "timeout_rate": 0.0,
+    "duration_seconds": {
+      "sum": 3144.33,
+      "mean": 314.433,
+      "median": 246.358,
+      "min": 39.512,
+      "max": 722.057,
+      "n": 10
+    },
+    "agent_duration_seconds": {
+      "sum": 1522.471,
+      "mean": 169.1634,
+      "median": 85.515,
+      "min": 21.602,
+      "max": 574.367,
+      "n": 9
+    },
+    "verifier_duration_seconds": {
+      "sum": 142.782,
+      "mean": 15.8647,
+      "median": 9.806,
+      "min": 4.786,
+      "max": 39.47,
+      "n": 9
+    },
+    "setup_duration_seconds": {
+      "sum": 1409.832,
+      "mean": 140.9832,
+      "median": 145.2485,
+      "min": 35.78,
+      "max": 211.831,
+      "n": 10
+    },
+    "tokens": {
+      "trials_with_usage": 9,
+      "input_total": 3577129,
+      "output_total": 34968,
+      "cache_total": 3409663,
+      "total": 3612097,
+      "total_mean_per_trial_with_usage": 401344.11,
+      "input_mean_per_trial_with_usage": 397458.78,
+      "output_mean_per_trial_with_usage": 3885.33
+    },
+    "cost_usd": {
+      "trials_with_cost": 0,
+      "total": null,
+      "mean_per_trial_with_cost": null
+    },
+    "tool_calls": {
+      "trials_with_usage": 9,
+      "total": 114,
+      "mean_per_trial_with_usage": 12.67,
+      "calls_per_passed_task": 16.29,
+      "by_name": {
+        "edit": 5,
+        "read": 5,
+        "shell": 98,
+        "write": 6
+      },
+      "failed_by_name": {}
+    },
+    "tokens_per_passed_task": 516013.86,
+    "steps": {
+      "sum": null,
+      "mean": null,
+      "median": null,
+      "min": null,
+      "max": null,
+      "n": 0
+    },
+    "outcomes": {
+      "failed": 2,
+      "passed": 7,
+      "error": 1
+    },
+    "failed_trials": [
+      {
+        "task_short_name": "adaptive-rejection-sampler",
+        "trial_name": "adaptive-rejection-sampler__CVqRMbe",
+        "outcome": "failed",
+        "reward": 0.0,
+        "exception_type": null,
+        "exception_message": null,
+        "stop_reason": null
+      },
+      {
+        "task_short_name": "large-scale-text-editing",
+        "trial_name": "large-scale-text-editing__YHdTiFa",
+        "outcome": "failed",
+        "reward": 0.0,
+        "exception_type": null,
+        "exception_message": null,
+        "stop_reason": null
+      },
+      {
+        "task_short_name": "qemu-startup",
+        "trial_name": "qemu-startup__u2yWYt6",
+        "outcome": "error",
+        "reward": null,
+        "exception_type": "NonZeroAgentExitCodeError",
+        "exception_message": "Command failed (exit 100): apt-get update && apt-get install -y curl nodejs npm\nstdout: Hit:1 http://deb.debian.org/debian bullseye InRelease\nGet:2 http://deb.debian.org/debian-security bullseye-security InRelease [27.1 kB]\nHit:3 http://deb.debian.org/debian bullseye-updates InRelease\nGet:4 http://deb.debian.org/debian-security bullseye ... [50108 chars truncated] ... deb.debian.org/debian-security/pool/updates/main/n/nodejs/nodejs_12.22.12%7edfsg-1%7edeb11u8_amd64.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/node-form-... [534 chars omitted]",
+        "stop_reason": null
+      }
+    ]
+  },
+  "trials": [
+    {
+      "task_name": "terminal-bench/adaptive-rejection-sampler",
+      "task_short_name": "adaptive-rejection-sampler",
+      "trial_name": "adaptive-rejection-sampler__CVqRMbe",
+      "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/adaptive-rejection-sampler__CVqRMbe",
+      "outcome": "failed",
+      "passed": false,
+      "reward": 0.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:31:47.345464Z",
+      "finished_at": "2026-12-22T17:41:00.107110Z",
+      "duration_seconds": 552.762,
+      "agent_duration_seconds": 314.489,
+      "verifier_duration_seconds": 16.78,
+      "environment_setup_seconds": 1.668,
+      "agent_setup_seconds": 210.163,
+      "setup_duration_seconds": 211.831,
+      "n_input_tokens": 232062,
+      "n_output_tokens": 10667,
+      "n_cache_tokens": 219812,
+      "total_tokens": 242729,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": 6,
+      "tool_calls_by_name": {
+        "edit": 1,
+        "shell": 4,
+        "write": 1
+      },
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "trajectory",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "opencode-v2",
+      "agent_version": "2.4.2",
+      "agent_config": {
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        }
+      },
+      "response_models": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/chess-best-move",
+      "task_short_name": "chess-best-move",
+      "trial_name": "chess-best-move__6vYzFnX",
+      "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/chess-best-move__6vYzFnX",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:31:47.415680Z",
+      "finished_at": "2026-12-22T17:36:21.118372Z",
+      "duration_seconds": 273.703,
+      "agent_duration_seconds": 95.286,
+      "verifier_duration_seconds": 8.802,
+      "environment_setup_seconds": 1.5,
+      "agent_setup_seconds": 160.904,
+      "setup_duration_seconds": 162.404,
+      "n_input_tokens": 104980,
+      "n_output_tokens": 838,
+      "n_cache_tokens": 97280,
+      "total_tokens": 105818,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": 8,
+      "tool_calls_by_name": {
+        "read": 1,
+        "shell": 6,
+        "write": 1
+      },
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "trajectory",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "opencode-v2",
+      "agent_version": "2.4.2",
+      "agent_config": {
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        }
+      },
+      "response_models": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/crack-7z-hash",
+      "task_short_name": "crack-7z-hash",
+      "trial_name": "crack-7z-hash__oTBWss4",
+      "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/crack-7z-hash__oTBWss4",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:36:21.199204Z",
+      "finished_at": "2026-12-22T17:48:23.255825Z",
+      "duration_seconds": 722.057,
+      "agent_duration_seconds": 574.367,
+      "verifier_duration_seconds": 10.288,
+      "environment_setup_seconds": 1.406,
+      "agent_setup_seconds": 127.596,
+      "setup_duration_seconds": 129.002,
+      "n_input_tokens": 2577411,
+      "n_output_tokens": 8988,
+      "n_cache_tokens": 2498560,
+      "total_tokens": 2586399,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": 47,
+      "tool_calls_by_name": {
+        "shell": 47
+      },
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "trajectory",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "opencode-v2",
+      "agent_version": "2.4.2",
+      "agent_config": {
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        }
+      },
+      "response_models": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/git-leak-recovery",
+      "task_short_name": "git-leak-recovery",
+      "trial_name": "git-leak-recovery__7FsvGfS",
+      "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/git-leak-recovery__7FsvGfS",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:41:00.220529Z",
+      "finished_at": "2026-12-22T17:44:38.927712Z",
+      "duration_seconds": 218.707,
+      "agent_duration_seconds": 21.602,
+      "verifier_duration_seconds": 9.176,
+      "environment_setup_seconds": 1.394,
+      "agent_setup_seconds": 180.027,
+      "setup_duration_seconds": 181.421,
+      "n_input_tokens": 56326,
+      "n_output_tokens": 1053,
+      "n_cache_tokens": 47360,
+      "total_tokens": 57379,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": 8,
+      "tool_calls_by_name": {
+        "shell": 8
+      },
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "trajectory",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "opencode-v2",
+      "agent_version": "2.4.2",
+      "agent_config": {
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        }
+      },
+      "response_models": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/large-scale-text-editing",
+      "task_short_name": "large-scale-text-editing",
+      "trial_name": "large-scale-text-editing__YHdTiFa",
+      "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/large-scale-text-editing__YHdTiFa",
+      "outcome": "failed",
+      "passed": false,
+      "reward": 0.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:44:39.027301Z",
+      "finished_at": "2026-12-22T17:48:34.234813Z",
+      "duration_seconds": 235.208,
+      "agent_duration_seconds": 56.613,
+      "verifier_duration_seconds": 34.249,
+      "environment_setup_seconds": 1.493,
+      "agent_setup_seconds": 135.989,
+      "setup_duration_seconds": 137.482,
+      "n_input_tokens": 89617,
+      "n_output_tokens": 1431,
+      "n_cache_tokens": 79104,
+      "total_tokens": 91048,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": 8,
+      "tool_calls_by_name": {
+        "edit": 1,
+        "shell": 6,
+        "write": 1
+      },
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "trajectory",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "opencode-v2",
+      "agent_version": "2.4.2",
+      "agent_config": {
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        }
+      },
+      "response_models": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/modernize-scientific-stack",
+      "task_short_name": "modernize-scientific-stack",
+      "trial_name": "modernize-scientific-stack__XRge32C",
+      "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/modernize-scientific-stack__XRge32C",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:48:23.433804Z",
+      "finished_at": "2026-12-22T17:51:24.694307Z",
+      "duration_seconds": 181.261,
+      "agent_duration_seconds": 26.705,
+      "verifier_duration_seconds": 39.47,
+      "environment_setup_seconds": 1.443,
+      "agent_setup_seconds": 107.532,
+      "setup_duration_seconds": 108.975,
+      "n_input_tokens": 54698,
+      "n_output_tokens": 1243,
+      "n_cache_tokens": 51200,
+      "total_tokens": 55941,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": 9,
+      "tool_calls_by_name": {
+        "edit": 1,
+        "read": 3,
+        "shell": 3,
+        "write": 2
+      },
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "trajectory",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "opencode-v2",
+      "agent_version": "2.4.2",
+      "agent_config": {
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        }
+      },
+      "response_models": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/polyglot-c-py",
+      "task_short_name": "polyglot-c-py",
+      "trial_name": "polyglot-c-py__vfqs8oz",
+      "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/polyglot-c-py__vfqs8oz",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:48:34.329529Z",
+      "finished_at": "2026-12-22T17:52:51.837834Z",
+      "duration_seconds": 257.508,
+      "agent_duration_seconds": 85.515,
+      "verifier_duration_seconds": 9.425,
+      "environment_setup_seconds": 1.475,
+      "agent_setup_seconds": 154.13,
+      "setup_duration_seconds": 155.605,
+      "n_input_tokens": 131068,
+      "n_output_tokens": 2476,
+      "n_cache_tokens": 123995,
+      "total_tokens": 133544,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": 7,
+      "tool_calls_by_name": {
+        "edit": 2,
+        "shell": 4,
+        "write": 1
+      },
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "trajectory",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "opencode-v2",
+      "agent_version": "2.4.2",
+      "agent_config": {
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        }
+      },
+      "response_models": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/qemu-startup",
+      "task_short_name": "qemu-startup",
+      "trial_name": "qemu-startup__u2yWYt6",
+      "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/qemu-startup__u2yWYt6",
+      "outcome": "error",
+      "passed": false,
+      "reward": null,
+      "reward_valid": false,
+      "exception_type": "NonZeroAgentExitCodeError",
+      "exception_message": "Command failed (exit 100): apt-get update && apt-get install -y curl nodejs npm\nstdout: Hit:1 http://deb.debian.org/debian bullseye InRelease\nGet:2 http://deb.debian.org/debian-security bullseye-security InRelease [27.1 kB]\nHit:3 http://deb.debian.org/debian bullseye-updates InRelease\nGet:4 http://deb.debian.org/debian-security bullseye ... [50108 chars truncated] ... deb.debian.org/debian-security/pool/updates/main/n/nodejs/nodejs_12.22.12%7edfsg-1%7edeb11u8_amd64.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/node-form-data/node-form-data_3.0.0-2%2bdeb11u1_all.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/node-tar/node-tar_6.0.5%2bds1%2b%7ecs11.3.9-1%2bdeb11u3_all.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/nodejs/nodejs-doc_12.22.12%7edfsg-1%7edeb11u8_all.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n\nstderr: None",
+      "started_at": "2026-12-22T17:51:24.769949Z",
+      "finished_at": "2026-12-22T17:52:04.282090Z",
+      "duration_seconds": 39.512,
+      "agent_duration_seconds": null,
+      "verifier_duration_seconds": null,
+      "environment_setup_seconds": 1.37,
+      "agent_setup_seconds": 34.41,
+      "setup_duration_seconds": 35.78,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "opencode-v2",
+      "agent_version": "2.4.2",
+      "agent_config": {
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        }
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/sqlite-db-truncate",
+      "task_short_name": "sqlite-db-truncate",
+      "trial_name": "sqlite-db-truncate__XFyfqY2",
+      "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/sqlite-db-truncate__XFyfqY2",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:52:04.331551Z",
+      "finished_at": "2026-12-22T17:55:46.187102Z",
+      "duration_seconds": 221.856,
+      "agent_duration_seconds": 76.365,
+      "verifier_duration_seconds": 4.786,
+      "environment_setup_seconds": 1.304,
+      "agent_setup_seconds": 133.013,
+      "setup_duration_seconds": 134.317,
+      "n_input_tokens": 68897,
+      "n_output_tokens": 1545,
+      "n_cache_tokens": 56320,
+      "total_tokens": 70442,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": 8,
+      "tool_calls_by_name": {
+        "shell": 8
+      },
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "trajectory",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "opencode-v2",
+      "agent_version": "2.4.2",
+      "agent_config": {
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        }
+      },
+      "response_models": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/write-compressor",
+      "task_short_name": "write-compressor",
+      "trial_name": "write-compressor__sSTKEUt",
+      "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/write-compressor__sSTKEUt",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:52:51.919249Z",
+      "finished_at": "2026-12-22T18:00:13.675352Z",
+      "duration_seconds": 441.756,
+      "agent_duration_seconds": 271.529,
+      "verifier_duration_seconds": 9.806,
+      "environment_setup_seconds": 1.43,
+      "agent_setup_seconds": 151.585,
+      "setup_duration_seconds": 153.015,
+      "n_input_tokens": 262070,
+      "n_output_tokens": 6727,
+      "n_cache_tokens": 236032,
+      "total_tokens": 268797,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": 13,
+      "tool_calls_by_name": {
+        "read": 1,
+        "shell": 12
+      },
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "trajectory",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "opencode-v2",
+      "agent_version": "2.4.2",
+      "agent_config": {
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        }
+      },
+      "response_models": [
+        "opencode-go/deepseek-v4.1-flash"
+      ],
+      "pico": null
+    }
+  ]
+}

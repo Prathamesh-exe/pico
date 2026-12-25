@@ -1,0 +1,1166 @@
+{
+  "schema_version": 1,
+  "collected_at": "2026-12-22T18:00:43Z",
+  "job_name": "pilot-pico-tb2-20261222",
+  "job_dir": "C:\\Users\\admin\\Desktop\\work\\dev\\pico\\benchmark\\jobs\\pilot-pico-tb2-20261222",
+  "job_result": {
+    "id": "6ab1d392-029a-4254-94c8-6103b5a20930",
+    "started_at": "2026-12-22T22:45:03.993759",
+    "finished_at": "2026-12-22T23:01:33.832578",
+    "n_total_trials": 10,
+    "stats": {
+      "n_completed_trials": 10,
+      "n_errored_trials": 1,
+      "n_running_trials": 0,
+      "n_pending_trials": 0,
+      "n_cancelled_trials": 0,
+      "n_retries": 0,
+      "evals": {
+        "pico__opencode-go/deepseek-v4.1-flash__terminal-bench-2": {
+          "n_trials": 9,
+          "n_errors": 1,
+          "metrics": [
+            {
+              "mean": 0.7777777777777778
+            }
+          ],
+          "pass_at_k": {},
+          "reward_stats": {
+            "reward": {
+              "0.0": [
+                "adaptive-rejection-sampler__eJfNTNr",
+                "chess-best-move__to8Te2G"
+              ],
+              "1.0": [
+                "crack-7z-hash__UdmzJET",
+                "git-leak-recovery__qtLsqgg",
+                "large-scale-text-editing__54YS8bL",
+                "modernize-scientific-stack__yVJ5QzL",
+                "polyglot-c-py__LbtFPrn",
+                "sqlite-db-truncate__km3RzDf",
+                "write-compressor__T3ZkHT4"
+              ]
+            }
+          },
+          "exception_stats": {
+            "NonZeroAgentExitCodeError": [
+              "qemu-startup__2XeQSH7"
+            ]
+          }
+        }
+      },
+      "n_input_tokens": 2197266,
+      "n_cache_tokens": null,
+      "n_output_tokens": 135712,
+      "cost_usd": null
+    }
+  },
+  "experiment_metadata_path": "C:\\Users\\admin\\Desktop\\work\\dev\\pico\\benchmark\\experiments\\pilot-pico-tb2-20261222.json",
+  "experiment_metadata": {
+    "schema_version": 1,
+    "experiment_id": "pilot-pico-tb2-20261222",
+    "created_at": "2026-12-22T18:00:41Z",
+    "agent": {
+      "label": "pico",
+      "name": null,
+      "import_path": "pico_agent:PicoAgent",
+      "model_name": "opencode-go/deepseek-v4.1-flash",
+      "provider": "opencode-go",
+      "model_id": "deepseek-v4.1-flash",
+      "base_url": "https://opencode.ai/inference/go/openai/v1",
+      "model_api_key_name": "OPENCODE_API_KEY",
+      "model_api_format": "openai_chat_completions",
+      "kwargs": {
+        "max_steps": 30
+      },
+      "model_free": false,
+      "observed_version": "0.1.0"
+    },
+    "dataset": {
+      "source": "terminal-bench/terminal-bench-2@latest",
+      "version": "1.0.0",
+      "digest": "sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+      "local_path": "benchmark/datasets/terminal-bench-2",
+      "total_tasks": 89,
+      "selected_tasks": [
+        "adaptive-rejection-sampler",
+        "chess-best-move",
+        "crack-7z-hash",
+        "git-leak-recovery",
+        "large-scale-text-editing",
+        "modernize-scientific-stack",
+        "polyglot-c-py",
+        "qemu-startup",
+        "sqlite-db-truncate",
+        "write-compressor"
+      ],
+      "n_selected_tasks": 10,
+      "selection_file": "benchmark/pilot_tasks.txt",
+      "selection_file_sha256": "b529e7d8bba65c894050ce468c4cff62414bc4ae78b7ea8d4e761823c2c58497",
+      "selection_rule": "CPU-only tasks with agent timeout <= 1200 s and memory <= 4096 MB, sorted by name, then 10 evenly spaced indices round(i*(n-1)/9) for i=0..9",
+      "selected_task_content_sha256": "7dc45b2e66d397f63b64a114645fcaaf4aa26660f0ac5c10a1177a12a592dd56"
+    },
+    "settings": {
+      "n_samples": 1,
+      "n_concurrent_trials": 2,
+      "timeout_multiplier": 1.0,
+      "agent_timeout_multiplier": null,
+      "verifier_timeout_multiplier": null,
+      "agent_setup_timeout_multiplier": null,
+      "environment_build_timeout_multiplier": null,
+      "environment": {
+        "type": "docker",
+        "delete": true
+      },
+      "attempts_per_task": 1,
+      "agent_timeouts_sec": {
+        "adaptive-rejection-sampler": 900.0,
+        "chess-best-move": 900.0,
+        "crack-7z-hash": 900.0,
+        "git-leak-recovery": 900.0,
+        "large-scale-text-editing": 1200.0,
+        "modernize-scientific-stack": 600.0,
+        "polyglot-c-py": 900.0,
+        "qemu-startup": 900.0,
+        "sqlite-db-truncate": 900.0,
+        "write-compressor": 900.0
+      },
+      "verifier_timeouts_sec": {
+        "adaptive-rejection-sampler": 900.0,
+        "chess-best-move": 900.0,
+        "crack-7z-hash": 900.0,
+        "git-leak-recovery": 900.0,
+        "large-scale-text-editing": 1200.0,
+        "modernize-scientific-stack": 600.0,
+        "polyglot-c-py": 900.0,
+        "qemu-startup": 900.0,
+        "sqlite-db-truncate": 900.0,
+        "write-compressor": 900.0
+      },
+      "resources": {
+        "adaptive-rejection-sampler": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "chess-best-move": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "crack-7z-hash": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "git-leak-recovery": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "large-scale-text-editing": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "modernize-scientific-stack": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "polyglot-c-py": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "qemu-startup": {
+          "cpus": 1,
+          "memory_mb": 4096,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "sqlite-db-truncate": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "write-compressor": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        }
+      },
+      "task_metadata": {
+        "adaptive-rejection-sampler": {
+          "category": "scientific-computing",
+          "difficulty": "medium",
+          "tags": [
+            "applied-statistics",
+            "adaptive-rejection-sampling",
+            "Bayesian-inference",
+            "simulation"
+          ]
+        },
+        "chess-best-move": {
+          "category": "games",
+          "difficulty": "medium",
+          "tags": []
+        },
+        "crack-7z-hash": {
+          "category": "security",
+          "difficulty": "medium",
+          "tags": [
+            "decrypt",
+            "security",
+            "file-operations"
+          ]
+        },
+        "git-leak-recovery": {
+          "category": "software-engineering",
+          "difficulty": "medium",
+          "tags": [
+            "git",
+            "security"
+          ]
+        },
+        "large-scale-text-editing": {
+          "category": "file-operations",
+          "difficulty": "medium",
+          "tags": [
+            "text-editing",
+            "large-scale-text-manipulation",
+            "vim",
+            "vim-macros"
+          ]
+        },
+        "modernize-scientific-stack": {
+          "category": "scientific-computing",
+          "difficulty": "medium",
+          "tags": [
+            "python-migration",
+            "scientific-computing",
+            "legacy-modernization",
+            "climate-science",
+            "data-processing"
+          ]
+        },
+        "polyglot-c-py": {
+          "category": "software-engineering",
+          "difficulty": "medium",
+          "tags": [
+            "coding"
+          ]
+        },
+        "qemu-startup": {
+          "category": "system-administration",
+          "difficulty": "medium",
+          "tags": [
+            "sys-admin"
+          ]
+        },
+        "sqlite-db-truncate": {
+          "category": "debugging",
+          "difficulty": "medium",
+          "tags": [
+            "file-operations"
+          ]
+        },
+        "write-compressor": {
+          "category": "software-engineering",
+          "difficulty": "hard",
+          "tags": [
+            "coding"
+          ]
+        }
+      }
+    },
+    "config": {
+      "path": "benchmark/configs/pilot-pico.json",
+      "content": {
+        "schema_version": 1,
+        "jobs_dir": "benchmark/jobs",
+        "n_concurrent_trials": 2,
+        "datasets": [
+          {
+            "path": "benchmark/datasets/terminal-bench-2",
+            "task_names": [
+              "adaptive-rejection-sampler",
+              "chess-best-move",
+              "crack-7z-hash",
+              "git-leak-recovery",
+              "large-scale-text-editing",
+              "modernize-scientific-stack",
+              "polyglot-c-py",
+              "qemu-startup",
+              "sqlite-db-truncate",
+              "write-compressor"
+            ]
+          }
+        ],
+        "job_name": "pilot-pico-tb2",
+        "agents": [
+          {
+            "import_path": "pico_agent:PicoAgent",
+            "model_name": "opencode-go/deepseek-v4.1-flash",
+            "base_url": "https://opencode.ai/inference/go/openai/v1",
+            "model_api_key_name": "OPENCODE_API_KEY",
+            "model_api_format": "openai_chat_completions",
+            "kwargs": {
+              "max_steps": 30
+            }
+          }
+        ]
+      }
+    },
+    "runtime": {
+      "environment": {
+        "platform": "Windows-11-10.0.26300-SP0",
+        "python": "3.13.18",
+        "docker": "Docker version 29.9.3, build 5457199",
+        "harbor": "0.31.0"
+      },
+      "repo": {
+        "commit": "68159937381fc0c27337506c258cc59ce1724143",
+        "dirty": true,
+        "pico_package_version": "0.1.0"
+      },
+      "pico_wheel": {
+        "path": "benchmark/dist/pico_agent-0.1.0-py3-none-any.whl",
+        "filename": "pico_agent-0.1.0-py3-none-any.whl",
+        "sha256": "bd7a3ae221b266f44611dfe6ca660796bcf8649e6e1b4e961e60040490eb7791"
+      }
+    },
+    "model_verification": {
+      "allowed_model_slug": "opencode-go/deepseek-v4.1-flash",
+      "allowed_base_url": "https://opencode.ai/inference/go/openai/v1",
+      "observed_agent_versions": [
+        "0.1.0"
+      ],
+      "observed_model_info": [
+        {
+          "name": "opencode-go/deepseek-v4.1-flash",
+          "provider": null
+        }
+      ],
+      "observed_response_models": [
+        "deepseek-v4.1-flash"
+      ],
+      "observed_model_usage_keys": [],
+      "observed_trial_agent_configs": [
+        {
+          "name": null,
+          "import_path": "pico_agent:PicoAgent",
+          "model_name": "opencode-go/deepseek-v4.1-flash",
+          "base_url": "https://opencode.ai/inference/go/openai/v1",
+          "model_api_format": "openai_chat_completions",
+          "kwargs": {
+            "max_steps": 30
+          }
+        }
+      ],
+      "trials_with_token_usage": 9,
+      "trials_with_cost_usage": 0,
+      "trials_with_model_usage": 0
+    },
+    "results": {
+      "job_dir": "benchmark/jobs/pilot-pico-tb2-20261222",
+      "job_result_json": "benchmark/jobs/pilot-pico-tb2-20261222/result.json",
+      "n_trials": 10,
+      "n_passed": 7,
+      "n_failed": 2,
+      "n_errored": 1,
+      "n_timeout": 0,
+      "finished_at": "2026-12-22T23:01:33.832578",
+      "job_started_at": "2026-12-22T22:45:03.993759",
+      "log": "benchmark/logs/pilot-pico-tb2-20261222.log"
+    }
+  },
+  "agent": {
+    "name": null,
+    "import_path": "pico_agent:PicoAgent",
+    "model_name": "opencode-go/deepseek-v4.1-flash",
+    "base_url": "https://opencode.ai/inference/go/openai/v1",
+    "model_api_format": "openai_chat_completions",
+    "kwargs": {
+      "max_steps": 30
+    }
+  },
+  "summary": {
+    "n_trials": 10,
+    "n_passed": 7,
+    "n_failed": 2,
+    "n_errors": 1,
+    "n_timeouts": 0,
+    "n_no_reward": 0,
+    "pass_rate": 0.7,
+    "fail_rate": 0.2,
+    "error_rate": 0.1,
+    "timeout_rate": 0.0,
+    "duration_seconds": {
+      "sum": 1837.464,
+      "mean": 183.7464,
+      "median": 201.3465,
+      "min": 15.801,
+      "max": 355.554,
+      "n": 10
+    },
+    "agent_duration_seconds": {
+      "sum": 1286.522,
+      "mean": 142.9469,
+      "median": 182.205,
+      "min": 11.547,
+      "max": 251.654,
+      "n": 9
+    },
+    "verifier_duration_seconds": {
+      "sum": 154.31,
+      "mean": 17.1456,
+      "median": 13.75,
+      "min": 5.384,
+      "max": 38.472,
+      "n": 9
+    },
+    "setup_duration_seconds": {
+      "sum": 351.271,
+      "mean": 35.1271,
+      "median": 30.4695,
+      "min": 12.078,
+      "max": 87.814,
+      "n": 10
+    },
+    "tokens": {
+      "trials_with_usage": 9,
+      "input_total": 2197266,
+      "output_total": 135712,
+      "cache_total": null,
+      "total": 2332978,
+      "total_mean_per_trial_with_usage": 259219.78,
+      "input_mean_per_trial_with_usage": 244140.67,
+      "output_mean_per_trial_with_usage": 15079.11
+    },
+    "cost_usd": {
+      "trials_with_cost": 0,
+      "total": null,
+      "mean_per_trial_with_cost": null
+    },
+    "tool_calls": {
+      "trials_with_usage": 9,
+      "total": 128,
+      "mean_per_trial_with_usage": 14.22,
+      "calls_per_passed_task": 18.29,
+      "by_name": {
+        "edit_file": 3,
+        "list_dir": 2,
+        "read_file": 6,
+        "run_shell": 104,
+        "update_plan": 8,
+        "write_file": 5
+      },
+      "failed_by_name": {
+        "run_shell": 8
+      }
+    },
+    "tokens_per_passed_task": 333282.57,
+    "steps": {
+      "sum": 108.0,
+      "mean": 12.0,
+      "median": 8.0,
+      "min": 3.0,
+      "max": 30.0,
+      "n": 9
+    },
+    "outcomes": {
+      "failed": 2,
+      "passed": 7,
+      "error": 1
+    },
+    "failed_trials": [
+      {
+        "task_short_name": "adaptive-rejection-sampler",
+        "trial_name": "adaptive-rejection-sampler__eJfNTNr",
+        "outcome": "failed",
+        "reward": 0.0,
+        "exception_type": null,
+        "exception_message": null,
+        "stop_reason": "complete"
+      },
+      {
+        "task_short_name": "chess-best-move",
+        "trial_name": "chess-best-move__to8Te2G",
+        "outcome": "failed",
+        "reward": 0.0,
+        "exception_type": null,
+        "exception_message": null,
+        "stop_reason": "max_steps"
+      },
+      {
+        "task_short_name": "qemu-startup",
+        "trial_name": "qemu-startup__2XeQSH7",
+        "outcome": "error",
+        "reward": null,
+        "exception_type": "NonZeroAgentExitCodeError",
+        "exception_message": "Command failed (exit 100): apt-get update && apt-get install -y python3-pip python3-venv ca-certificates\nstdout: Hit:1 http://deb.debian.org/debian bullseye InRelease\nGet:2 http://deb.debian.org/debian-security bullseye-security InRelease [27.1 kB]\nHit:3 http://deb.debian.org/debian bullseye-updates InRelease\nGet:4 http://deb.debian.org/debian-security bullseye ... [20005 chars truncated] ...  fetch http://deb.debian.org/debian-security/pool/updates/main/p/python3.9/python3.9-dev_3.9.2-1%2bdeb11u7_amd64.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-... [559 chars omitted]",
+        "stop_reason": null
+      }
+    ]
+  },
+  "trials": [
+    {
+      "task_name": "terminal-bench/adaptive-rejection-sampler",
+      "task_short_name": "adaptive-rejection-sampler",
+      "trial_name": "adaptive-rejection-sampler__eJfNTNr",
+      "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/adaptive-rejection-sampler__eJfNTNr",
+      "outcome": "failed",
+      "passed": false,
+      "reward": 0.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:15:04.097806Z",
+      "finished_at": "2026-12-22T17:19:45.105728Z",
+      "duration_seconds": 281.008,
+      "agent_duration_seconds": 209.019,
+      "verifier_duration_seconds": 16.385,
+      "environment_setup_seconds": 1.519,
+      "agent_setup_seconds": 48.309,
+      "setup_duration_seconds": 49.828,
+      "n_input_tokens": 9258,
+      "n_output_tokens": 16741,
+      "n_cache_tokens": null,
+      "total_tokens": 25999,
+      "cost_usd": null,
+      "steps": 3,
+      "stop_reason": "complete",
+      "tool_calls_total": 4,
+      "tool_calls_by_name": {
+        "run_shell": 3,
+        "update_plan": 1
+      },
+      "failed_tool_calls": 0,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "pico_summary",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "pico",
+      "agent_version": "0.1.0",
+      "agent_config": {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      },
+      "response_models": [
+        "deepseek-v4.1-flash"
+      ],
+      "pico": {
+        "status": "complete",
+        "stop_reason": "complete",
+        "steps": 3,
+        "elapsed_seconds": 208.58,
+        "max_steps": 30,
+        "workspace": "/app",
+        "error_type": null,
+        "error": null,
+        "hint": null
+      }
+    },
+    {
+      "task_name": "terminal-bench/chess-best-move",
+      "task_short_name": "chess-best-move",
+      "trial_name": "chess-best-move__to8Te2G",
+      "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/chess-best-move__to8Te2G",
+      "outcome": "failed",
+      "passed": false,
+      "reward": 0.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:15:04.409601Z",
+      "finished_at": "2026-12-22T17:20:59.963546Z",
+      "duration_seconds": 355.554,
+      "agent_duration_seconds": 251.654,
+      "verifier_duration_seconds": 11.372,
+      "environment_setup_seconds": 1.356,
+      "agent_setup_seconds": 86.458,
+      "setup_duration_seconds": 87.814,
+      "n_input_tokens": 819076,
+      "n_output_tokens": 36323,
+      "n_cache_tokens": null,
+      "total_tokens": 855399,
+      "cost_usd": null,
+      "steps": 30,
+      "stop_reason": "max_steps",
+      "tool_calls_total": 30,
+      "tool_calls_by_name": {
+        "list_dir": 1,
+        "run_shell": 29
+      },
+      "failed_tool_calls": 3,
+      "failed_tool_calls_by_name": {
+        "run_shell": 3
+      },
+      "tool_usage_source": "pico_summary",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "pico",
+      "agent_version": "0.1.0",
+      "agent_config": {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      },
+      "response_models": [
+        "deepseek-v4.1-flash"
+      ],
+      "pico": {
+        "status": "max_steps",
+        "stop_reason": "max_steps",
+        "steps": 30,
+        "elapsed_seconds": 251.2,
+        "max_steps": 30,
+        "workspace": "/app",
+        "error_type": null,
+        "error": null,
+        "hint": null
+      }
+    },
+    {
+      "task_name": "terminal-bench/crack-7z-hash",
+      "task_short_name": "crack-7z-hash",
+      "trial_name": "crack-7z-hash__UdmzJET",
+      "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/crack-7z-hash__UdmzJET",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:19:45.184636Z",
+      "finished_at": "2026-12-22T17:23:59.359028Z",
+      "duration_seconds": 254.174,
+      "agent_duration_seconds": 213.898,
+      "verifier_duration_seconds": 11.049,
+      "environment_setup_seconds": 1.463,
+      "agent_setup_seconds": 23.207,
+      "setup_duration_seconds": 24.67,
+      "n_input_tokens": 719498,
+      "n_output_tokens": 17060,
+      "n_cache_tokens": null,
+      "total_tokens": 736558,
+      "cost_usd": null,
+      "steps": 23,
+      "stop_reason": "complete",
+      "tool_calls_total": 31,
+      "tool_calls_by_name": {
+        "list_dir": 1,
+        "read_file": 1,
+        "run_shell": 29
+      },
+      "failed_tool_calls": 0,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "pico_summary",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "pico",
+      "agent_version": "0.1.0",
+      "agent_config": {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      },
+      "response_models": [
+        "deepseek-v4.1-flash"
+      ],
+      "pico": {
+        "status": "complete",
+        "stop_reason": "complete",
+        "steps": 23,
+        "elapsed_seconds": 213.31,
+        "max_steps": 30,
+        "workspace": "/app",
+        "error_type": null,
+        "error": null,
+        "hint": null
+      }
+    },
+    {
+      "task_name": "terminal-bench/git-leak-recovery",
+      "task_short_name": "git-leak-recovery",
+      "trial_name": "git-leak-recovery__qtLsqgg",
+      "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/git-leak-recovery__qtLsqgg",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:21:00.028560Z",
+      "finished_at": "2026-12-22T17:22:34.590669Z",
+      "duration_seconds": 94.562,
+      "agent_duration_seconds": 26.839,
+      "verifier_duration_seconds": 15.523,
+      "environment_setup_seconds": 1.441,
+      "agent_setup_seconds": 46.154,
+      "setup_duration_seconds": 47.595,
+      "n_input_tokens": 46377,
+      "n_output_tokens": 2628,
+      "n_cache_tokens": null,
+      "total_tokens": 49005,
+      "cost_usd": null,
+      "steps": 8,
+      "stop_reason": "complete",
+      "tool_calls_total": 10,
+      "tool_calls_by_name": {
+        "run_shell": 8,
+        "update_plan": 2
+      },
+      "failed_tool_calls": 0,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "pico_summary",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "pico",
+      "agent_version": "0.1.0",
+      "agent_config": {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      },
+      "response_models": [
+        "deepseek-v4.1-flash"
+      ],
+      "pico": {
+        "status": "complete",
+        "stop_reason": "complete",
+        "steps": 8,
+        "elapsed_seconds": 26.472,
+        "max_steps": 30,
+        "workspace": "/app",
+        "error_type": null,
+        "error": null,
+        "hint": null
+      }
+    },
+    {
+      "task_name": "terminal-bench/large-scale-text-editing",
+      "task_short_name": "large-scale-text-editing",
+      "trial_name": "large-scale-text-editing__54YS8bL",
+      "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/large-scale-text-editing__54YS8bL",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:22:34.664177Z",
+      "finished_at": "2026-12-22T17:27:34.451179Z",
+      "duration_seconds": 299.787,
+      "agent_duration_seconds": 246.472,
+      "verifier_duration_seconds": 30.875,
+      "environment_setup_seconds": 1.474,
+      "agent_setup_seconds": 16.573,
+      "setup_duration_seconds": 18.047,
+      "n_input_tokens": 155137,
+      "n_output_tokens": 16336,
+      "n_cache_tokens": null,
+      "total_tokens": 171473,
+      "cost_usd": null,
+      "steps": 13,
+      "stop_reason": "complete",
+      "tool_calls_total": 16,
+      "tool_calls_by_name": {
+        "run_shell": 15,
+        "write_file": 1
+      },
+      "failed_tool_calls": 1,
+      "failed_tool_calls_by_name": {
+        "run_shell": 1
+      },
+      "tool_usage_source": "pico_summary",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "pico",
+      "agent_version": "0.1.0",
+      "agent_config": {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      },
+      "response_models": [
+        "deepseek-v4.1-flash"
+      ],
+      "pico": {
+        "status": "complete",
+        "stop_reason": "complete",
+        "steps": 13,
+        "elapsed_seconds": 246.008,
+        "max_steps": 30,
+        "workspace": "/app",
+        "error_type": null,
+        "error": null,
+        "hint": null
+      }
+    },
+    {
+      "task_name": "terminal-bench/modernize-scientific-stack",
+      "task_short_name": "modernize-scientific-stack",
+      "trial_name": "modernize-scientific-stack__yVJ5QzL",
+      "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/modernize-scientific-stack__yVJ5QzL",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:23:59.421065Z",
+      "finished_at": "2026-12-22T17:24:45.595366Z",
+      "duration_seconds": 46.174,
+      "agent_duration_seconds": 11.547,
+      "verifier_duration_seconds": 13.75,
+      "environment_setup_seconds": 1.394,
+      "agent_setup_seconds": 15.097,
+      "setup_duration_seconds": 16.491,
+      "n_input_tokens": 18173,
+      "n_output_tokens": 1464,
+      "n_cache_tokens": null,
+      "total_tokens": 19637,
+      "cost_usd": null,
+      "steps": 4,
+      "stop_reason": "complete",
+      "tool_calls_total": 7,
+      "tool_calls_by_name": {
+        "read_file": 4,
+        "run_shell": 1,
+        "write_file": 2
+      },
+      "failed_tool_calls": 0,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "pico_summary",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "pico",
+      "agent_version": "0.1.0",
+      "agent_config": {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      },
+      "response_models": [
+        "deepseek-v4.1-flash"
+      ],
+      "pico": {
+        "status": "complete",
+        "stop_reason": "complete",
+        "steps": 4,
+        "elapsed_seconds": 11.126,
+        "max_steps": 30,
+        "workspace": "/app",
+        "error_type": null,
+        "error": null,
+        "hint": null
+      }
+    },
+    {
+      "task_name": "terminal-bench/polyglot-c-py",
+      "task_short_name": "polyglot-c-py",
+      "trial_name": "polyglot-c-py__LbtFPrn",
+      "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/polyglot-c-py__LbtFPrn",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:24:45.653156Z",
+      "finished_at": "2026-12-22T17:29:12.703010Z",
+      "duration_seconds": 267.05,
+      "agent_duration_seconds": 182.205,
+      "verifier_duration_seconds": 38.472,
+      "environment_setup_seconds": 1.405,
+      "agent_setup_seconds": 40.382,
+      "setup_duration_seconds": 41.787,
+      "n_input_tokens": 276799,
+      "n_output_tokens": 23097,
+      "n_cache_tokens": null,
+      "total_tokens": 299896,
+      "cost_usd": null,
+      "steps": 14,
+      "stop_reason": "complete",
+      "tool_calls_total": 16,
+      "tool_calls_by_name": {
+        "edit_file": 3,
+        "run_shell": 9,
+        "update_plan": 3,
+        "write_file": 1
+      },
+      "failed_tool_calls": 3,
+      "failed_tool_calls_by_name": {
+        "run_shell": 3
+      },
+      "tool_usage_source": "pico_summary",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "pico",
+      "agent_version": "0.1.0",
+      "agent_config": {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      },
+      "response_models": [
+        "deepseek-v4.1-flash"
+      ],
+      "pico": {
+        "status": "complete",
+        "stop_reason": "complete",
+        "steps": 14,
+        "elapsed_seconds": 181.779,
+        "max_steps": 30,
+        "workspace": "/app",
+        "error_type": null,
+        "error": null,
+        "hint": null
+      }
+    },
+    {
+      "task_name": "terminal-bench/qemu-startup",
+      "task_short_name": "qemu-startup",
+      "trial_name": "qemu-startup__2XeQSH7",
+      "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/qemu-startup__2XeQSH7",
+      "outcome": "error",
+      "passed": false,
+      "reward": null,
+      "reward_valid": false,
+      "exception_type": "NonZeroAgentExitCodeError",
+      "exception_message": "Command failed (exit 100): apt-get update && apt-get install -y python3-pip python3-venv ca-certificates\nstdout: Hit:1 http://deb.debian.org/debian bullseye InRelease\nGet:2 http://deb.debian.org/debian-security bullseye-security InRelease [27.1 kB]\nHit:3 http://deb.debian.org/debian bullseye-updates InRelease\nGet:4 http://deb.debian.org/debian-security bullseye ... [20005 chars truncated] ...  fetch http://deb.debian.org/debian-security/pool/updates/main/p/python3.9/python3.9-dev_3.9.2-1%2bdeb11u7_amd64.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/s/setuptools/python3-setuptools_52.0.0-4%2bdeb11u2_all.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/p/python-pip/python3-pip_20.3.4-4%2bdeb11u2_all.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/p/python3.9/python3.9-venv_3.9.2-1%2bdeb11u7_amd64.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n\nstderr: None",
+      "started_at": "2026-12-22T17:27:34.516675Z",
+      "finished_at": "2026-12-22T17:27:50.318113Z",
+      "duration_seconds": 15.801,
+      "agent_duration_seconds": null,
+      "verifier_duration_seconds": null,
+      "environment_setup_seconds": 1.407,
+      "agent_setup_seconds": 10.671,
+      "setup_duration_seconds": 12.078,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "pico",
+      "agent_version": null,
+      "agent_config": {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/sqlite-db-truncate",
+      "task_short_name": "sqlite-db-truncate",
+      "trial_name": "sqlite-db-truncate__km3RzDf",
+      "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/sqlite-db-truncate__km3RzDf",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:27:50.367528Z",
+      "finished_at": "2026-12-22T17:29:05.202424Z",
+      "duration_seconds": 74.835,
+      "agent_duration_seconds": 48.582,
+      "verifier_duration_seconds": 5.384,
+      "environment_setup_seconds": 1.342,
+      "agent_setup_seconds": 15.35,
+      "setup_duration_seconds": 16.692,
+      "n_input_tokens": 79952,
+      "n_output_tokens": 7012,
+      "n_cache_tokens": null,
+      "total_tokens": 86964,
+      "cost_usd": null,
+      "steps": 7,
+      "stop_reason": "complete",
+      "tool_calls_total": 7,
+      "tool_calls_by_name": {
+        "run_shell": 6,
+        "write_file": 1
+      },
+      "failed_tool_calls": 1,
+      "failed_tool_calls_by_name": {
+        "run_shell": 1
+      },
+      "tool_usage_source": "pico_summary",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "pico",
+      "agent_version": "0.1.0",
+      "agent_config": {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      },
+      "response_models": [
+        "deepseek-v4.1-flash"
+      ],
+      "pico": {
+        "status": "complete",
+        "stop_reason": "complete",
+        "steps": 7,
+        "elapsed_seconds": 48.2,
+        "max_steps": 30,
+        "workspace": "/app",
+        "error_type": null,
+        "error": null,
+        "hint": null
+      }
+    },
+    {
+      "task_name": "terminal-bench/write-compressor",
+      "task_short_name": "write-compressor",
+      "trial_name": "write-compressor__T3ZkHT4",
+      "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/write-compressor__T3ZkHT4",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:29:05.264745Z",
+      "finished_at": "2026-12-22T17:31:33.783632Z",
+      "duration_seconds": 148.519,
+      "agent_duration_seconds": 96.306,
+      "verifier_duration_seconds": 11.5,
+      "environment_setup_seconds": 1.332,
+      "agent_setup_seconds": 34.937,
+      "setup_duration_seconds": 36.269,
+      "n_input_tokens": 72996,
+      "n_output_tokens": 15051,
+      "n_cache_tokens": null,
+      "total_tokens": 88047,
+      "cost_usd": null,
+      "steps": 6,
+      "stop_reason": "complete",
+      "tool_calls_total": 7,
+      "tool_calls_by_name": {
+        "read_file": 1,
+        "run_shell": 4,
+        "update_plan": 2
+      },
+      "failed_tool_calls": 0,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": "pico_summary",
+      "model_info": {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      },
+      "agent_name": "pico",
+      "agent_version": "0.1.0",
+      "agent_config": {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      },
+      "response_models": [
+        "deepseek-v4.1-flash"
+      ],
+      "pico": {
+        "status": "complete",
+        "stop_reason": "complete",
+        "steps": 6,
+        "elapsed_seconds": 95.925,
+        "max_steps": 30,
+        "workspace": "/app",
+        "error_type": null,
+        "error": null,
+        "hint": null
+      }
+    }
+  ]
+}

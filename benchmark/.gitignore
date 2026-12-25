@@ -1,0 +1,7 @@
+# Datasets, raw jobs, logs, and rebuilt wheels are local working artifacts.
+datasets/
+jobs/
+logs/
+dist/
+__pycache__/
+*.pyc

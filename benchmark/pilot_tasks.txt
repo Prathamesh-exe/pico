@@ -1,0 +1,13 @@
+# Terminal-Bench 2.0 pilot task subset (deterministic feasibility sample).
+# Selection rule: CPU-only tasks with agent timeout <= 1200 s and memory <= 4096 MB,
+# sorted by task name, then 10 evenly spaced indices (round(i*(n-1)/9), i=0..9).
+adaptive-rejection-sampler
+chess-best-move
+crack-7z-hash
+git-leak-recovery
+large-scale-text-editing
+modernize-scientific-stack
+polyglot-c-py
+qemu-startup
+sqlite-db-truncate
+write-compressor

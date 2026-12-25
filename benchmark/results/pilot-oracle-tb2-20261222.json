@@ -1,0 +1,913 @@
+{
+  "schema_version": 1,
+  "collected_at": "2026-12-22T18:00:42Z",
+  "job_name": "pilot-oracle-tb2-20261222",
+  "job_dir": "C:\\Users\\admin\\Desktop\\work\\dev\\pico\\benchmark\\jobs\\pilot-oracle-tb2-20261222",
+  "job_result": {
+    "id": "7a974716-289b-45c3-a5d8-8fa2cf531e21",
+    "started_at": "2026-12-22T22:32:38.545358",
+    "finished_at": "2026-12-22T22:44:36.555077",
+    "n_total_trials": 10,
+    "stats": {
+      "n_completed_trials": 10,
+      "n_errored_trials": 0,
+      "n_running_trials": 0,
+      "n_pending_trials": 0,
+      "n_cancelled_trials": 0,
+      "n_retries": 0,
+      "evals": {
+        "oracle__terminal-bench-2": {
+          "n_trials": 10,
+          "n_errors": 0,
+          "metrics": [
+            {
+              "mean": 0.9
+            }
+          ],
+          "pass_at_k": {},
+          "reward_stats": {
+            "reward": {
+              "1.0": [
+                "adaptive-rejection-sampler__Y6Tbavz",
+                "chess-best-move__svR35od",
+                "crack-7z-hash__8aDtRZY",
+                "git-leak-recovery__3mxQwTZ",
+                "large-scale-text-editing__ZXYZyzy",
+                "modernize-scientific-stack__niuUi6K",
+                "polyglot-c-py__736a4B6",
+                "sqlite-db-truncate__Hy3hf6s",
+                "write-compressor__wehVGBv"
+              ],
+              "0.0": [
+                "qemu-startup__MbQ6vKP"
+              ]
+            }
+          },
+          "exception_stats": {}
+        }
+      },
+      "n_input_tokens": null,
+      "n_cache_tokens": null,
+      "n_output_tokens": null,
+      "cost_usd": null
+    }
+  },
+  "experiment_metadata_path": "C:\\Users\\admin\\Desktop\\work\\dev\\pico\\benchmark\\experiments\\pilot-oracle-tb2-20261222.json",
+  "experiment_metadata": {
+    "schema_version": 1,
+    "experiment_id": "pilot-oracle-tb2-20261222",
+    "created_at": "2026-12-22T18:00:38Z",
+    "agent": {
+      "label": "oracle",
+      "name": "oracle",
+      "import_path": null,
+      "model_name": null,
+      "provider": null,
+      "model_id": null,
+      "base_url": null,
+      "model_api_key_name": null,
+      "model_api_format": null,
+      "kwargs": {},
+      "model_free": true,
+      "observed_version": "1.0.0"
+    },
+    "dataset": {
+      "source": "terminal-bench/terminal-bench-2@latest",
+      "version": "1.0.0",
+      "digest": "sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+      "local_path": "benchmark/datasets/terminal-bench-2",
+      "total_tasks": 89,
+      "selected_tasks": [
+        "adaptive-rejection-sampler",
+        "chess-best-move",
+        "crack-7z-hash",
+        "git-leak-recovery",
+        "large-scale-text-editing",
+        "modernize-scientific-stack",
+        "polyglot-c-py",
+        "qemu-startup",
+        "sqlite-db-truncate",
+        "write-compressor"
+      ],
+      "n_selected_tasks": 10,
+      "selection_file": "benchmark/pilot_tasks.txt",
+      "selection_file_sha256": "b529e7d8bba65c894050ce468c4cff62414bc4ae78b7ea8d4e761823c2c58497",
+      "selection_rule": "CPU-only tasks with agent timeout <= 1200 s and memory <= 4096 MB, sorted by name, then 10 evenly spaced indices round(i*(n-1)/9) for i=0..9",
+      "selected_task_content_sha256": "7dc45b2e66d397f63b64a114645fcaaf4aa26660f0ac5c10a1177a12a592dd56"
+    },
+    "settings": {
+      "n_samples": 1,
+      "n_concurrent_trials": 2,
+      "timeout_multiplier": 1.0,
+      "agent_timeout_multiplier": null,
+      "verifier_timeout_multiplier": null,
+      "agent_setup_timeout_multiplier": null,
+      "environment_build_timeout_multiplier": null,
+      "environment": {
+        "type": "docker",
+        "delete": true
+      },
+      "attempts_per_task": 1,
+      "agent_timeouts_sec": {
+        "adaptive-rejection-sampler": 900.0,
+        "chess-best-move": 900.0,
+        "crack-7z-hash": 900.0,
+        "git-leak-recovery": 900.0,
+        "large-scale-text-editing": 1200.0,
+        "modernize-scientific-stack": 600.0,
+        "polyglot-c-py": 900.0,
+        "qemu-startup": 900.0,
+        "sqlite-db-truncate": 900.0,
+        "write-compressor": 900.0
+      },
+      "verifier_timeouts_sec": {
+        "adaptive-rejection-sampler": 900.0,
+        "chess-best-move": 900.0,
+        "crack-7z-hash": 900.0,
+        "git-leak-recovery": 900.0,
+        "large-scale-text-editing": 1200.0,
+        "modernize-scientific-stack": 600.0,
+        "polyglot-c-py": 900.0,
+        "qemu-startup": 900.0,
+        "sqlite-db-truncate": 900.0,
+        "write-compressor": 900.0
+      },
+      "resources": {
+        "adaptive-rejection-sampler": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "chess-best-move": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "crack-7z-hash": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "git-leak-recovery": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "large-scale-text-editing": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "modernize-scientific-stack": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "polyglot-c-py": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "qemu-startup": {
+          "cpus": 1,
+          "memory_mb": 4096,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "sqlite-db-truncate": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        },
+        "write-compressor": {
+          "cpus": 1,
+          "memory_mb": 2048,
+          "gpus": 0,
+          "allow_internet": true
+        }
+      },
+      "task_metadata": {
+        "adaptive-rejection-sampler": {
+          "category": "scientific-computing",
+          "difficulty": "medium",
+          "tags": [
+            "applied-statistics",
+            "adaptive-rejection-sampling",
+            "Bayesian-inference",
+            "simulation"
+          ]
+        },
+        "chess-best-move": {
+          "category": "games",
+          "difficulty": "medium",
+          "tags": []
+        },
+        "crack-7z-hash": {
+          "category": "security",
+          "difficulty": "medium",
+          "tags": [
+            "decrypt",
+            "security",
+            "file-operations"
+          ]
+        },
+        "git-leak-recovery": {
+          "category": "software-engineering",
+          "difficulty": "medium",
+          "tags": [
+            "git",
+            "security"
+          ]
+        },
+        "large-scale-text-editing": {
+          "category": "file-operations",
+          "difficulty": "medium",
+          "tags": [
+            "text-editing",
+            "large-scale-text-manipulation",
+            "vim",
+            "vim-macros"
+          ]
+        },
+        "modernize-scientific-stack": {
+          "category": "scientific-computing",
+          "difficulty": "medium",
+          "tags": [
+            "python-migration",
+            "scientific-computing",
+            "legacy-modernization",
+            "climate-science",
+            "data-processing"
+          ]
+        },
+        "polyglot-c-py": {
+          "category": "software-engineering",
+          "difficulty": "medium",
+          "tags": [
+            "coding"
+          ]
+        },
+        "qemu-startup": {
+          "category": "system-administration",
+          "difficulty": "medium",
+          "tags": [
+            "sys-admin"
+          ]
+        },
+        "sqlite-db-truncate": {
+          "category": "debugging",
+          "difficulty": "medium",
+          "tags": [
+            "file-operations"
+          ]
+        },
+        "write-compressor": {
+          "category": "software-engineering",
+          "difficulty": "hard",
+          "tags": [
+            "coding"
+          ]
+        }
+      }
+    },
+    "config": {
+      "path": "benchmark/configs/pilot-oracle.json",
+      "content": {
+        "schema_version": 1,
+        "jobs_dir": "benchmark/jobs",
+        "n_concurrent_trials": 2,
+        "datasets": [
+          {
+            "path": "benchmark/datasets/terminal-bench-2",
+            "task_names": [
+              "adaptive-rejection-sampler",
+              "chess-best-move",
+              "crack-7z-hash",
+              "git-leak-recovery",
+              "large-scale-text-editing",
+              "modernize-scientific-stack",
+              "polyglot-c-py",
+              "qemu-startup",
+              "sqlite-db-truncate",
+              "write-compressor"
+            ]
+          }
+        ],
+        "job_name": "pilot-oracle-tb2",
+        "agents": [
+          {
+            "name": "oracle"
+          }
+        ]
+      }
+    },
+    "runtime": {
+      "environment": {
+        "platform": "Windows-11-10.0.26300-SP0",
+        "python": "3.13.18",
+        "docker": "Docker version 29.9.3, build 5457199",
+        "harbor": "0.31.0"
+      },
+      "repo": {
+        "commit": "68159937381fc0c27337506c258cc59ce1724143",
+        "dirty": true,
+        "pico_package_version": "0.1.0"
+      },
+      "pico_wheel": null
+    },
+    "model_verification": {
+      "allowed_model_slug": "opencode-go/deepseek-v4.1-flash",
+      "allowed_base_url": "https://opencode.ai/inference/go/openai/v1",
+      "observed_agent_versions": [
+        "1.0.0"
+      ],
+      "observed_model_info": [],
+      "observed_response_models": [],
+      "observed_model_usage_keys": [],
+      "observed_trial_agent_configs": [
+        {
+          "name": "oracle",
+          "import_path": null,
+          "model_name": null,
+          "base_url": null,
+          "model_api_format": null,
+          "kwargs": {}
+        }
+      ],
+      "trials_with_token_usage": 0,
+      "trials_with_cost_usage": 0,
+      "trials_with_model_usage": 0
+    },
+    "results": {
+      "job_dir": "benchmark/jobs/pilot-oracle-tb2-20261222",
+      "job_result_json": "benchmark/jobs/pilot-oracle-tb2-20261222/result.json",
+      "n_trials": 10,
+      "n_passed": 9,
+      "n_failed": 1,
+      "n_errored": 0,
+      "n_timeout": 0,
+      "finished_at": "2026-12-22T22:44:36.555077",
+      "job_started_at": "2026-12-22T22:32:38.545358",
+      "log": "benchmark/logs/oracle-pilot.log"
+    }
+  },
+  "agent": {
+    "name": "oracle",
+    "import_path": null,
+    "model_name": null,
+    "base_url": null,
+    "model_api_format": null,
+    "kwargs": {}
+  },
+  "summary": {
+    "n_trials": 10,
+    "n_passed": 9,
+    "n_failed": 1,
+    "n_errors": 0,
+    "n_timeouts": 0,
+    "n_no_reward": 0,
+    "pass_rate": 0.9,
+    "fail_rate": 0.1,
+    "error_rate": 0.0,
+    "timeout_rate": 0.0,
+    "duration_seconds": {
+      "sum": 1310.708,
+      "mean": 131.0708,
+      "median": 68.9615,
+      "min": 16.383,
+      "max": 657.004,
+      "n": 10
+    },
+    "agent_duration_seconds": {
+      "sum": 758.277,
+      "mean": 75.8277,
+      "median": 6.785,
+      "min": 0.608,
+      "max": 604.112,
+      "n": 10
+    },
+    "verifier_duration_seconds": {
+      "sum": 210.501,
+      "mean": 21.0501,
+      "median": 16.349,
+      "min": 2.044,
+      "max": 65.765,
+      "n": 10
+    },
+    "setup_duration_seconds": {
+      "sum": 297.865,
+      "mean": 29.7865,
+      "median": 21.3545,
+      "min": 3.449,
+      "max": 122.4,
+      "n": 10
+    },
+    "tokens": {
+      "trials_with_usage": 0,
+      "input_total": null,
+      "output_total": null,
+      "cache_total": null,
+      "total": null,
+      "total_mean_per_trial_with_usage": null,
+      "input_mean_per_trial_with_usage": null,
+      "output_mean_per_trial_with_usage": null
+    },
+    "cost_usd": {
+      "trials_with_cost": 0,
+      "total": null,
+      "mean_per_trial_with_cost": null
+    },
+    "tool_calls": {
+      "trials_with_usage": 0,
+      "total": null,
+      "mean_per_trial_with_usage": null,
+      "calls_per_passed_task": null,
+      "by_name": {},
+      "failed_by_name": {}
+    },
+    "tokens_per_passed_task": null,
+    "steps": {
+      "sum": null,
+      "mean": null,
+      "median": null,
+      "min": null,
+      "max": null,
+      "n": 0
+    },
+    "outcomes": {
+      "passed": 9,
+      "failed": 1
+    },
+    "failed_trials": [
+      {
+        "task_short_name": "qemu-startup",
+        "trial_name": "qemu-startup__MbQ6vKP",
+        "outcome": "failed",
+        "reward": 0.0,
+        "exception_type": null,
+        "exception_message": null,
+        "stop_reason": null
+      }
+    ]
+  },
+  "trials": [
+    {
+      "task_name": "terminal-bench/adaptive-rejection-sampler",
+      "task_short_name": "adaptive-rejection-sampler",
+      "trial_name": "adaptive-rejection-sampler__Y6Tbavz",
+      "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/adaptive-rejection-sampler__Y6Tbavz",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:02:38.656668Z",
+      "finished_at": "2026-12-22T17:04:26.372018Z",
+      "duration_seconds": 107.715,
+      "agent_duration_seconds": 51.559,
+      "verifier_duration_seconds": 41.804,
+      "environment_setup_seconds": 9.831,
+      "agent_setup_seconds": 0.0,
+      "setup_duration_seconds": 9.831,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": null,
+      "agent_name": "oracle",
+      "agent_version": "1.0.0",
+      "agent_config": {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/chess-best-move",
+      "task_short_name": "chess-best-move",
+      "trial_name": "chess-best-move__svR35od",
+      "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/chess-best-move__svR35od",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:02:38.747620Z",
+      "finished_at": "2026-12-22T17:03:39.505394Z",
+      "duration_seconds": 60.758,
+      "agent_duration_seconds": 12.549,
+      "verifier_duration_seconds": 17.038,
+      "environment_setup_seconds": 26.599,
+      "agent_setup_seconds": 0.0,
+      "setup_duration_seconds": 26.599,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": null,
+      "agent_name": "oracle",
+      "agent_version": "1.0.0",
+      "agent_config": {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/crack-7z-hash",
+      "task_short_name": "crack-7z-hash",
+      "trial_name": "crack-7z-hash__8aDtRZY",
+      "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/crack-7z-hash__8aDtRZY",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:03:39.526884Z",
+      "finished_at": "2026-12-22T17:14:36.530889Z",
+      "duration_seconds": 657.004,
+      "agent_duration_seconds": 604.112,
+      "verifier_duration_seconds": 12.528,
+      "environment_setup_seconds": 35.848,
+      "agent_setup_seconds": 0.0,
+      "setup_duration_seconds": 35.848,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": null,
+      "agent_name": "oracle",
+      "agent_version": "1.0.0",
+      "agent_config": {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/git-leak-recovery",
+      "task_short_name": "git-leak-recovery",
+      "trial_name": "git-leak-recovery__3mxQwTZ",
+      "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/git-leak-recovery__3mxQwTZ",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:04:26.392347Z",
+      "finished_at": "2026-12-22T17:04:55.522964Z",
+      "duration_seconds": 29.131,
+      "agent_duration_seconds": 0.672,
+      "verifier_duration_seconds": 13.281,
+      "environment_setup_seconds": 10.906,
+      "agent_setup_seconds": 0.0,
+      "setup_duration_seconds": 10.906,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": null,
+      "agent_name": "oracle",
+      "agent_version": "1.0.0",
+      "agent_config": {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/large-scale-text-editing",
+      "task_short_name": "large-scale-text-editing",
+      "trial_name": "large-scale-text-editing__ZXYZyzy",
+      "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/large-scale-text-editing__ZXYZyzy",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:04:55.545252Z",
+      "finished_at": "2026-12-22T17:06:12.710545Z",
+      "duration_seconds": 77.165,
+      "agent_duration_seconds": 0.608,
+      "verifier_duration_seconds": 65.765,
+      "environment_setup_seconds": 6.553,
+      "agent_setup_seconds": 0.0,
+      "setup_duration_seconds": 6.553,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": null,
+      "agent_name": "oracle",
+      "agent_version": "1.0.0",
+      "agent_config": {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/modernize-scientific-stack",
+      "task_short_name": "modernize-scientific-stack",
+      "trial_name": "modernize-scientific-stack__niuUi6K",
+      "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/modernize-scientific-stack__niuUi6K",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:06:12.746440Z",
+      "finished_at": "2026-12-22T17:07:10.679685Z",
+      "duration_seconds": 57.933,
+      "agent_duration_seconds": 1.021,
+      "verifier_duration_seconds": 15.66,
+      "environment_setup_seconds": 36.739,
+      "agent_setup_seconds": 0.0,
+      "setup_duration_seconds": 36.739,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": null,
+      "agent_name": "oracle",
+      "agent_version": "1.0.0",
+      "agent_config": {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/polyglot-c-py",
+      "task_short_name": "polyglot-c-py",
+      "trial_name": "polyglot-c-py__736a4B6",
+      "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/polyglot-c-py__736a4B6",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:07:10.699465Z",
+      "finished_at": "2026-12-22T17:07:49.162886Z",
+      "duration_seconds": 38.463,
+      "agent_duration_seconds": 0.709,
+      "verifier_duration_seconds": 17.102,
+      "environment_setup_seconds": 16.11,
+      "agent_setup_seconds": 0.0,
+      "setup_duration_seconds": 16.11,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": null,
+      "agent_name": "oracle",
+      "agent_version": "1.0.0",
+      "agent_config": {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/qemu-startup",
+      "task_short_name": "qemu-startup",
+      "trial_name": "qemu-startup__MbQ6vKP",
+      "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/qemu-startup__MbQ6vKP",
+      "outcome": "failed",
+      "passed": false,
+      "reward": 0.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:07:49.183181Z",
+      "finished_at": "2026-12-22T17:10:53.626865Z",
+      "duration_seconds": 184.444,
+      "agent_duration_seconds": 55.856,
+      "verifier_duration_seconds": 2.044,
+      "environment_setup_seconds": 122.4,
+      "agent_setup_seconds": 0.0,
+      "setup_duration_seconds": 122.4,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": null,
+      "agent_name": "oracle",
+      "agent_version": "1.0.0",
+      "agent_config": {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/sqlite-db-truncate",
+      "task_short_name": "sqlite-db-truncate",
+      "trial_name": "sqlite-db-truncate__Hy3hf6s",
+      "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/sqlite-db-truncate__Hy3hf6s",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:10:53.652011Z",
+      "finished_at": "2026-12-22T17:11:10.035348Z",
+      "duration_seconds": 16.383,
+      "agent_duration_seconds": 0.779,
+      "verifier_duration_seconds": 7.913,
+      "environment_setup_seconds": 3.449,
+      "agent_setup_seconds": 0.0,
+      "setup_duration_seconds": 3.449,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": null,
+      "agent_name": "oracle",
+      "agent_version": "1.0.0",
+      "agent_config": {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      },
+      "response_models": [],
+      "pico": null
+    },
+    {
+      "task_name": "terminal-bench/write-compressor",
+      "task_short_name": "write-compressor",
+      "trial_name": "write-compressor__wehVGBv",
+      "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/write-compressor__wehVGBv",
+      "outcome": "passed",
+      "passed": true,
+      "reward": 1.0,
+      "reward_valid": true,
+      "exception_type": null,
+      "exception_message": null,
+      "started_at": "2026-12-22T17:11:10.081576Z",
+      "finished_at": "2026-12-22T17:12:31.794043Z",
+      "duration_seconds": 81.712,
+      "agent_duration_seconds": 30.412,
+      "verifier_duration_seconds": 17.366,
+      "environment_setup_seconds": 29.43,
+      "agent_setup_seconds": 0.0,
+      "setup_duration_seconds": 29.43,
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null,
+      "total_tokens": null,
+      "cost_usd": null,
+      "steps": null,
+      "stop_reason": null,
+      "tool_calls_total": null,
+      "tool_calls_by_name": {},
+      "failed_tool_calls": null,
+      "failed_tool_calls_by_name": {},
+      "tool_usage_source": null,
+      "model_info": null,
+      "agent_name": "oracle",
+      "agent_version": "1.0.0",
+      "agent_config": {
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "base_url": null,
+        "model_api_format": null,
+        "kwargs": {}
+      },
+      "response_models": [],
+      "pico": null
+    }
+  ]
+}

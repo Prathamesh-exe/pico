@@ -1,0 +1,476 @@
+{
+  "schema_version": 1,
+  "experiment_id": "pico-tb2-full-20261223",
+  "checkpoint_reason": "User requested stop now and resume later.",
+  "stopped_at_utc": "2026-12-23T18:23:52.015451+00:00",
+  "stopped_at_local": "2026-12-23T23:53:52.015455+05:30",
+  "job_dir": "benchmark/jobs/pico-tb2-full-20261223",
+  "config": "benchmark/configs/pico-tb2-full-20261223.json",
+  "harbor_job_id": "cafdc377-833c-4ac1-a4dd-755437d5878c",
+  "job_started_at": "2026-12-23T20:01:31.137620",
+  "job_result_finished_at": null,
+  "job_result_stats_at_checkpoint": {
+    "n_completed_trials": 45,
+    "n_errored_trials": 5,
+    "n_running_trials": 2,
+    "n_pending_trials": 42,
+    "n_cancelled_trials": 0,
+    "n_retries": 0,
+    "evals": {
+      "pico__opencode-go/deepseek-v4.1-flash__terminal-bench-2": {
+        "n_trials": 40,
+        "n_errors": 5,
+        "metrics": [
+          {
+            "mean": 0.65
+          }
+        ],
+        "pass_at_k": {},
+        "reward_stats": {
+          "reward": {
+            "1.0": [
+              "bn-fit-modify__Qh8d2ty",
+              "break-filter-js-from-html__WYpCP4j",
+              "build-pmars__G7HBg7D",
+              "build-pov-ray__PFp726U",
+              "cancel-async-tasks__KQMazSc",
+              "chess-best-move__CLRtMB2",
+              "cobol-modernization__LYStnaN",
+              "constraints-scheduling__YJeH3jU",
+              "count-dataset-tokens__dLvyJBz",
+              "crack-7z-hash__LRsmkGQ",
+              "compile-compcert__zY8EjYR",
+              "custom-memory-heap-crash__JWwKPET",
+              "db-wal-recovery__zppiV5g",
+              "distribution-search__Y7rGkAn",
+              "extract-elf__pFtM8pP",
+              "feal-differential-cryptanalysis__ASrkBeK",
+              "feal-linear-cryptanalysis__v8wyEvo",
+              "financial-document-processor__XvurVNF",
+              "fix-code-vulnerability__CCMY8Bo",
+              "fix-git__GXDKsY6",
+              "headless-terminal__x2Z6526",
+              "kv-store-grpc__nwvbsZ7",
+              "largest-eigenval__qkjUznQ",
+              "llm-inference-batching-scheduler__RQLGsBE",
+              "log-summary-date-ranges__EqNLPtQ",
+              "mailman__HFRSwiF"
+            ],
+            "0.0": [
+              "adaptive-rejection-sampler__XSXBAM6",
+              "build-cython-ext__tvkGcVw",
+              "circuit-fibsqrt__PtyQ5do",
+              "caffe-cifar-10__ykaozPq",
+              "code-from-image__MWjSNgs",
+              "configure-git-webserver__TFDyvsE",
+              "dna-insert__DLbzHao",
+              "dna-assembly__dJrRtN2",
+              "extract-moves-from-video__vpKWkAn",
+              "filter-js-from-html__wbtuRzi",
+              "gcode-to-text__dXVcTTy",
+              "git-multibranch__wYbcwnt",
+              "large-scale-text-editing__iq7JrR3",
+              "make-doom-for-mips__ncrBBJ4"
+            ]
+          }
+        },
+        "exception_stats": {
+          "NonZeroAgentExitCodeError": [
+            "fix-ocaml-gc__JYS6TBe"
+          ],
+          "AgentSetupTimeoutError": [
+            "git-leak-recovery__7q76xGZ",
+            "gpt2-codegolf__QBQ27tM",
+            "install-windows-3-11__M8ChYYN"
+          ],
+          "EnvironmentStartTimeoutError": [
+            "hf-model-inference__2w8LtwU"
+          ]
+        }
+      }
+    },
+    "n_input_tokens": 18782647,
+    "n_cache_tokens": null,
+    "n_output_tokens": 794694,
+    "cost_usd": null
+  },
+  "progress": {
+    "total_tasks": 89,
+    "completed_trial_results": 45,
+    "passed": 26,
+    "failed": 14,
+    "errors": 5,
+    "incomplete_in_flight_trials_will_rerun": [
+      "make-mips-interpreter__ubp4Yep",
+      "mcmc-sampling-stan__7BMFHxb"
+    ],
+    "pending_plan_remaining": 44
+  },
+  "errors": [
+    {
+      "task": "fix-ocaml-gc",
+      "trial_name": "fix-ocaml-gc__JYS6TBe",
+      "reward": null,
+      "outcome": "error",
+      "exception_type": "NonZeroAgentExitCodeError"
+    },
+    {
+      "task": "git-leak-recovery",
+      "trial_name": "git-leak-recovery__7q76xGZ",
+      "reward": null,
+      "outcome": "error",
+      "exception_type": "AgentSetupTimeoutError"
+    },
+    {
+      "task": "gpt2-codegolf",
+      "trial_name": "gpt2-codegolf__QBQ27tM",
+      "reward": null,
+      "outcome": "error",
+      "exception_type": "AgentSetupTimeoutError"
+    },
+    {
+      "task": "hf-model-inference",
+      "trial_name": "hf-model-inference__2w8LtwU",
+      "reward": null,
+      "outcome": "error",
+      "exception_type": "EnvironmentStartTimeoutError"
+    },
+    {
+      "task": "install-windows-3-11",
+      "trial_name": "install-windows-3-11__M8ChYYN",
+      "reward": null,
+      "outcome": "error",
+      "exception_type": "AgentSetupTimeoutError"
+    }
+  ],
+  "completed_trials": [
+    {
+      "task": "adaptive-rejection-sampler",
+      "trial_name": "adaptive-rejection-sampler__XSXBAM6",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "bn-fit-modify",
+      "trial_name": "bn-fit-modify__Qh8d2ty",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "break-filter-js-from-html",
+      "trial_name": "break-filter-js-from-html__WYpCP4j",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "build-cython-ext",
+      "trial_name": "build-cython-ext__tvkGcVw",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "build-pmars",
+      "trial_name": "build-pmars__G7HBg7D",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "build-pov-ray",
+      "trial_name": "build-pov-ray__PFp726U",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "caffe-cifar-10",
+      "trial_name": "caffe-cifar-10__ykaozPq",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "cancel-async-tasks",
+      "trial_name": "cancel-async-tasks__KQMazSc",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "chess-best-move",
+      "trial_name": "chess-best-move__CLRtMB2",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "circuit-fibsqrt",
+      "trial_name": "circuit-fibsqrt__PtyQ5do",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "cobol-modernization",
+      "trial_name": "cobol-modernization__LYStnaN",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "code-from-image",
+      "trial_name": "code-from-image__MWjSNgs",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "compile-compcert",
+      "trial_name": "compile-compcert__zY8EjYR",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "configure-git-webserver",
+      "trial_name": "configure-git-webserver__TFDyvsE",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "constraints-scheduling",
+      "trial_name": "constraints-scheduling__YJeH3jU",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "count-dataset-tokens",
+      "trial_name": "count-dataset-tokens__dLvyJBz",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "crack-7z-hash",
+      "trial_name": "crack-7z-hash__LRsmkGQ",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "custom-memory-heap-crash",
+      "trial_name": "custom-memory-heap-crash__JWwKPET",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "db-wal-recovery",
+      "trial_name": "db-wal-recovery__zppiV5g",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "distribution-search",
+      "trial_name": "distribution-search__Y7rGkAn",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "dna-assembly",
+      "trial_name": "dna-assembly__dJrRtN2",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "dna-insert",
+      "trial_name": "dna-insert__DLbzHao",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "extract-elf",
+      "trial_name": "extract-elf__pFtM8pP",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "extract-moves-from-video",
+      "trial_name": "extract-moves-from-video__vpKWkAn",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "feal-differential-cryptanalysis",
+      "trial_name": "feal-differential-cryptanalysis__ASrkBeK",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "feal-linear-cryptanalysis",
+      "trial_name": "feal-linear-cryptanalysis__v8wyEvo",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "filter-js-from-html",
+      "trial_name": "filter-js-from-html__wbtuRzi",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "financial-document-processor",
+      "trial_name": "financial-document-processor__XvurVNF",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "fix-code-vulnerability",
+      "trial_name": "fix-code-vulnerability__CCMY8Bo",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "fix-git",
+      "trial_name": "fix-git__GXDKsY6",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "fix-ocaml-gc",
+      "trial_name": "fix-ocaml-gc__JYS6TBe",
+      "reward": null,
+      "outcome": "error",
+      "exception_type": "NonZeroAgentExitCodeError"
+    },
+    {
+      "task": "gcode-to-text",
+      "trial_name": "gcode-to-text__dXVcTTy",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "git-leak-recovery",
+      "trial_name": "git-leak-recovery__7q76xGZ",
+      "reward": null,
+      "outcome": "error",
+      "exception_type": "AgentSetupTimeoutError"
+    },
+    {
+      "task": "git-multibranch",
+      "trial_name": "git-multibranch__wYbcwnt",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "gpt2-codegolf",
+      "trial_name": "gpt2-codegolf__QBQ27tM",
+      "reward": null,
+      "outcome": "error",
+      "exception_type": "AgentSetupTimeoutError"
+    },
+    {
+      "task": "headless-terminal",
+      "trial_name": "headless-terminal__x2Z6526",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "hf-model-inference",
+      "trial_name": "hf-model-inference__2w8LtwU",
+      "reward": null,
+      "outcome": "error",
+      "exception_type": "EnvironmentStartTimeoutError"
+    },
+    {
+      "task": "install-windows-3-11",
+      "trial_name": "install-windows-3-11__M8ChYYN",
+      "reward": null,
+      "outcome": "error",
+      "exception_type": "AgentSetupTimeoutError"
+    },
+    {
+      "task": "kv-store-grpc",
+      "trial_name": "kv-store-grpc__nwvbsZ7",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "large-scale-text-editing",
+      "trial_name": "large-scale-text-editing__iq7JrR3",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    },
+    {
+      "task": "largest-eigenval",
+      "trial_name": "largest-eigenval__qkjUznQ",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "llm-inference-batching-scheduler",
+      "trial_name": "llm-inference-batching-scheduler__RQLGsBE",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "log-summary-date-ranges",
+      "trial_name": "log-summary-date-ranges__EqNLPtQ",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "mailman",
+      "trial_name": "mailman__HFRSwiF",
+      "reward": 1.0,
+      "outcome": "passed",
+      "exception_type": null
+    },
+    {
+      "task": "make-doom-for-mips",
+      "trial_name": "make-doom-for-mips__ncrBBJ4",
+      "reward": 0.0,
+      "outcome": "failed",
+      "exception_type": null
+    }
+  ],
+  "notes": [
+    "Completed trial directories with result.json are preserved and Harbor resume skips them.",
+    "The two incomplete in-flight trial directories have no result.json; Harbor job resume removes and reruns them.",
+    "Harbor background process tree was terminated and leftover job containers/networks were removed.",
+    "Pilot results under benchmark/results/pilot-* are untouched and must not be mixed into the full-run report.",
+    "No final artifact directory/report has been created yet for the incomplete full run."
+  ],
+  "resume": {
+    "recommended_command": "uv run python benchmark/scripts/resume_experiment.py --job-name pico-tb2-full-20261223",
+    "harbor_equivalent": "PYTHONPATH=benchmark/agents OPENCODE_API_KEY=<from .env> harbor job resume -p benchmark/jobs/pico-tb2-full-20261223",
+    "then_build_artifacts": "uv run python benchmark/scripts/build_full_report.py --job-name pico-tb2-full-20261223",
+    "raw_console_log_initial": "benchmark/logs/pico-tb2-full-20261223.log"
+  }
+}

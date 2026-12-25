@@ -1,0 +1,1174 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-22T18:00:43Z",
+  "experiments": [
+    {
+      "key": "Oracle",
+      "role": "Oracle",
+      "job_name": "pilot-oracle-tb2-20261222",
+      "agent": {
+        "label": "oracle",
+        "name": "oracle",
+        "import_path": null,
+        "model_name": null,
+        "provider": null,
+        "model_id": null,
+        "base_url": null,
+        "model_api_key_name": null,
+        "model_api_format": null,
+        "kwargs": {},
+        "model_free": true,
+        "observed_version": "1.0.0"
+      },
+      "summary": {
+        "n_trials": 10,
+        "n_passed": 9,
+        "n_failed": 1,
+        "n_errors": 0,
+        "n_timeouts": 0,
+        "n_no_reward": 0,
+        "pass_rate": 0.9,
+        "fail_rate": 0.1,
+        "error_rate": 0.0,
+        "timeout_rate": 0.0,
+        "duration_seconds": {
+          "sum": 1310.708,
+          "mean": 131.0708,
+          "median": 68.9615,
+          "min": 16.383,
+          "max": 657.004,
+          "n": 10
+        },
+        "agent_duration_seconds": {
+          "sum": 758.277,
+          "mean": 75.8277,
+          "median": 6.785,
+          "min": 0.608,
+          "max": 604.112,
+          "n": 10
+        },
+        "verifier_duration_seconds": {
+          "sum": 210.501,
+          "mean": 21.0501,
+          "median": 16.349,
+          "min": 2.044,
+          "max": 65.765,
+          "n": 10
+        },
+        "setup_duration_seconds": {
+          "sum": 297.865,
+          "mean": 29.7865,
+          "median": 21.3545,
+          "min": 3.449,
+          "max": 122.4,
+          "n": 10
+        },
+        "tokens": {
+          "trials_with_usage": 0,
+          "input_total": null,
+          "output_total": null,
+          "cache_total": null,
+          "total": null,
+          "total_mean_per_trial_with_usage": null,
+          "input_mean_per_trial_with_usage": null,
+          "output_mean_per_trial_with_usage": null
+        },
+        "cost_usd": {
+          "trials_with_cost": 0,
+          "total": null,
+          "mean_per_trial_with_cost": null
+        },
+        "tool_calls": {
+          "trials_with_usage": 0,
+          "total": null,
+          "mean_per_trial_with_usage": null,
+          "calls_per_passed_task": null,
+          "by_name": {},
+          "failed_by_name": {}
+        },
+        "tokens_per_passed_task": null,
+        "steps": {
+          "sum": null,
+          "mean": null,
+          "median": null,
+          "min": null,
+          "max": null,
+          "n": 0
+        },
+        "outcomes": {
+          "passed": 9,
+          "failed": 1
+        },
+        "failed_trials": [
+          {
+            "task_short_name": "qemu-startup",
+            "trial_name": "qemu-startup__MbQ6vKP",
+            "outcome": "failed",
+            "reward": 0.0,
+            "exception_type": null,
+            "exception_message": null,
+            "stop_reason": null
+          }
+        ]
+      }
+    },
+    {
+      "key": "OpenCode-v2",
+      "role": "OpenCode-v2",
+      "job_name": "pilot-opencode-tb2-20261222",
+      "agent": {
+        "label": "opencode-v2",
+        "name": "opencode-v2",
+        "import_path": null,
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model_id": "deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_key_name": "OPENCODE_API_KEY",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "version": "2.4.2"
+        },
+        "model_free": false,
+        "observed_version": "2.4.2"
+      },
+      "summary": {
+        "n_trials": 10,
+        "n_passed": 7,
+        "n_failed": 2,
+        "n_errors": 1,
+        "n_timeouts": 0,
+        "n_no_reward": 0,
+        "pass_rate": 0.7,
+        "fail_rate": 0.2,
+        "error_rate": 0.1,
+        "timeout_rate": 0.0,
+        "duration_seconds": {
+          "sum": 3144.33,
+          "mean": 314.433,
+          "median": 246.358,
+          "min": 39.512,
+          "max": 722.057,
+          "n": 10
+        },
+        "agent_duration_seconds": {
+          "sum": 1522.471,
+          "mean": 169.1634,
+          "median": 85.515,
+          "min": 21.602,
+          "max": 574.367,
+          "n": 9
+        },
+        "verifier_duration_seconds": {
+          "sum": 142.782,
+          "mean": 15.8647,
+          "median": 9.806,
+          "min": 4.786,
+          "max": 39.47,
+          "n": 9
+        },
+        "setup_duration_seconds": {
+          "sum": 1409.832,
+          "mean": 140.9832,
+          "median": 145.2485,
+          "min": 35.78,
+          "max": 211.831,
+          "n": 10
+        },
+        "tokens": {
+          "trials_with_usage": 9,
+          "input_total": 3577129,
+          "output_total": 34968,
+          "cache_total": 3409663,
+          "total": 3612097,
+          "total_mean_per_trial_with_usage": 401344.11,
+          "input_mean_per_trial_with_usage": 397458.78,
+          "output_mean_per_trial_with_usage": 3885.33
+        },
+        "cost_usd": {
+          "trials_with_cost": 0,
+          "total": null,
+          "mean_per_trial_with_cost": null
+        },
+        "tool_calls": {
+          "trials_with_usage": 9,
+          "total": 114,
+          "mean_per_trial_with_usage": 12.67,
+          "calls_per_passed_task": 16.29,
+          "by_name": {
+            "edit": 5,
+            "read": 5,
+            "shell": 98,
+            "write": 6
+          },
+          "failed_by_name": {}
+        },
+        "tokens_per_passed_task": 516013.86,
+        "steps": {
+          "sum": null,
+          "mean": null,
+          "median": null,
+          "min": null,
+          "max": null,
+          "n": 0
+        },
+        "outcomes": {
+          "failed": 2,
+          "passed": 7,
+          "error": 1
+        },
+        "failed_trials": [
+          {
+            "task_short_name": "adaptive-rejection-sampler",
+            "trial_name": "adaptive-rejection-sampler__CVqRMbe",
+            "outcome": "failed",
+            "reward": 0.0,
+            "exception_type": null,
+            "exception_message": null,
+            "stop_reason": null
+          },
+          {
+            "task_short_name": "large-scale-text-editing",
+            "trial_name": "large-scale-text-editing__YHdTiFa",
+            "outcome": "failed",
+            "reward": 0.0,
+            "exception_type": null,
+            "exception_message": null,
+            "stop_reason": null
+          },
+          {
+            "task_short_name": "qemu-startup",
+            "trial_name": "qemu-startup__u2yWYt6",
+            "outcome": "error",
+            "reward": null,
+            "exception_type": "NonZeroAgentExitCodeError",
+            "exception_message": "Command failed (exit 100): apt-get update && apt-get install -y curl nodejs npm\nstdout: Hit:1 http://deb.debian.org/debian bullseye InRelease\nGet:2 http://deb.debian.org/debian-security bullseye-security InRelease [27.1 kB]\nHit:3 http://deb.debian.org/debian bullseye-updates InRelease\nGet:4 http://deb.debian.org/debian-security bullseye ... [50108 chars truncated] ... deb.debian.org/debian-security/pool/updates/main/n/nodejs/nodejs_12.22.12%7edfsg-1%7edeb11u8_amd64.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/node-form-... [534 chars omitted]",
+            "stop_reason": null
+          }
+        ]
+      }
+    },
+    {
+      "key": "Pico",
+      "role": "Pico",
+      "job_name": "pilot-pico-tb2-20261222",
+      "agent": {
+        "label": "pico",
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "provider": "opencode-go",
+        "model_id": "deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_key_name": "OPENCODE_API_KEY",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        },
+        "model_free": false,
+        "observed_version": "0.1.0"
+      },
+      "summary": {
+        "n_trials": 10,
+        "n_passed": 7,
+        "n_failed": 2,
+        "n_errors": 1,
+        "n_timeouts": 0,
+        "n_no_reward": 0,
+        "pass_rate": 0.7,
+        "fail_rate": 0.2,
+        "error_rate": 0.1,
+        "timeout_rate": 0.0,
+        "duration_seconds": {
+          "sum": 1837.464,
+          "mean": 183.7464,
+          "median": 201.3465,
+          "min": 15.801,
+          "max": 355.554,
+          "n": 10
+        },
+        "agent_duration_seconds": {
+          "sum": 1286.522,
+          "mean": 142.9469,
+          "median": 182.205,
+          "min": 11.547,
+          "max": 251.654,
+          "n": 9
+        },
+        "verifier_duration_seconds": {
+          "sum": 154.31,
+          "mean": 17.1456,
+          "median": 13.75,
+          "min": 5.384,
+          "max": 38.472,
+          "n": 9
+        },
+        "setup_duration_seconds": {
+          "sum": 351.271,
+          "mean": 35.1271,
+          "median": 30.4695,
+          "min": 12.078,
+          "max": 87.814,
+          "n": 10
+        },
+        "tokens": {
+          "trials_with_usage": 9,
+          "input_total": 2197266,
+          "output_total": 135712,
+          "cache_total": null,
+          "total": 2332978,
+          "total_mean_per_trial_with_usage": 259219.78,
+          "input_mean_per_trial_with_usage": 244140.67,
+          "output_mean_per_trial_with_usage": 15079.11
+        },
+        "cost_usd": {
+          "trials_with_cost": 0,
+          "total": null,
+          "mean_per_trial_with_cost": null
+        },
+        "tool_calls": {
+          "trials_with_usage": 9,
+          "total": 128,
+          "mean_per_trial_with_usage": 14.22,
+          "calls_per_passed_task": 18.29,
+          "by_name": {
+            "edit_file": 3,
+            "list_dir": 2,
+            "read_file": 6,
+            "run_shell": 104,
+            "update_plan": 8,
+            "write_file": 5
+          },
+          "failed_by_name": {
+            "run_shell": 8
+          }
+        },
+        "tokens_per_passed_task": 333282.57,
+        "steps": {
+          "sum": 108.0,
+          "mean": 12.0,
+          "median": 8.0,
+          "min": 3.0,
+          "max": 30.0,
+          "n": 9
+        },
+        "outcomes": {
+          "failed": 2,
+          "passed": 7,
+          "error": 1
+        },
+        "failed_trials": [
+          {
+            "task_short_name": "adaptive-rejection-sampler",
+            "trial_name": "adaptive-rejection-sampler__eJfNTNr",
+            "outcome": "failed",
+            "reward": 0.0,
+            "exception_type": null,
+            "exception_message": null,
+            "stop_reason": "complete"
+          },
+          {
+            "task_short_name": "chess-best-move",
+            "trial_name": "chess-best-move__to8Te2G",
+            "outcome": "failed",
+            "reward": 0.0,
+            "exception_type": null,
+            "exception_message": null,
+            "stop_reason": "max_steps"
+          },
+          {
+            "task_short_name": "qemu-startup",
+            "trial_name": "qemu-startup__2XeQSH7",
+            "outcome": "error",
+            "reward": null,
+            "exception_type": "NonZeroAgentExitCodeError",
+            "exception_message": "Command failed (exit 100): apt-get update && apt-get install -y python3-pip python3-venv ca-certificates\nstdout: Hit:1 http://deb.debian.org/debian bullseye InRelease\nGet:2 http://deb.debian.org/debian-security bullseye-security InRelease [27.1 kB]\nHit:3 http://deb.debian.org/debian bullseye-updates InRelease\nGet:4 http://deb.debian.org/debian-security bullseye ... [20005 chars truncated] ...  fetch http://deb.debian.org/debian-security/pool/updates/main/p/python3.9/python3.9-dev_3.9.2-1%2bdeb11u7_amd64.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-... [559 chars omitted]",
+            "stop_reason": null
+          }
+        ]
+      }
+    }
+  ],
+  "fairness_checks": [
+    {
+      "check": "same selected tasks: pilot-oracle-tb2-20261222 vs pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "identical task sets"
+    },
+    {
+      "check": "same dataset digest: pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b vs reference sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b"
+    },
+    {
+      "check": "same selected task content hash: pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "7dc45b2e66d397f63b64a114645fcaaf4aa26660f0ac5c10a1177a12a592dd56 vs reference 7dc45b2e66d397f63b64a114645fcaaf4aa26660f0ac5c10a1177a12a592dd56"
+    },
+    {
+      "check": "same n_samples: pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "1 vs reference 1"
+    },
+    {
+      "check": "same attempts_per_task: pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "1 vs reference 1"
+    },
+    {
+      "check": "same timeout_multiplier: pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "1.0 vs reference 1.0"
+    },
+    {
+      "check": "same agent_timeout_multiplier: pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "None vs reference None"
+    },
+    {
+      "check": "same verifier_timeout_multiplier: pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "None vs reference None"
+    },
+    {
+      "check": "same per-task agent_timeouts_sec: pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "matching"
+    },
+    {
+      "check": "same per-task verifier_timeouts_sec: pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "matching"
+    },
+    {
+      "check": "same selected tasks: pilot-opencode-tb2-20261222 vs pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "identical task sets"
+    },
+    {
+      "check": "same dataset digest: pilot-opencode-tb2-20261222",
+      "passed": true,
+      "details": "sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b vs reference sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b"
+    },
+    {
+      "check": "same selected task content hash: pilot-opencode-tb2-20261222",
+      "passed": true,
+      "details": "7dc45b2e66d397f63b64a114645fcaaf4aa26660f0ac5c10a1177a12a592dd56 vs reference 7dc45b2e66d397f63b64a114645fcaaf4aa26660f0ac5c10a1177a12a592dd56"
+    },
+    {
+      "check": "same n_samples: pilot-opencode-tb2-20261222",
+      "passed": true,
+      "details": "1 vs reference 1"
+    },
+    {
+      "check": "same attempts_per_task: pilot-opencode-tb2-20261222",
+      "passed": true,
+      "details": "1 vs reference 1"
+    },
+    {
+      "check": "same timeout_multiplier: pilot-opencode-tb2-20261222",
+      "passed": true,
+      "details": "1.0 vs reference 1.0"
+    },
+    {
+      "check": "same agent_timeout_multiplier: pilot-opencode-tb2-20261222",
+      "passed": true,
+      "details": "None vs reference None"
+    },
+    {
+      "check": "same verifier_timeout_multiplier: pilot-opencode-tb2-20261222",
+      "passed": true,
+      "details": "None vs reference None"
+    },
+    {
+      "check": "same per-task agent_timeouts_sec: pilot-opencode-tb2-20261222",
+      "passed": true,
+      "details": "matching"
+    },
+    {
+      "check": "same per-task verifier_timeouts_sec: pilot-opencode-tb2-20261222",
+      "passed": true,
+      "details": "matching"
+    },
+    {
+      "check": "same selected tasks: pilot-pico-tb2-20261222 vs pilot-oracle-tb2-20261222",
+      "passed": true,
+      "details": "identical task sets"
+    },
+    {
+      "check": "same dataset digest: pilot-pico-tb2-20261222",
+      "passed": true,
+      "details": "sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b vs reference sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b"
+    },
+    {
+      "check": "same selected task content hash: pilot-pico-tb2-20261222",
+      "passed": true,
+      "details": "7dc45b2e66d397f63b64a114645fcaaf4aa26660f0ac5c10a1177a12a592dd56 vs reference 7dc45b2e66d397f63b64a114645fcaaf4aa26660f0ac5c10a1177a12a592dd56"
+    },
+    {
+      "check": "same n_samples: pilot-pico-tb2-20261222",
+      "passed": true,
+      "details": "1 vs reference 1"
+    },
+    {
+      "check": "same attempts_per_task: pilot-pico-tb2-20261222",
+      "passed": true,
+      "details": "1 vs reference 1"
+    },
+    {
+      "check": "same timeout_multiplier: pilot-pico-tb2-20261222",
+      "passed": true,
+      "details": "1.0 vs reference 1.0"
+    },
+    {
+      "check": "same agent_timeout_multiplier: pilot-pico-tb2-20261222",
+      "passed": true,
+      "details": "None vs reference None"
+    },
+    {
+      "check": "same verifier_timeout_multiplier: pilot-pico-tb2-20261222",
+      "passed": true,
+      "details": "None vs reference None"
+    },
+    {
+      "check": "same per-task agent_timeouts_sec: pilot-pico-tb2-20261222",
+      "passed": true,
+      "details": "matching"
+    },
+    {
+      "check": "same per-task verifier_timeouts_sec: pilot-pico-tb2-20261222",
+      "passed": true,
+      "details": "matching"
+    },
+    {
+      "check": "all model-backed runs use the permitted model slug",
+      "passed": true,
+      "details": "slugs=['opencode-go/deepseek-v4.1-flash']"
+    },
+    {
+      "check": "all model-backed runs use the same endpoint",
+      "passed": true,
+      "details": "base_urls=['https://opencode.ai/inference/go/openai/v1']"
+    },
+    {
+      "check": "observed response model IDs match DeepSeek V4.1 Flash",
+      "passed": true,
+      "details": "observed=['deepseek-v4.1-flash', 'opencode-go/deepseek-v4.1-flash']"
+    }
+  ],
+  "secret_scan_passed": true,
+  "tasks": [
+    {
+      "task": "adaptive-rejection-sampler",
+      "category": "scientific-computing",
+      "difficulty": "medium",
+      "results": {
+        "Oracle": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 51.559,
+          "duration_seconds": 107.715,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "adaptive-rejection-sampler__Y6Tbavz",
+          "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/adaptive-rejection-sampler__Y6Tbavz"
+        },
+        "OpenCode-v2": {
+          "outcome": "failed",
+          "passed": false,
+          "reward": 0.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 314.489,
+          "duration_seconds": 552.762,
+          "n_input_tokens": 232062,
+          "n_output_tokens": 10667,
+          "total_tokens": 242729,
+          "tool_calls_total": 6,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "adaptive-rejection-sampler__CVqRMbe",
+          "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/adaptive-rejection-sampler__CVqRMbe"
+        },
+        "Pico": {
+          "outcome": "failed",
+          "passed": false,
+          "reward": 0.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 209.019,
+          "duration_seconds": 281.008,
+          "n_input_tokens": 9258,
+          "n_output_tokens": 16741,
+          "total_tokens": 25999,
+          "tool_calls_total": 4,
+          "steps": 3,
+          "stop_reason": "complete",
+          "trial_name": "adaptive-rejection-sampler__eJfNTNr",
+          "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/adaptive-rejection-sampler__eJfNTNr"
+        }
+      }
+    },
+    {
+      "task": "chess-best-move",
+      "category": "games",
+      "difficulty": "medium",
+      "results": {
+        "Oracle": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 12.549,
+          "duration_seconds": 60.758,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "chess-best-move__svR35od",
+          "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/chess-best-move__svR35od"
+        },
+        "OpenCode-v2": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 95.286,
+          "duration_seconds": 273.703,
+          "n_input_tokens": 104980,
+          "n_output_tokens": 838,
+          "total_tokens": 105818,
+          "tool_calls_total": 8,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "chess-best-move__6vYzFnX",
+          "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/chess-best-move__6vYzFnX"
+        },
+        "Pico": {
+          "outcome": "failed",
+          "passed": false,
+          "reward": 0.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 251.654,
+          "duration_seconds": 355.554,
+          "n_input_tokens": 819076,
+          "n_output_tokens": 36323,
+          "total_tokens": 855399,
+          "tool_calls_total": 30,
+          "steps": 30,
+          "stop_reason": "max_steps",
+          "trial_name": "chess-best-move__to8Te2G",
+          "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/chess-best-move__to8Te2G"
+        }
+      }
+    },
+    {
+      "task": "crack-7z-hash",
+      "category": "security",
+      "difficulty": "medium",
+      "results": {
+        "Oracle": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 604.112,
+          "duration_seconds": 657.004,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "crack-7z-hash__8aDtRZY",
+          "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/crack-7z-hash__8aDtRZY"
+        },
+        "OpenCode-v2": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 574.367,
+          "duration_seconds": 722.057,
+          "n_input_tokens": 2577411,
+          "n_output_tokens": 8988,
+          "total_tokens": 2586399,
+          "tool_calls_total": 47,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "crack-7z-hash__oTBWss4",
+          "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/crack-7z-hash__oTBWss4"
+        },
+        "Pico": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 213.898,
+          "duration_seconds": 254.174,
+          "n_input_tokens": 719498,
+          "n_output_tokens": 17060,
+          "total_tokens": 736558,
+          "tool_calls_total": 31,
+          "steps": 23,
+          "stop_reason": "complete",
+          "trial_name": "crack-7z-hash__UdmzJET",
+          "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/crack-7z-hash__UdmzJET"
+        }
+      }
+    },
+    {
+      "task": "git-leak-recovery",
+      "category": "software-engineering",
+      "difficulty": "medium",
+      "results": {
+        "Oracle": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 0.672,
+          "duration_seconds": 29.131,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "git-leak-recovery__3mxQwTZ",
+          "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/git-leak-recovery__3mxQwTZ"
+        },
+        "OpenCode-v2": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 21.602,
+          "duration_seconds": 218.707,
+          "n_input_tokens": 56326,
+          "n_output_tokens": 1053,
+          "total_tokens": 57379,
+          "tool_calls_total": 8,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "git-leak-recovery__7FsvGfS",
+          "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/git-leak-recovery__7FsvGfS"
+        },
+        "Pico": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 26.839,
+          "duration_seconds": 94.562,
+          "n_input_tokens": 46377,
+          "n_output_tokens": 2628,
+          "total_tokens": 49005,
+          "tool_calls_total": 10,
+          "steps": 8,
+          "stop_reason": "complete",
+          "trial_name": "git-leak-recovery__qtLsqgg",
+          "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/git-leak-recovery__qtLsqgg"
+        }
+      }
+    },
+    {
+      "task": "large-scale-text-editing",
+      "category": "file-operations",
+      "difficulty": "medium",
+      "results": {
+        "Oracle": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 0.608,
+          "duration_seconds": 77.165,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "large-scale-text-editing__ZXYZyzy",
+          "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/large-scale-text-editing__ZXYZyzy"
+        },
+        "OpenCode-v2": {
+          "outcome": "failed",
+          "passed": false,
+          "reward": 0.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 56.613,
+          "duration_seconds": 235.208,
+          "n_input_tokens": 89617,
+          "n_output_tokens": 1431,
+          "total_tokens": 91048,
+          "tool_calls_total": 8,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "large-scale-text-editing__YHdTiFa",
+          "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/large-scale-text-editing__YHdTiFa"
+        },
+        "Pico": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 246.472,
+          "duration_seconds": 299.787,
+          "n_input_tokens": 155137,
+          "n_output_tokens": 16336,
+          "total_tokens": 171473,
+          "tool_calls_total": 16,
+          "steps": 13,
+          "stop_reason": "complete",
+          "trial_name": "large-scale-text-editing__54YS8bL",
+          "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/large-scale-text-editing__54YS8bL"
+        }
+      }
+    },
+    {
+      "task": "modernize-scientific-stack",
+      "category": "scientific-computing",
+      "difficulty": "medium",
+      "results": {
+        "Oracle": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 1.021,
+          "duration_seconds": 57.933,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "modernize-scientific-stack__niuUi6K",
+          "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/modernize-scientific-stack__niuUi6K"
+        },
+        "OpenCode-v2": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 26.705,
+          "duration_seconds": 181.261,
+          "n_input_tokens": 54698,
+          "n_output_tokens": 1243,
+          "total_tokens": 55941,
+          "tool_calls_total": 9,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "modernize-scientific-stack__XRge32C",
+          "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/modernize-scientific-stack__XRge32C"
+        },
+        "Pico": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 11.547,
+          "duration_seconds": 46.174,
+          "n_input_tokens": 18173,
+          "n_output_tokens": 1464,
+          "total_tokens": 19637,
+          "tool_calls_total": 7,
+          "steps": 4,
+          "stop_reason": "complete",
+          "trial_name": "modernize-scientific-stack__yVJ5QzL",
+          "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/modernize-scientific-stack__yVJ5QzL"
+        }
+      }
+    },
+    {
+      "task": "polyglot-c-py",
+      "category": "software-engineering",
+      "difficulty": "medium",
+      "results": {
+        "Oracle": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 0.709,
+          "duration_seconds": 38.463,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "polyglot-c-py__736a4B6",
+          "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/polyglot-c-py__736a4B6"
+        },
+        "OpenCode-v2": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 85.515,
+          "duration_seconds": 257.508,
+          "n_input_tokens": 131068,
+          "n_output_tokens": 2476,
+          "total_tokens": 133544,
+          "tool_calls_total": 7,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "polyglot-c-py__vfqs8oz",
+          "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/polyglot-c-py__vfqs8oz"
+        },
+        "Pico": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 182.205,
+          "duration_seconds": 267.05,
+          "n_input_tokens": 276799,
+          "n_output_tokens": 23097,
+          "total_tokens": 299896,
+          "tool_calls_total": 16,
+          "steps": 14,
+          "stop_reason": "complete",
+          "trial_name": "polyglot-c-py__LbtFPrn",
+          "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/polyglot-c-py__LbtFPrn"
+        }
+      }
+    },
+    {
+      "task": "qemu-startup",
+      "category": "system-administration",
+      "difficulty": "medium",
+      "results": {
+        "Oracle": {
+          "outcome": "failed",
+          "passed": false,
+          "reward": 0.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 55.856,
+          "duration_seconds": 184.444,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "qemu-startup__MbQ6vKP",
+          "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/qemu-startup__MbQ6vKP"
+        },
+        "OpenCode-v2": {
+          "outcome": "error",
+          "passed": false,
+          "reward": null,
+          "exception_type": "NonZeroAgentExitCodeError",
+          "exception_message": "Command failed (exit 100): apt-get update && apt-get install -y curl nodejs npm\nstdout: Hit:1 http://deb.debian.org/debian bullseye InRelease\nGet:2 http://deb.debian.org/debian-security bullseye-security InRelease [27.1 kB]\nHit:3 http://deb.debian.org/debian bullseye-updates InRelease\nGet:4 http://deb.debian.org/debian-security bullseye ... [50108 chars truncated] ... deb.debian.org/debian-security/pool/updates/main/n/nodejs/nodejs_12.22.12%7edfsg-1%7edeb11u8_amd64.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/node-form-data/node-form-data_3.0.0-2%2bdeb11u1_all.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/node-tar/node-tar_6.0.5%2bds1%2b%7ecs11.3.9-1%2bdeb11u3_all.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/nodejs/nodejs-doc_12.22.12%7edfsg-1%7edeb11u8_all.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n\nstderr: None",
+          "agent_duration_seconds": null,
+          "duration_seconds": 39.512,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "qemu-startup__u2yWYt6",
+          "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/qemu-startup__u2yWYt6"
+        },
+        "Pico": {
+          "outcome": "error",
+          "passed": false,
+          "reward": null,
+          "exception_type": "NonZeroAgentExitCodeError",
+          "exception_message": "Command failed (exit 100): apt-get update && apt-get install -y python3-pip python3-venv ca-certificates\nstdout: Hit:1 http://deb.debian.org/debian bullseye InRelease\nGet:2 http://deb.debian.org/debian-security bullseye-security InRelease [27.1 kB]\nHit:3 http://deb.debian.org/debian bullseye-updates InRelease\nGet:4 http://deb.debian.org/debian-security bullseye ... [20005 chars truncated] ...  fetch http://deb.debian.org/debian-security/pool/updates/main/p/python3.9/python3.9-dev_3.9.2-1%2bdeb11u7_amd64.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/s/setuptools/python3-setuptools_52.0.0-4%2bdeb11u2_all.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/p/python-pip/python3-pip_20.3.4-4%2bdeb11u2_all.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/p/python3.9/python3.9-venv_3.9.2-1%2bdeb11u7_amd64.deb  404  Not Found [IP: 167.82.58.132 80]\nE: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n\nstderr: None",
+          "agent_duration_seconds": null,
+          "duration_seconds": 15.801,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "qemu-startup__2XeQSH7",
+          "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/qemu-startup__2XeQSH7"
+        }
+      }
+    },
+    {
+      "task": "sqlite-db-truncate",
+      "category": "debugging",
+      "difficulty": "medium",
+      "results": {
+        "Oracle": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 0.779,
+          "duration_seconds": 16.383,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "sqlite-db-truncate__Hy3hf6s",
+          "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/sqlite-db-truncate__Hy3hf6s"
+        },
+        "OpenCode-v2": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 76.365,
+          "duration_seconds": 221.856,
+          "n_input_tokens": 68897,
+          "n_output_tokens": 1545,
+          "total_tokens": 70442,
+          "tool_calls_total": 8,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "sqlite-db-truncate__XFyfqY2",
+          "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/sqlite-db-truncate__XFyfqY2"
+        },
+        "Pico": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 48.582,
+          "duration_seconds": 74.835,
+          "n_input_tokens": 79952,
+          "n_output_tokens": 7012,
+          "total_tokens": 86964,
+          "tool_calls_total": 7,
+          "steps": 7,
+          "stop_reason": "complete",
+          "trial_name": "sqlite-db-truncate__km3RzDf",
+          "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/sqlite-db-truncate__km3RzDf"
+        }
+      }
+    },
+    {
+      "task": "write-compressor",
+      "category": "software-engineering",
+      "difficulty": "hard",
+      "results": {
+        "Oracle": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 30.412,
+          "duration_seconds": 81.712,
+          "n_input_tokens": null,
+          "n_output_tokens": null,
+          "total_tokens": null,
+          "tool_calls_total": null,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "write-compressor__wehVGBv",
+          "trial_dir": "benchmark/jobs/pilot-oracle-tb2-20261222/write-compressor__wehVGBv"
+        },
+        "OpenCode-v2": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 271.529,
+          "duration_seconds": 441.756,
+          "n_input_tokens": 262070,
+          "n_output_tokens": 6727,
+          "total_tokens": 268797,
+          "tool_calls_total": 13,
+          "steps": null,
+          "stop_reason": null,
+          "trial_name": "write-compressor__sSTKEUt",
+          "trial_dir": "benchmark/jobs/pilot-opencode-tb2-20261222/write-compressor__sSTKEUt"
+        },
+        "Pico": {
+          "outcome": "passed",
+          "passed": true,
+          "reward": 1.0,
+          "exception_type": null,
+          "exception_message": null,
+          "agent_duration_seconds": 96.306,
+          "duration_seconds": 148.519,
+          "n_input_tokens": 72996,
+          "n_output_tokens": 15051,
+          "total_tokens": 88047,
+          "tool_calls_total": 7,
+          "steps": 6,
+          "stop_reason": "complete",
+          "trial_name": "write-compressor__T3ZkHT4",
+          "trial_dir": "benchmark/jobs/pilot-pico-tb2-20261222/write-compressor__T3ZkHT4"
+        }
+      }
+    }
+  ],
+  "comparisons": {
+    "oracle_failures": [
+      "qemu-startup"
+    ],
+    "oracle_verified_subset": {
+      "Oracle": {
+        "n_tasks": 9,
+        "n_passed": 9,
+        "pass_rate": 1.0
+      },
+      "OpenCode-v2": {
+        "n_tasks": 9,
+        "n_passed": 7,
+        "pass_rate": 0.7778
+      },
+      "Pico": {
+        "n_tasks": 9,
+        "n_passed": 7,
+        "pass_rate": 0.7778
+      }
+    },
+    "pico_only_passes": [
+      "large-scale-text-editing"
+    ],
+    "opencode_only_passes": [
+      "chess-best-move"
+    ],
+    "both_failed": [
+      "adaptive-rejection-sampler",
+      "qemu-startup"
+    ]
+  }
+}
