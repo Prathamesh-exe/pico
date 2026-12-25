@@ -342,34 +342,46 @@ def test_load_config_dotenv_uses_configured_api_key_env(isolated_config: Path) -
     assert config.resolved_api_key() == "custom-key"
 
 
-def test_model_catalog_has_five_varied_models_per_provider() -> None:
+def test_model_catalog_has_varied_models_per_provider() -> None:
     from pico_core.config import PROVIDER_PRESETS
 
-    assert tuple(PROVIDER_PRESETS) == ("openai", "anthropic", "openrouter", "opencode-go")
-    for preset in PROVIDER_PRESETS.values():
+    assert tuple(PROVIDER_PRESETS) == ("openai", "openrouter", "opencode-go")
+    expected_counts = {"openai": 5, "openrouter": 4, "opencode-go": 3}
+    for name, preset in PROVIDER_PRESETS.items():
         assert preset.label
         assert preset.api_key_env.endswith("_API_KEY")
-        expected_count = 3 if preset.name == "opencode-go" else 5
-        assert len(preset.models) == expected_count
-        assert len({option.id for option in preset.models}) == expected_count
+        assert len(preset.models) == expected_counts[name]
+        assert len({option.id for option in preset.models}) == expected_counts[name]
         assert len({option.max_output_tokens for option in preset.models}) >= 2
+        assert all(
+            "anthropic" not in option.id.lower() and "claude" not in option.id.lower()
+            for option in preset.models
+        )
+
+
+def test_anthropic_provider_is_removed(isolated_config: Path) -> None:
+    workspace = isolated_config / "project"
+    workspace.mkdir()
+    for provider in ("anthropic", "anthropic-compatible"):
+        with pytest.raises(ConfigError, match="Unsupported provider"):
+            load_config(workspace, env={"PICO_PROVIDER": provider})
 
 
 def test_load_config_applies_provider_preset_defaults(isolated_config: Path) -> None:
     workspace = isolated_config / "project"
     workspace.mkdir()
-    config = load_config(workspace, env={"PICO_PROVIDER": "anthropic"})
-    assert config.provider == "anthropic"
-    assert config.model == "claude-3-haiku-20240307"
-    assert config.base_url == "https://api.anthropic.com/v1"
-    assert config.api_key_env == "ANTHROPIC_API_KEY"
+    config = load_config(workspace, env={"PICO_PROVIDER": "openai-compatible"})
+    assert config.provider == "openai"
+    assert config.model == "gpt-4o-mini"
+    assert config.base_url == "https://api.openai.com/v1"
+    assert config.api_key_env == "OPENAI_API_KEY"
 
     custom = load_config(
         workspace,
-        env={"PICO_PROVIDER": "anthropic-compatible", "PICO_MODEL": "custom-claude"},
+        env={"PICO_PROVIDER": "openai-compatible", "PICO_MODEL": "custom-model"},
     )
-    assert custom.provider == "anthropic"
-    assert custom.model == "custom-claude"
+    assert custom.provider == "openai"
+    assert custom.model == "custom-model"
 
     openrouter = load_config(workspace, env={"PICO_PROVIDER": "openrouter"})
     assert openrouter.provider == "openrouter"

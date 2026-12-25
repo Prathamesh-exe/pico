@@ -88,7 +88,7 @@ uv add --dev <package>                     # dev dependency
 
 ## Testing
 
-- `uv run pytest -q` must pass (228 tests currently). Add a regression test for every bug fix; never weaken assertions or skip tests to make a change pass.
+- `uv run pytest -q` must pass (236 tests currently). Add a regression test for every bug fix; never weaken assertions or skip tests to make a change pass.
 - Keep tests offline: unit tests use `tests/helpers.py` fakes (`FakeUI`, `FakeProvider`, `ScriptedApprover`, `RecordingApprover`, `make_config`, `make_ctx`) and `httpx.MockTransport` with injected sleep. `tests/test_e2e.py` runs `pico.py` as a subprocess against a local `ThreadingHTTPServer` with isolated `HOME`/`USERPROFILE`, cleared proxy/`PICO_*`/key env vars, a dummy key, and `NO_PROXY=127.0.0.1,localhost`.
 - E2E tests assert request headers/payloads, streamed output, and exit codes - not colours or timing.
 - Key/dotenv tests: parser quotes/comments/`export`/inline comments, precedence `config.api_key` > env > workspace `.env` > user `.env`, empty workspace value falls through, `PICO_*`/other `.env` values ignored and not exported, `--check` reports a missing key and one-shot requests without a key exit cleanly with code `2` while the REPL starts and warns on request, masking in `public_dict()`.

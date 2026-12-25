@@ -161,7 +161,6 @@ def base_env(home: Path, *, key: str | None = "test-key", extra: dict[str, str] 
     for name in list(env):
         if name.startswith("PICO_") or name in {
             "OPENAI_API_KEY",
-            "ANTHROPIC_API_KEY",
             "HTTP_PROXY",
             "HTTPS_PROXY",
             "ALL_PROXY",

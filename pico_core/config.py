@@ -53,19 +53,6 @@ PROVIDER_PRESETS: dict[str, ProviderPreset] = {
             ModelOption("o3", "Reasoning · high output", 200_000, 100_000),
         ),
     ),
-    "anthropic": ProviderPreset(
-        name="anthropic",
-        label="Anthropic-compatible",
-        base_url="https://api.anthropic.com/v1",
-        api_key_env="ANTHROPIC_API_KEY",
-        models=(
-            ModelOption("claude-3-haiku-20240307", "Fast · low cost", 200_000, 4_096),
-            ModelOption("claude-3-5-haiku-latest", "Fast · balanced", 200_000, 8_192),
-            ModelOption("claude-3-5-sonnet-latest", "General · balanced", 200_000, 8_192),
-            ModelOption("claude-3-7-sonnet-latest", "Reasoning · long output", 200_000, 64_000),
-            ModelOption("claude-sonnet-4-20250514", "Flagship · long output", 200_000, 64_000),
-        ),
-    ),
     "openrouter": ProviderPreset(
         name="openrouter",
         label="OpenRouter",
@@ -74,7 +61,6 @@ PROVIDER_PRESETS: dict[str, ProviderPreset] = {
         models=(
             ModelOption("meta-llama/llama-3.1-8b-instruct", "Fast · low cost", 131_072, 4_096),
             ModelOption("google/gemini-2.0-flash-001", "Fast · large context", 1_048_576, 8_192),
-            ModelOption("anthropic/claude-3.5-sonnet", "General · balanced", 200_000, 8_192),
             ModelOption("openai/gpt-4o-mini", "General · low cost", 128_000, 16_384),
             ModelOption("openai/o3", "Reasoning · high output", 200_000, 100_000),
         ),
@@ -93,7 +79,6 @@ PROVIDER_PRESETS: dict[str, ProviderPreset] = {
 }
 PROVIDER_ALIASES = {
     "openai-compatible": "openai",
-    "anthropic-compatible": "anthropic",
     "open-router": "openrouter",
     "opencode": "opencode-go",
 }

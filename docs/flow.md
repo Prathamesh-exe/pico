@@ -98,7 +98,7 @@ Dependency direction is one-way: `pico.py` → `pico_core.repl` / `pico_core.age
                            │  HTTPS + provider auth headers
                            ▼
         ┌────────────────────────────────────────────────────────┐
-        │ OpenAI-compatible or Anthropic-compatible endpoint      │
+        │ OpenAI-compatible endpoint (OpenAI/OpenRouter/OpenCode Go)      │
         │ Model: configured model ID from provider preset         │
         └────────────────────────────────────────────────────────┘
 ```

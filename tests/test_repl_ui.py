@@ -414,14 +414,17 @@ def test_repl_run_turn_success_error_and_cancel(tmp_path: Path) -> None:
 
 def test_repl_models_and_providers_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test-openai")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-anthropic")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter")
+    monkeypatch.setenv("OPENCODE_API_KEY", "test-opencode")
     agent, _provider, ui = make_repl_agent(tmp_path)
 
     assert _handle_command(agent, ui, "/providers") == ("handled", None)
     title, rows = ui.kv_tables[-1]
     assert title == "Providers"
-    assert len(rows) == 4
+    assert len(rows) == 3
     assert "current" in rows[0][1]
+    assert "openrouter" in rows[1][1]
+    assert "opencode-go" in rows[2][1]
 
     assert _handle_command(agent, ui, "/models") == ("handled", None)
     title, rows = ui.kv_tables[-1]
@@ -434,37 +437,29 @@ def test_repl_models_and_providers_commands(tmp_path: Path, monkeypatch: pytest.
     assert agent.config.model == "gpt-4o"
     assert "gpt-4o" in ui.infos[-1]
 
-    assert _handle_command(agent, ui, "/providers anthropic") == ("handled", None)
-    assert agent.config.provider == "anthropic"
-    assert agent.config.model == "claude-3-haiku-20240307"
-    assert agent.config.base_url == "https://api.anthropic.com/v1"
-    assert agent.config.api_key_env == "ANTHROPIC_API_KEY"
-    assert agent.config.resolved_api_key() == "test-anthropic"
-    assert agent.provider.provider_label == "Anthropic-compatible"
-
+    assert _handle_command(agent, ui, "/providers openrouter") == ("handled", None)
+    assert agent.config.provider == "openrouter"
+    assert agent.config.model == "meta-llama/llama-3.1-8b-instruct"
+    assert agent.config.base_url == "https://openrouter.ai/api/v1"
+    assert agent.config.api_key_env == "OPENROUTER_API_KEY"
+    assert agent.config.resolved_api_key() == "test-openrouter"
+    assert agent.provider.provider_label == "OpenRouter"
     title, rows = ui.kv_tables[-1]
-    assert title == "Models · anthropic"
-    assert len(rows) == 5
+    assert title == "Models · openrouter"
+    assert len(rows) == 4
+    assert "openai/o3" in rows[3][1]
+    assert all(
+        "anthropic" not in row[1].lower() and "claude" not in row[1].lower()
+        for row in rows
+    )
 
-    assert _handle_command(agent, ui, "/models 5") == ("handled", None)
-    assert agent.config.model == "claude-sonnet-4-20250514"
+    assert _handle_command(agent, ui, "/models 4") == ("handled", None)
+    assert agent.config.model == "openai/o3"
 
     assert _handle_command(agent, ui, "/models openai 3") == ("handled", None)
     assert agent.config.provider == "openai"
     assert agent.config.model == "gpt-4.1-mini"
 
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter")
-    assert _handle_command(agent, ui, "/providers openrouter") == ("handled", None)
-    assert agent.config.provider == "openrouter"
-    assert agent.config.model == "meta-llama/llama-3.1-8b-instruct"
-    assert agent.config.base_url == "https://openrouter.ai/api/v1"
-    assert agent.config.resolved_api_key() == "test-openrouter"
-    assert agent.provider.provider_label == "OpenRouter"
-    title, rows = ui.kv_tables[-1]
-    assert title == "Models · openrouter"
-    assert len(rows) == 5
-
-    monkeypatch.setenv("OPENCODE_API_KEY", "test-opencode")
     assert _handle_command(agent, ui, "/providers opencode-go") == ("handled", None)
     assert agent.config.provider == "opencode-go"
     assert agent.config.model == "deepseek-v4.1-flash"
@@ -474,6 +469,10 @@ def test_repl_models_and_providers_commands(tmp_path: Path, monkeypatch: pytest.
     assert title == "Models · opencode-go"
     assert len(rows) == 3
 
+    assert _handle_command(agent, ui, "/providers anthropic") == ("handled", None)
+    assert agent.config.provider == "opencode-go"
+    assert "Unknown provider" in ui.warnings[-1]
+
     assert _handle_command(agent, ui, "/providers 9") == ("handled", None)
     assert "Unknown provider number" in ui.warnings[-1]
 
@@ -482,7 +481,6 @@ def test_repl_apikey_command_and_missing_key_turn(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     agent, provider, ui = make_repl_agent(tmp_path)
     agent.config.api_key = None
 
@@ -514,28 +512,28 @@ def test_repl_providers_and_models_prompt_for_selection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test-openai")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-anthropic")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter")
     agent, _provider, ui = make_repl_agent(tmp_path)
 
     ui.prompt_choice = lambda prompt: "2"  # type: ignore[attr-defined]
     assert _handle_command(agent, ui, "/providers") == ("handled", None)
-    assert agent.config.provider == "anthropic"
-    assert agent.config.model == "claude-3-haiku-20240307"
+    assert agent.config.provider == "openrouter"
+    assert agent.config.model == "meta-llama/llama-3.1-8b-instruct"
+
+    ui.prompt_choice = lambda prompt: "3"  # type: ignore[attr-defined]
+    assert _handle_command(agent, ui, "/models") == ("handled", None)
+    assert agent.config.model == "openai/gpt-4o-mini"
 
     ui.prompt_choice = lambda prompt: "4"  # type: ignore[attr-defined]
-    assert _handle_command(agent, ui, "/models") == ("handled", None)
-    assert agent.config.model == "claude-3-7-sonnet-latest"
-
-    ui.prompt_choice = lambda prompt: "2"  # type: ignore[attr-defined]
     assert _handle_command(agent, ui, "/model") == ("handled", None)
-    assert agent.config.model == "claude-3-5-haiku-latest"
+    assert agent.config.model == "openai/o3"
 
     ui.prompt_choice = lambda prompt: ""  # type: ignore[attr-defined]
     assert _handle_command(agent, ui, "/providers") == ("handled", None)
-    assert agent.config.provider == "anthropic"
+    assert agent.config.provider == "openrouter"
 
-    choices = iter(["9", "1"])
+    choices = iter(["9", "2"])
     ui.prompt_choice = lambda prompt: next(choices)  # type: ignore[attr-defined]
     assert _handle_command(agent, ui, "/models") == ("handled", None)
-    assert agent.config.model == "claude-3-haiku-20240307"
-    assert "Choose a number from 1 to 5" in ui.warnings[-1]
+    assert agent.config.model == "google/gemini-2.0-flash-001"
+    assert "Choose a number from 1 to 4" in ui.warnings[-1]

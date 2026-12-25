@@ -102,7 +102,6 @@ def run_shell(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     for name in {
         ctx.config.api_key_env,
         "OPENAI_API_KEY",
-        "ANTHROPIC_API_KEY",
         "OPENROUTER_API_KEY",
         "OPENCODE_API_KEY",
         "PICO_API_KEY",

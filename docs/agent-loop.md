@@ -361,7 +361,7 @@ Accept: text/event-stream
 User-Agent: pico/0.1.0
 ```
 
-Anthropic-compatible requests use `/messages` and the `x-api-key`, `anthropic-version`, `Content-Type`, `Accept`, and `User-Agent` headers instead. The provider factory in `pico_core/llm.py` selects the client from `config.provider`.
+All provider presets use this OpenAI-compatible request shape; presets select the base URL, model catalog, and API-key variable.
 
 ### SSE parsing
 
