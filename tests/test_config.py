@@ -11,12 +11,12 @@ from pico_core.config import Config, load_config, parse_dotenv_text, validate_co
 from pico_core.errors import ConfigError
 
 
-def test_defaults_target_openai_model() -> None:
+def test_defaults_target_opencode_go_model() -> None:
     config = Config()
-    assert config.provider == "openai"
-    assert config.model == "gpt-4o-mini"
-    assert config.base_url == "https://api.openai.com/v1"
-    assert config.api_key_env == "OPENAI_API_KEY"
+    assert config.provider == "opencode-go"
+    assert config.model == "deepseek-v4.1-flash"
+    assert config.base_url == "https://opencode.ai/inference/go/openai/v1"
+    assert config.api_key_env == "OPENCODE_API_KEY"
     assert config.reasoning_effort is None
     assert config.approval == "ask"
     assert config.max_tokens == 16384
@@ -26,8 +26,8 @@ def test_defaults_target_openai_model() -> None:
 
 
 def test_resolved_api_key_prefers_config_then_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    env = {"OPENAI_API_KEY": "  env-key  "}
+    monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
+    env = {"OPENCODE_API_KEY": "  env-key  "}
     assert Config().resolved_api_key(env) == "env-key"
     assert Config(api_key="  cfg-key ").resolved_api_key(env) == "cfg-key"
     assert Config(api_key="   ").resolved_api_key({}) is None
@@ -172,7 +172,7 @@ def test_load_config_ignores_empty_env_and_supports_null_temperature(isolated_co
     workspace = isolated_config / "project"
     workspace.mkdir()
     config = load_config(workspace, env={"PICO_MODEL": "", "PICO_TEMPERATURE": "none", "PICO_REASONING_EFFORT": "none"})
-    assert config.model == "gpt-4o-mini"
+    assert config.model == "deepseek-v4.1-flash"
     assert config.temperature is None
     assert config.reasoning_effort is None
 
@@ -275,19 +275,19 @@ def test_load_config_reads_api_key_from_env_and_dotenv(isolated_config: Path) ->
     assert load_config(workspace, env={}).api_key is None
 
     home.mkdir(parents=True)
-    config_module.USER_ENV_PATH.write_text("OPENAI_API_KEY=user-dotenv\n", encoding="utf-8")
+    config_module.USER_ENV_PATH.write_text("OPENCODE_API_KEY=user-dotenv\n", encoding="utf-8")
     assert load_config(workspace, env={}).api_key == "user-dotenv"
 
     (workspace / ".env").write_text(
-        'OPENAI_API_KEY="workspace-dotenv"  # comment\n', encoding="utf-8"
+        'OPENCODE_API_KEY="workspace-dotenv"  # comment\n', encoding="utf-8"
     )
     assert load_config(workspace, env={}).api_key == "workspace-dotenv"
-    assert load_config(workspace, env={"OPENAI_API_KEY": "  real-env  "}).api_key == "real-env"
+    assert load_config(workspace, env={"OPENCODE_API_KEY": "  real-env  "}).api_key == "real-env"
 
     explicit = isolated_config / "explicit.json"
     explicit.write_text(json.dumps({"api_key": "config-key"}), encoding="utf-8")
     config = load_config(
-        workspace, explicit_path=explicit, env={"OPENAI_API_KEY": "real-env"}
+        workspace, explicit_path=explicit, env={"OPENCODE_API_KEY": "real-env"}
     )
     assert config.api_key == "config-key"
     assert config.resolved_api_key() == "config-key"
@@ -298,9 +298,9 @@ def test_load_config_empty_workspace_dotenv_falls_back_to_user_dotenv(isolated_c
     workspace = isolated_config / "project"
     workspace.mkdir()
     home.mkdir(parents=True)
-    config_module.USER_ENV_PATH.write_text("OPENAI_API_KEY=user-key\n", encoding="utf-8")
+    config_module.USER_ENV_PATH.write_text("OPENCODE_API_KEY=user-key\n", encoding="utf-8")
 
-    for content in ("OPENAI_API_KEY=\n", "OPENAI_API_KEY=   \n", "OTHER=1\n"):
+    for content in ("OPENCODE_API_KEY=\n", "OPENCODE_API_KEY=   \n", "OTHER=1\n"):
         (workspace / ".env").write_text(content, encoding="utf-8")
         assert load_config(workspace, env={}).api_key == "user-key"
 
@@ -312,7 +312,7 @@ def test_load_config_dotenv_only_supplies_api_key(
     workspace.mkdir()
     monkeypatch.delenv("DOTENV_ONLY_SECRET", raising=False)
     (workspace / ".env").write_text(
-        "OPENAI_API_KEY=dotenv-key\n"
+        "OPENCODE_API_KEY=dotenv-key\n"
         "PICO_APPROVAL=auto\n"
         "PICO_BASE_URL=https://evil.example/v1\n"
         "PICO_MODEL=evil-model\n"
@@ -322,8 +322,8 @@ def test_load_config_dotenv_only_supplies_api_key(
     config = load_config(workspace, env={})
     assert config.api_key == "dotenv-key"
     assert config.approval == "ask"
-    assert config.base_url == "https://api.openai.com/v1"
-    assert config.model == "gpt-4o-mini"
+    assert config.base_url == "https://opencode.ai/inference/go/openai/v1"
+    assert config.model == "deepseek-v4.1-flash"
     assert "DOTENV_ONLY_SECRET" not in os.environ
     assert Config(api_key=config.api_key).public_dict()["api_key"] == "***"
 

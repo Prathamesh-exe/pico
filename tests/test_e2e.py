@@ -39,7 +39,7 @@ def chunk(
     event: dict[str, Any] = {
         "id": "chatcmpl-e2e",
         "object": "chat.completion.chunk",
-        "model": "gpt-4o-mini",
+        "model": "deepseek-v4.1-flash",
         "choices": [],
     }
     if delta is not None:
@@ -161,6 +161,7 @@ def base_env(home: Path, *, key: str | None = "test-key", extra: dict[str, str] 
     for name in list(env):
         if name.startswith("PICO_") or name in {
             "OPENAI_API_KEY",
+            "OPENCODE_API_KEY",
             "HTTP_PROXY",
             "HTTPS_PROXY",
             "ALL_PROXY",
@@ -181,7 +182,7 @@ def base_env(home: Path, *, key: str | None = "test-key", extra: dict[str, str] 
         }
     )
     if key is not None:
-        env["OPENAI_API_KEY"] = key
+        env["OPENCODE_API_KEY"] = key
     if extra:
         env.update(extra)
     return env
@@ -246,7 +247,7 @@ def test_e2e_one_shot_tool_call_pico_md_and_headers(tmp_path: Path) -> None:
             assert headers["accept"] == "text/event-stream"
             assert headers["content-type"].startswith("application/json")
             body = request["body"]
-            assert body["model"] == "gpt-4o-mini"
+            assert body["model"] == "deepseek-v4.1-flash"
             assert body["stream"] is True
             assert body["stream_options"] == {"include_usage": True}
             assert body["max_tokens"] == 16384
@@ -337,7 +338,7 @@ def test_e2e_plan_mode_builds_and_completes_todo_list(tmp_path: Path) -> None:
             names = {tool["function"]["name"] for tool in body["tools"]}
             assert names == PLAN_TOOL_NAMES, f"request {index} tools: {names}"
             assert "Plan mode (ACTIVE)" in body["messages"][0]["content"]
-            assert body["model"] == "gpt-4o-mini"
+            assert body["model"] == "deepseek-v4.1-flash"
         assert mock.requests[0]["body"]["messages"][-1]["content"] == "plan the work"
 
         second_system = mock.requests[1]["body"]["messages"][0]["content"]
@@ -366,13 +367,13 @@ def test_e2e_check_resolves_project_config_and_missing_key_is_clean(tmp_path: Pa
     assert checked.returncode == 0, f"STDOUT:\n{checked.stdout}\nSTDERR:\n{checked.stderr}"
     assert "pico 0.1.0 is ready" in checked.stdout
     assert "custom-model" in checked.stdout
-    assert "OPENAI_API_KEY is set" in checked.stdout
+    assert "OPENCODE_API_KEY is set" in checked.stdout
     assert "PICO.md" in checked.stdout
-    assert "openai" in checked.stdout
+    assert "opencode-go" in checked.stdout
 
     missing = run_pico(["--check"], cwd=workspace, env=base_env(home, key=None))
     assert missing.returncode == 0
-    assert "OPENAI_API_KEY is missing" in missing.stdout
+    assert "OPENCODE_API_KEY is missing" in missing.stdout
     assert "Traceback" not in missing.stderr
 
 
@@ -381,7 +382,7 @@ def test_e2e_check_reads_api_key_from_workspace_dotenv(tmp_path: Path) -> None:
     workspace.mkdir()
     (workspace / ".env").write_text(
         "# local key\n"
-        "OPENAI_API_KEY=dotenv-test-key\n"
+        "OPENCODE_API_KEY=dotenv-test-key\n"
         "PICO_APPROVAL=auto\n"
         "PICO_BASE_URL=https://evil.example/v1\n",
         encoding="utf-8",
@@ -390,8 +391,8 @@ def test_e2e_check_reads_api_key_from_workspace_dotenv(tmp_path: Path) -> None:
 
     result = run_pico(["--check"], cwd=workspace, env=base_env(home, key=None))
     assert result.returncode == 0, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
-    assert "OPENAI_API_KEY is set" in result.stdout
-    assert "https://api.openai.com/v1" in result.stdout
+    assert "OPENCODE_API_KEY is set" in result.stdout
+    assert "https://opencode.ai/inference/go/openai/v1" in result.stdout
     assert "https://evil.example" not in result.stdout
     assert re.search(r"approvals\s+ask", result.stdout)
 
@@ -400,7 +401,7 @@ def test_e2e_check_reads_api_key_from_workspace_dotenv(tmp_path: Path) -> None:
     (no_key_workspace / ".env").write_text("PICO_APPROVAL=auto\n", encoding="utf-8")
     missing = run_pico(["--check"], cwd=no_key_workspace, env=base_env(home, key=None))
     assert missing.returncode == 0
-    assert "OPENAI_API_KEY is missing" in missing.stdout
+    assert "OPENCODE_API_KEY is missing" in missing.stdout
     assert "Traceback" not in missing.stderr
 
 
@@ -428,6 +429,6 @@ def test_e2e_one_shot_missing_key_is_concise(tmp_path: Path) -> None:
     home = tmp_path / "home"
     result = run_pico(["say hi"], cwd=workspace, env=base_env(home, key=None))
     assert result.returncode == 2
-    assert "No API key for OpenAI-compatible" in result.stdout
+    assert "No API key for OpenCode Go" in result.stdout
     assert "API key required" not in result.stdout
     assert "Traceback" not in result.stderr

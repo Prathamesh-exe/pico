@@ -139,7 +139,13 @@ class RecordingApprover:
 
 
 def make_config(**overrides: Any) -> Config:
+    # Pin generic provider behavior for tests that are not about defaults;
+    # default-provider behavior is covered in test_config.py and test_e2e.py.
     values: dict[str, Any] = {
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "base_url": "https://api.openai.com/v1",
+        "api_key_env": "OPENAI_API_KEY",
         "api_key": "test-key",
         "retry_base_delay": 0.0,
     }
