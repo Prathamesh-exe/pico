@@ -30,7 +30,13 @@ class FakeUI:
         self.approvals: list[ApprovalRequest] = []
         self.summaries: list[dict[str, Any]] = []
         self.kv_tables: list[tuple[str | None, list[tuple[str, str]]]] = []
+        self.update_notifications: list[str] = []
         self.next_decision = ApprovalDecision.ALLOW
+
+    def update_notification(self) -> None:
+        message = "Update available! Run /update to upgrade PICO."
+        self.update_notifications.append(message)
+        self.events.append(("update_notification", message))
 
     def on_stream_start(self, step: int) -> None:
         self.events.append(("stream_start", step))
@@ -175,6 +181,44 @@ def make_ctx(
         permissions=permissions,
         plan=plan if plan is not None else Plan(),
         ui=ui,
+    )
+
+
+def make_compaction_summary(
+    goal: str = "Continue the current task",
+    *,
+    completed: list[str] | None = None,
+    in_progress: list[str] | None = None,
+    blocked: list[str] | None = None,
+    next_steps: list[str] | None = None,
+    technical: list[str] | None = None,
+) -> str:
+    """Build a valid structured compaction checkpoint for deterministic tests."""
+    completed = completed or ["Initial work completed"]
+    in_progress = in_progress or ["Current task in progress"]
+    blocked = blocked or ["None known"]
+    next_steps = next_steps or ["Continue from the latest user request"]
+    technical = technical or ["Relevant source details preserved"]
+
+    def bullets(items: list[str]) -> str:
+        return "\n".join(f"- {item}" for item in items)
+
+    numbered = "\n".join(f"{index}. {item}" for index, item in enumerate(next_steps, 1))
+    return (
+        "# Compaction Summary\n\n"
+        f"## Current Goal\n{goal}\n\n"
+        "## Constraints and Preferences\n- Preserve existing behavior\n\n"
+        "## Progress\n\n"
+        f"### Completed\n{bullets(completed)}\n\n"
+        f"### In Progress\n{bullets(in_progress)}\n\n"
+        f"### Blocked\n{bullets(blocked)}\n\n"
+        "## Key Decisions\n- Keep the runtime lightweight\n\n"
+        f"## Technical Context\n{bullets(technical)}\n\n"
+        f"## Next Steps\n{numbered}\n\n"
+        "## Files\n\n"
+        "### Read\n- Existing files inspected\n\n"
+        "### Modified\n- Files changed so far\n\n"
+        "## Critical Context\n- Do not lose the current objective\n"
     )
 
 

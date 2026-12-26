@@ -1,0 +1,286 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Check installer syntax
+        run: bash -n install.sh
+
+      - name: Run tests
+        run: uv run pytest -o addopts="" -q
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            runner: ubuntu-latest
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+          - platform: darwin-x86_64
+            runner: macos-15-intel
+          - platform: darwin-arm64
+            runner: macos-15
+          - platform: windows-x86_64
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --frozen --no-dev
+
+      - name: Verify tag matches package version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(uv run --no-sync python -c 'import pico_core; print(pico_core.__version__)')"
+          PROJECT_VERSION="$(grep -m1 '^version = ' pyproject.toml | sed 's/.*"\(.*\)".*/\1/')"
+          if [ "$VERSION" != "$PKG_VERSION" ] || [ "$VERSION" != "$PROJECT_VERSION" ]; then
+            echo "Tag ${GITHUB_REF_NAME} must match pico_core.__version__ (${PKG_VERSION}) and pyproject.toml version (${PROJECT_VERSION})." >&2
+            exit 1
+          fi
+          echo "Building Pico ${VERSION} for ${{ matrix.platform }}."
+
+      - name: Build application bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          PLATFORM="${{ matrix.platform }}"
+          BUNDLE_NAME="pico-${VERSION}-${PLATFORM}"
+          BUNDLE="dist/${BUNDLE_NAME}"
+          rm -rf "$BUNDLE"
+          mkdir -p "$BUNDLE/vendor" dist/release
+          cp pico.py "$BUNDLE/"
+          cp -R pico_core "$BUNDLE/"
+          uv export --frozen --no-dev --no-emit-project --no-hashes -o dist/requirements.txt
+          PYTHON_BIN="$(uv run --no-sync python -c 'import sys; print(sys.executable)')"
+          uv pip install --python "$PYTHON_BIN" --target "$BUNDLE/vendor" -r dist/requirements.txt
+          if [ ! -d "$BUNDLE/vendor/rich" ] || [ ! -d "$BUNDLE/vendor/httpx" ]; then
+            echo "Vendor dependencies are incomplete in $BUNDLE/vendor." >&2
+            exit 1
+          fi
+          BUNDLE_DIR="$(cd "$BUNDLE" && pwd)"
+          if command -v cygpath >/dev/null 2>&1; then
+            BUNDLE_PYPATH="$(cygpath -w "$BUNDLE_DIR/vendor")"
+          else
+            BUNDLE_PYPATH="$BUNDLE_DIR/vendor"
+          fi
+          SMOKE_DIR="$(mktemp -d)"
+          OUTPUT="$(cd "$SMOKE_DIR" && PYTHONPATH="$BUNDLE_PYPATH" uv run --no-sync --project "$GITHUB_WORKSPACE" python "$BUNDLE_DIR/pico.py" --version)"
+          if [ "$OUTPUT" != "pico ${VERSION}" ]; then
+            echo "Smoke test failed: expected 'pico ${VERSION}', got '${OUTPUT}'." >&2
+            exit 1
+          fi
+          (cd "$SMOKE_DIR" && PYTHONPATH="$BUNDLE_PYPATH" uv run --no-sync --project "$GITHUB_WORKSPACE" python - "$BUNDLE_PYPATH" <<'PY'
+          import pathlib, sys
+          vendor = pathlib.Path(sys.argv[1]).resolve()
+          import ddgs, httpx, pathspec, prompt_toolkit, rich
+          for module in (ddgs, httpx, pathspec, prompt_toolkit, rich):
+              location = pathlib.Path(module.__file__).resolve()
+              if vendor not in location.parents:
+                  print(f"{module.__name__} loaded from {location}, expected under {vendor}", file=sys.stderr)
+                  raise SystemExit(1)
+          PY
+          )
+          echo "Bundle verified from vendor: ${OUTPUT}"
+
+      - name: Package archive and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          PLATFORM="${{ matrix.platform }}"
+          ASSET="pico-${VERSION}-${PLATFORM}.tar.gz"
+          BUNDLE_NAME="pico-${VERSION}-${PLATFORM}"
+          rm -f "dist/release/${ASSET}"
+          tar -czf "dist/release/${ASSET}" -C dist "$BUNDLE_NAME"
+          uv run --no-sync python - "dist/release/${ASSET}" "${PLATFORM}" "${VERSION}" > "dist/metadata-${PLATFORM}.json" <<'PY'
+          import hashlib, json, os, pathlib, sys
+          asset_path = pathlib.Path(sys.argv[1])
+          platform, version = sys.argv[2], sys.argv[3]
+          digest = hashlib.sha256(asset_path.read_bytes()).hexdigest()
+          print(json.dumps({
+              "version": version,
+              "tag": f"v{version}",
+              "channel": "beta" if "-" in version else "stable",
+              "platform": platform,
+              "asset": asset_path.name,
+              "sha256": digest,
+              "size": asset_path.stat().st_size,
+              "commit": os.environ.get("GITHUB_SHA", ""),
+          }, indent=2))
+          PY
+          DIGEST="$(uv run --no-sync python -c 'import json, pathlib, sys; print(json.loads(pathlib.Path(sys.argv[1]).read_text())["sha256"])' "dist/metadata-${PLATFORM}.json")"
+          printf '%s  %s\n' "$DIGEST" "$ASSET" > "dist/checksum-${PLATFORM}.txt"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pico-${{ matrix.platform }}
+          path: |
+            dist/release/pico-*.tar.gz
+            dist/checksum-*.txt
+            dist/metadata-*.json
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: pico-*
+          merge-multiple: true
+
+      - name: Merge checksums and version metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist/release
+          rm -f dist/release/*
+          mv artifacts/pico-*.tar.gz dist/release/
+          REGISTRY="$(mktemp)"
+          : > "$REGISTRY"
+          for checksum in artifacts/checksum-*.txt; do
+            cat "$checksum" >> "$REGISTRY"
+          done
+          sort -k2 "$REGISTRY" > "dist/release/checksums.txt"
+          rm -f "$REGISTRY"
+          python3 - "dist/release" "artifacts" "${VERSION}" "${GITHUB_REF_NAME}" <<'PY'
+          import hashlib, json, pathlib, sys
+          release_dir = pathlib.Path(sys.argv[1])
+          artifacts_dir = pathlib.Path(sys.argv[2])
+          version, tag = sys.argv[3], sys.argv[4]
+          metadata = []
+          for path in sorted(artifacts_dir.glob("metadata-*.json")):
+              metadata.append(json.loads(path.read_text(encoding="utf-8")))
+          payload = {
+              "version": version,
+              "tag": tag,
+              "channel": "beta" if "-" in version else "stable",
+              "repository": "Prathamesh-exe/pico",
+              "installer": "https://raw.githubusercontent.com/Prathamesh-exe/pico/main/install.sh",
+              "assets": [
+                  {
+                      "platform": item["platform"],
+                      "name": item["asset"],
+                      "sha256": item["sha256"],
+                      "size": item["size"],
+                  }
+                  for item in sorted(metadata, key=lambda entry: entry["platform"])
+              ],
+          }
+          metadata_path = release_dir / "release-metadata.json"
+          metadata_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+          checksum_path = release_dir / "checksums.txt"
+          lines = [line for line in checksum_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+          digest = hashlib.sha256(metadata_path.read_bytes()).hexdigest()
+          lines.append(f"{digest}  {metadata_path.name}")
+          checksum_path.write_text("\n".join(sorted(lines, key=lambda line: line.split()[-1])) + "\n", encoding="utf-8")
+          print(f"Prepared {len(payload['assets'])} platform assets for {tag}.")
+          PY
+          ls -l dist/release
+
+      - name: Write release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          PREVIOUS="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+          {
+            echo "Pico ${VERSION} (${TAG})"
+            echo
+            echo "## Install"
+            echo
+            echo '```sh'
+            echo 'curl -fsSL https://raw.githubusercontent.com/Prathamesh-exe/pico/main/install.sh | bash'
+            echo '```'
+            echo
+            echo "Requires Python 3.10+ and installs per user under \`~/.local/share/pico\` with a launcher in \`~/.local/bin\`."
+            echo
+            echo "## Update"
+            echo
+            echo 'Run `pico update` or `/update` inside Pico, then restart. Existing configuration, credentials, sessions, skills, and project data are preserved.'
+            echo
+            echo "## Changes"
+            echo
+            if [ -n "$PREVIOUS" ]; then
+              git log --no-merges --pretty=format:'- %s (%h)' "${PREVIOUS}..${TAG}"
+            else
+              git log --no-merges --pretty=format:'- %s (%h)' "${TAG}"
+            fi
+            echo
+          } > RELEASE_NOTES.md
+          if [ -n "$PREVIOUS" ]; then
+            echo "Notes since ${PREVIOUS}." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          cat RELEASE_NOTES.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          if [ -f dist/release/release-metadata.json ]; then
+            :
+          else
+            echo "release-metadata.json is missing." >&2
+            exit 1
+          fi
+          if [ "${VERSION#*-}" != "$VERSION" ]; then
+            RELEASE_FLAGS=(--prerelease)
+          else
+            RELEASE_FLAGS=(--latest)
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/release/* --clobber
+            gh release edit "$TAG" --title "Pico ${VERSION}" --notes-file RELEASE_NOTES.md "${RELEASE_FLAGS[@]}"
+          else
+            gh release create "$TAG" dist/release/* --verify-tag --title "Pico ${VERSION}" --notes-file RELEASE_NOTES.md "${RELEASE_FLAGS[@]}"
+          fi

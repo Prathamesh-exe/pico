@@ -231,6 +231,9 @@ class NullUI:
     def warn(self, text: str) -> None:
         pass
 
+    def update_notification(self) -> None:
+        pass
+
     def error(self, message: str, hint: str | None = None) -> None:
         pass
 
@@ -643,6 +646,12 @@ class RichUI:
     # ------------------------------------------------------------------ messages
     def info(self, text: str) -> None:
         self.console.print(Text(self._safe(text), style=_MUTED))
+
+    def update_notification(self) -> None:
+        """Single-line, non-intrusive update notice; never steals focus or redraws history."""
+        self.console.print(
+            Text("Update available! Run /update to upgrade PICO.", style=_BRAND)
+        )
 
     def warn(self, text: str) -> None:
         self.console.print(

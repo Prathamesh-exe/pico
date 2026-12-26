@@ -26,8 +26,16 @@ from pico_core.errors import ConfigError, LLMError
 from pico_core.llm import create_provider
 from pico_core.permissions import InteractiveApprover, PermissionManager
 from pico_core.repl import run_repl
+from pico_core.repository_intelligence import RepositoryIntelligenceManager
+from pico_core.sessions import SessionManager, SessionError
 from pico_core.tools import build_default_registry
 from pico_core.ui import RichUI, can_encode, safe_text
+from pico_core.updates import (
+    UpdateError,
+    UpdateService,
+    detect_installation,
+    uninstall_pico,
+)
 
 PROVIDER_LABELS = {name: preset.label for name, preset in PROVIDER_PRESETS.items()}
 
@@ -38,6 +46,10 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Pico - a small, effective terminal coding agent with BYOK support "
             "for OpenAI-compatible, OpenRouter, and OpenCode Go APIs."
+        ),
+        epilog=(
+            "Management commands: pico update | pico update check | "
+            "pico uninstall [--purge]"
         ),
     )
     parser.add_argument(
@@ -97,7 +109,113 @@ def build_parser() -> argparse.ArgumentParser:
         help="Validate configuration and credentials, print the resolved setup, then exit.",
     )
     parser.add_argument("--version", action="version", version=f"pico {__version__}")
+    parser.add_argument("--purge", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
     return parser
+
+
+def _management_command(args: argparse.Namespace) -> tuple[str, str] | None:
+    tokens = list(args.prompt or [])
+    if not tokens:
+        return None
+    first = tokens[0].lower()
+    if first == "update":
+        if len(tokens) == 1:
+            return ("update", "update")
+        if len(tokens) == 2 and tokens[1].lower() == "check":
+            return ("update", "check")
+        return ("invalid", "update")
+    if first == "uninstall":
+        if len(tokens) == 1:
+            return ("uninstall", "")
+        return ("invalid", "uninstall")
+    return None
+
+
+def _management_config(args: argparse.Namespace) -> Config:
+    try:
+        workspace = _resolve_workspace(args.cwd)
+        return load_config(workspace, explicit_path=args.config)
+    except Exception:
+        # Management commands must remain usable even if the current project has
+        # an unrelated broken config file.
+        return Config()
+
+
+def _confirm_purge(paths: Any) -> bool:
+    shown = [str(path) for path in paths]
+    try:
+        sys.stdout.write(
+            "This will permanently delete Pico user configuration, credentials, sessions, "
+            "user skills, and memory:\n"
+            + "".join(f"  {path}\n" for path in shown)
+            + "Project-level .pico/ files and your workspaces are not touched.\n"
+            + "Type 'yes' to continue: "
+        )
+        sys.stdout.flush()
+        answer = sys.stdin.readline().strip().lower()
+    except Exception:
+        return False
+    return answer in {"yes", "y"}
+
+
+def _run_management_command(
+    args: argparse.Namespace, command: tuple[str, str]
+) -> int:
+    ui = RichUI(show_reasoning=False)
+    kind, subcommand = command
+    if kind == "invalid":
+        ui.warn(
+            "Usage: pico update [check]  |  pico uninstall [--purge]"
+        )
+        return 2
+    config = _management_config(args)
+    if kind == "update":
+        service = UpdateService(config, ui=ui)
+        try:
+            if subcommand == "check":
+                try:
+                    check = service.check(force=True)
+                except UpdateError as exc:
+                    ui.warn(f"Update check failed: {exc}")
+                    return 1
+                if check.update_available:
+                    ui.info(
+                        f"Update available: Pico {check.latest_version} "
+                        f"(installed {check.current_version}). Run `pico update` to upgrade."
+                    )
+                else:
+                    ui.info(f"Pico {check.current_version} is up to date.")
+                return 0
+            result = service.update()
+            if result.ok:
+                ui.info(result.message)
+            else:
+                ui.warn(result.message)
+            return 0 if result.ok else 1
+        finally:
+            service.close()
+    installation = detect_installation()
+    confirm = None
+    if args.purge:
+        confirm = (lambda _paths: True) if args.yes else _confirm_purge
+    result = uninstall_pico(
+        installation=installation,
+        config=config,
+        purge=bool(args.purge),
+        confirm_purge=confirm,
+    )
+    if result.ok:
+        ui.info(result.message)
+        if result.removed_paths:
+            ui.info("Removed: " + ", ".join(result.removed_paths))
+        if result.preserved_paths:
+            ui.info("Preserved: " + "; ".join(result.preserved_paths))
+        if result.shell_files_updated:
+            ui.info("Updated shell config: " + ", ".join(result.shell_files_updated))
+    else:
+        ui.warn(result.message)
+    return 0 if result.ok else 1
 
 
 def _startup_error(message: str, hint: str | None = None, *, title: str = "Error") -> None:
@@ -252,6 +370,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.list_models:
         _print_model_options()
         return 0
+    if not args.check:
+        management = _management_command(args)
+        if management is not None:
+            return _run_management_command(args, management)
 
     try:
         workspace = _resolve_workspace(args.cwd)
@@ -286,10 +408,28 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     provider = None
+    update_service: UpdateService | None = None
     try:
         approver = InteractiveApprover(ui)
         permissions = PermissionManager(config.approval, approver)
         provider = create_provider(config)
+        session_manager = SessionManager.create(
+            workspace,
+            metadata={
+                "model": config.model,
+                "provider": config.provider,
+                "title": workspace.name or str(workspace),
+            },
+        )
+        repository_intelligence = None
+        if config.repository_intelligence:
+            try:
+                repository_intelligence = RepositoryIntelligenceManager(
+                    workspace, config, provider=provider
+                )
+                repository_intelligence.startup(existing_files=codebase.files)
+            except Exception:
+                repository_intelligence = None
         agent = Agent(
             config=config,
             workspace=workspace,
@@ -299,6 +439,8 @@ def main(argv: list[str] | None = None) -> int:
             ui=ui,
             codebase=codebase,
             plan_mode=plan_mode,
+            session_manager=session_manager,
+            repository_intelligence=repository_intelligence,
         )
 
         if prompt_text:
@@ -319,7 +461,16 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if result.stop_reason == "complete" else 1
 
         _print_banner(ui, config, workspace, codebase, plan_mode)
-        return run_repl(agent, ui)
+        try:
+            update_service = UpdateService(config, ui=ui)
+            agent.update_service = update_service
+            update_service.notify_if_available()
+            update_service.start_background_check()
+        except Exception:
+            if update_service is not None:
+                update_service.close()
+            update_service = None
+        return run_repl(agent, ui, update_service=update_service)
     except KeyboardInterrupt:
         ui.info("Bye.")
         return 130
@@ -330,6 +481,8 @@ def main(argv: list[str] | None = None) -> int:
         _print_unexpected(ui, exc)
         return 1
     finally:
+        if update_service is not None:
+            update_service.close()
         if provider is not None:
             provider.close()
 

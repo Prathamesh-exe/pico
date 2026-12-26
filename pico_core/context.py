@@ -5,13 +5,15 @@ from __future__ import annotations
 import copy
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from .codebase import CodebaseInfo
 from .config import Config
 from .planner import Plan
-from .prompts import build_system_prompt
+from .prompt_builder import PromptSection, render_system_prompt
+from .prompts import build_system_prompt, build_system_prompt_sections
 
 # Older tool output beyond this many characters is clipped first when over budget.
 TOOL_OUTPUT_KEEP_CHARS = 2000
@@ -71,12 +73,18 @@ class ContextManager:
         codebase: CodebaseInfo,
         plan: Plan,
         plan_mode: bool = False,
+        tools: Any | None = None,
+        session_manager: Any | None = None,
+        skills: Any | None = None,
     ) -> None:
         self.workspace = Path(workspace)
         self.config = config
         self.codebase = codebase
         self.plan = plan
         self.plan_mode = plan_mode
+        self.tools = tools
+        self.session_manager = session_manager
+        self.skills = skills
         self.history: list[dict[str, Any]] = []
         self.last_estimated_tokens = 0
         self.last_omitted_turns = 0
@@ -117,7 +125,53 @@ class ContextManager:
         self.last_estimated_tokens = 0
         self.last_omitted_turns = 0
 
+    def current_tool_declarations(self) -> list[Any]:
+        if self.tools is None:
+            return []
+        return self.tools.declarations(plan_mode=self.plan_mode)
+
+    def current_skill_metadata(self) -> list[Any]:
+        if self.skills is None or not getattr(self.config, "skills_enabled", True):
+            return []
+        try:
+            return list(self.skills.model_visible_skills())
+        except Exception:
+            return []
+
+    def current_prompt_sections(
+        self, *, omitted_turns: int = 0, extra_addendum: str = ""
+    ) -> list[PromptSection]:
+        return build_system_prompt_sections(
+            workspace=self.workspace,
+            model=self.config.model,
+            plan_mode=self.plan_mode,
+            codebase=self.codebase,
+            plan=self.plan,
+            omitted_turns=omitted_turns,
+            tools=self.current_tool_declarations(),
+            skills=self.current_skill_metadata(),
+            extra_addendum=extra_addendum,
+        )
+
     def system_prompt(self, *, omitted_turns: int = 0) -> str:
+        if self.session_manager is not None:
+            sections = self.session_manager.effective_prompt_sections()
+            if not sections:
+                sections = self.current_prompt_sections(omitted_turns=omitted_turns)
+            elif omitted_turns > 0:
+                note = (
+                    f"Context note: {omitted_turns} earlier conversation turn(s) were omitted to stay "
+                    "within the context budget. Ask the user to repeat details if something you need is missing."
+                )
+                sections = list(sections)
+                for index, section in enumerate(sections):
+                    if section.name == "addendum":
+                        content = f"{section.content}\n\n{note}" if section.content else note
+                        sections[index] = replace(section, content=content)
+                        break
+                else:
+                    sections.append(PromptSection("addendum", note))
+            return render_system_prompt(sections)
         return build_system_prompt(
             workspace=self.workspace,
             model=self.config.model,
@@ -125,6 +179,8 @@ class ContextManager:
             codebase=self.codebase,
             plan=self.plan,
             omitted_turns=omitted_turns,
+            tools=self.current_tool_declarations(),
+            skills=self.current_skill_metadata(),
         )
 
     def _compact(self, history: list[dict[str, Any]], budget: int) -> tuple[list[dict[str, Any]], int]:

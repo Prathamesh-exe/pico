@@ -105,6 +105,9 @@ class AgentLoopCallbacks:
     )
     get_steering_messages: Callable[[], list[str]] = _no_messages
     get_follow_up_messages: Callable[[], list[str]] = _no_messages
+    build_request: (
+        Callable[[int, int], tuple[list[dict[str, Any]], list[dict[str, Any]]]] | None
+    ) = None
 
 
 class AgentLoop:
@@ -186,8 +189,11 @@ class AgentLoop:
                     turn_active = False
                     break
 
-                messages = self.context.build_messages()
-                tool_specs = self.tools.specs(plan_mode=self.plan_mode)
+                if self.callbacks.build_request is not None:
+                    messages, tool_specs = self.callbacks.build_request(turn, steps)
+                else:
+                    messages = self.context.build_messages()
+                    tool_specs = self.tools.specs(plan_mode=self.plan_mode)
                 partial = {
                     "role": "assistant",
                     "content": "",
@@ -347,7 +353,10 @@ class AgentLoop:
                     )
                 )
                 stream_active = False
-            self._ensure_tool_results("Cancelled by user before this tool finished.")
+            repaired = self._ensure_tool_results(
+                "Cancelled by user before this tool finished.", step=steps
+            )
+            new_messages.extend(dict(message) for message in repaired)
             if turn_active:
                 self.callbacks.publish(
                     TurnEndEvent(
@@ -486,6 +495,16 @@ class AgentLoop:
                 ok=False,
                 summary="blocked in plan mode",
             )
+        if not self.tools.is_exposed(name, plan_mode=self.plan_mode):
+            allowed = ", ".join(self.tools.names(plan_mode=self.plan_mode))
+            state = "hidden from the model" if tool.exposure == "hidden" else "deferred and not activated"
+            return ToolResult(
+                content=(
+                    f"Error: tool '{name}' is {state}. Available tools: {allowed}."
+                ),
+                ok=False,
+                summary="tool not exposed",
+            )
         if tool_call.parse_error is not None:
             return ToolResult(
                 content=(
@@ -537,12 +556,13 @@ class AgentLoop:
         finally:
             self.tool_ctx.emit_update = previous_update
 
-    def _ensure_tool_results(self, content: str) -> None:
+    def _ensure_tool_results(self, content: str, *, step: int = 0) -> list[dict[str, Any]]:
+        added: list[dict[str, Any]] = []
         history = self.context.history
         for index in range(len(history) - 1, -1, -1):
             message = history[index]
             if message.get("role") == "user":
-                return
+                return added
             if message.get("role") != "assistant":
                 continue
             raw_calls = message.get("tool_calls")
@@ -565,5 +585,14 @@ class AgentLoop:
             for call_id in expected:
                 if call_id not in answered:
                     self.context.add_tool_result(call_id, content)
+                    synthetic = dict(self.context.history[-1])
+                    added.append(synthetic)
                     answered.add(call_id)
-            return
+                    self.callbacks.publish(
+                        MessageStartEvent(message=dict(synthetic), step=step)
+                    )
+                    self.callbacks.publish(
+                        MessageEndEvent(message=dict(synthetic), step=step)
+                    )
+            return added
+        return added

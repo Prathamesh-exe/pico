@@ -81,7 +81,9 @@ def read_file(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     if requested_end is not None and requested_end < start:
         raise ToolError("`end_line` must be greater than or equal to `start_line`.")
 
-    path = resolve_workspace_path(ctx, raw_path, must_exist=True, allow_root=False)
+    path = resolve_workspace_path(
+        ctx, raw_path, must_exist=True, allow_root=False, allow_extra_roots=True
+    )
     rel = relative_display(ctx, path)
     if not path.is_file():
         raise ToolError(f"Not a file: {rel}")
@@ -238,7 +240,9 @@ def edit_file(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
 def list_dir(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     check_keys(args, {"path"})
     raw_path = optional_str(args, "path", ".", allow_empty=False) or "."
-    path = resolve_workspace_path(ctx, raw_path, must_exist=True, allow_root=True)
+    path = resolve_workspace_path(
+        ctx, raw_path, must_exist=True, allow_root=True, allow_extra_roots=True
+    )
     rel = relative_display(ctx, path)
     if not path.is_dir():
         raise ToolError(f"Not a directory: {rel}")
@@ -347,7 +351,7 @@ def search_files(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
 READ_FILE_TOOL = Tool(
     name="read_file",
     description=(
-        "Read a UTF-8 text file inside the workspace and return numbered lines. Use start_line and end_line "
+        "Read a UTF-8 text file inside the workspace or a registered read-only skill directory and return numbered lines. Use start_line and end_line "
         "to page through files (up to 500 lines per call). Read a file before editing it when unsure of its "
         "exact contents."
     ),

@@ -5,9 +5,12 @@ from __future__ import annotations
 from .base import (
     Tool,
     ToolContext,
+    ToolDeclaration,
     ToolError,
     ToolRegistry,
     ToolResult,
+    ToolStateChange,
+    diff_tool_declarations,
 )
 from .files import (
     EDIT_FILE_TOOL,
@@ -40,8 +43,11 @@ def build_default_registry(*, search_provider: SearchProvider | None = None) -> 
 __all__ = [
     "Tool",
     "ToolContext",
+    "ToolDeclaration",
     "ToolError",
     "ToolRegistry",
     "ToolResult",
+    "ToolStateChange",
     "build_default_registry",
+    "diff_tool_declarations",
 ]

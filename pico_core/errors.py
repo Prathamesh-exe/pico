@@ -19,6 +19,10 @@ class ToolError(PicoError):
     """A tool could not complete its action; the message is returned to the model."""
 
 
+class SkillError(PicoError):
+    """A skill could not be discovered, resolved, loaded, or accessed safely."""
+
+
 class LLMError(PicoError):
     """A model request failed, possibly after retries."""
 

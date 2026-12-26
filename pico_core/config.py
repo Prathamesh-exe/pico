@@ -184,6 +184,35 @@ class Config:
     max_context_tokens: int = 128_000
     extra_ignore_dirs: tuple[str, ...] = ()
 
+    # Repository intelligence (filesystem-based, optional)
+    repository_intelligence: bool = True
+    repository_intelligence_auto_init: bool = False
+    repository_intelligence_lazy_refresh: bool = False
+    repository_intelligence_max_agents: int = 3
+    repository_intelligence_ignore_dirs: tuple[str, ...] = ()
+    repository_intelligence_ignore_patterns: tuple[str, ...] = ()
+    repository_intelligence_context_tokens: int = 1600
+    repository_intelligence_use_agents: bool = True
+
+    # Markdown skills (discovered from .pico/skills and ~/.pico/skills)
+    skills_enabled: bool = True
+    extra_skill_dirs: tuple[str, ...] = ()
+
+    # Compaction and durable memory
+    compaction_enabled: bool = True
+    compaction_trigger_threshold: float = 0.80
+    compaction_reserve_tokens: int = 8192
+    compaction_keep_recent_tokens: int = 16_000
+    memory_enabled: bool = True
+    memory_context_tokens: int = 800
+
+    # Release update checks and notifications
+    updates_enabled: bool = True
+    updates_channel: str = "stable"
+    updates_check_on_startup: bool = True
+    updates_check_interval_hours: int = 24
+    updates_notify_on_new_release: bool = True
+
     def resolved_api_key(self, env: Mapping[str, str] | None = None) -> str | None:
         source = os.environ if env is None else env
         key = self.api_key or source.get(self.api_key_env) or ""
@@ -280,6 +309,27 @@ _ENV_SPECS: tuple[tuple[str, str, Callable[[str, str], Any]], ...] = (
     ("PICO_SEND_REASONING", "send_reasoning", _parse_bool),
     ("PICO_MAX_CONTEXT_TOKENS", "max_context_tokens", _parse_int),
     ("PICO_EXTRA_IGNORE_DIRS", "extra_ignore_dirs", _parse_list),
+    ("PICO_REPOSITORY_INTELLIGENCE", "repository_intelligence", _parse_bool),
+    ("PICO_REPOSITORY_INTELLIGENCE_AUTO_INIT", "repository_intelligence_auto_init", _parse_bool),
+    ("PICO_REPOSITORY_INTELLIGENCE_LAZY_REFRESH", "repository_intelligence_lazy_refresh", _parse_bool),
+    ("PICO_REPOSITORY_INTELLIGENCE_MAX_AGENTS", "repository_intelligence_max_agents", _parse_int),
+    ("PICO_REPOSITORY_INTELLIGENCE_IGNORE_DIRS", "repository_intelligence_ignore_dirs", _parse_list),
+    ("PICO_REPOSITORY_INTELLIGENCE_IGNORE_PATTERNS", "repository_intelligence_ignore_patterns", _parse_list),
+    ("PICO_REPOSITORY_INTELLIGENCE_CONTEXT_TOKENS", "repository_intelligence_context_tokens", _parse_int),
+    ("PICO_REPOSITORY_INTELLIGENCE_USE_AGENTS", "repository_intelligence_use_agents", _parse_bool),
+    ("PICO_SKILLS_ENABLED", "skills_enabled", _parse_bool),
+    ("PICO_EXTRA_SKILL_DIRS", "extra_skill_dirs", _parse_list),
+    ("PICO_COMPACTION_ENABLED", "compaction_enabled", _parse_bool),
+    ("PICO_COMPACTION_TRIGGER_THRESHOLD", "compaction_trigger_threshold", _parse_float),
+    ("PICO_COMPACTION_RESERVE_TOKENS", "compaction_reserve_tokens", _parse_int),
+    ("PICO_COMPACTION_KEEP_RECENT_TOKENS", "compaction_keep_recent_tokens", _parse_int),
+    ("PICO_MEMORY_ENABLED", "memory_enabled", _parse_bool),
+    ("PICO_MEMORY_CONTEXT_TOKENS", "memory_context_tokens", _parse_int),
+    ("PICO_UPDATES_ENABLED", "updates_enabled", _parse_bool),
+    ("PICO_UPDATES_CHANNEL", "updates_channel", _parse_text),
+    ("PICO_UPDATES_CHECK_ON_STARTUP", "updates_check_on_startup", _parse_bool),
+    ("PICO_UPDATES_CHECK_INTERVAL_HOURS", "updates_check_interval_hours", _parse_int),
+    ("PICO_UPDATES_NOTIFY_ON_NEW_RELEASE", "updates_notify_on_new_release", _parse_bool),
 )
 
 
@@ -403,6 +453,89 @@ def validate_config(config: Config) -> Config:
         if value.strip():
             cleaned_dirs.append(value.strip())
     config.extra_ignore_dirs = tuple(cleaned_dirs)
+
+    for field_name in (
+        "repository_intelligence",
+        "repository_intelligence_auto_init",
+        "repository_intelligence_lazy_refresh",
+        "repository_intelligence_use_agents",
+    ):
+        if not isinstance(getattr(config, field_name), bool):
+            fail(f"{field_name} must be true or false.")
+    if (
+        not _is_int(config.repository_intelligence_max_agents)
+        or not 1 <= config.repository_intelligence_max_agents <= 8
+    ):
+        fail("repository_intelligence_max_agents must be an integer between 1 and 8.")
+    if (
+        not _is_int(config.repository_intelligence_context_tokens)
+        or not 200 <= config.repository_intelligence_context_tokens <= 20_000
+    ):
+        fail("repository_intelligence_context_tokens must be an integer between 200 and 20000.")
+    for field_name, label in (
+        ("repository_intelligence_ignore_dirs", "directory names"),
+        ("repository_intelligence_ignore_patterns", "file patterns"),
+    ):
+        raw_values = getattr(config, field_name)
+        if not isinstance(raw_values, (list, tuple)):
+            fail(f"{field_name} must be a list of {label}.")
+        cleaned: list[str] = []
+        for value in raw_values:
+            if not isinstance(value, str):
+                fail(f"{field_name} entries must be non-empty strings.")
+            if value.strip():
+                cleaned.append(value.strip())
+        setattr(config, field_name, tuple(cleaned))
+
+    if not isinstance(config.skills_enabled, bool):
+        fail("skills_enabled must be true or false.")
+    if not isinstance(config.extra_skill_dirs, (list, tuple)):
+        fail("extra_skill_dirs must be a list of directories.")
+    cleaned_skill_dirs: list[str] = []
+    for value in config.extra_skill_dirs:
+        if not isinstance(value, str):
+            fail("extra_skill_dirs entries must be non-empty strings.")
+        if value.strip():
+            cleaned_skill_dirs.append(value.strip())
+    config.extra_skill_dirs = tuple(cleaned_skill_dirs)
+
+    if not isinstance(config.compaction_enabled, bool):
+        fail("compaction_enabled must be true or false.")
+    if not _is_number(config.compaction_trigger_threshold) or not 0.1 <= config.compaction_trigger_threshold <= 1.0:
+        fail("compaction_trigger_threshold must be a number between 0.1 and 1.0.")
+    config.compaction_trigger_threshold = float(config.compaction_trigger_threshold)
+    if not _is_int(config.compaction_reserve_tokens) or config.compaction_reserve_tokens < 0:
+        fail("compaction_reserve_tokens must be a non-negative integer.")
+    if (
+        not _is_int(config.compaction_keep_recent_tokens)
+        or config.compaction_keep_recent_tokens < 0
+    ):
+        fail("compaction_keep_recent_tokens must be a non-negative integer.")
+    if not isinstance(config.memory_enabled, bool):
+        fail("memory_enabled must be true or false.")
+    if (
+        not _is_int(config.memory_context_tokens)
+        or not 100 <= config.memory_context_tokens <= 20_000
+    ):
+        fail("memory_context_tokens must be an integer between 100 and 20000.")
+
+    for field_name in (
+        "updates_enabled",
+        "updates_check_on_startup",
+        "updates_notify_on_new_release",
+    ):
+        if not isinstance(getattr(config, field_name), bool):
+            fail(f"{field_name} must be true or false.")
+    if not isinstance(config.updates_channel, str):
+        fail("updates_channel must be 'stable' or 'beta'.")
+    config.updates_channel = config.updates_channel.strip().lower()
+    if config.updates_channel not in {"stable", "beta"}:
+        fail("updates_channel must be 'stable' or 'beta'.")
+    if (
+        not _is_int(config.updates_check_interval_hours)
+        or not 1 <= config.updates_check_interval_hours <= 720
+    ):
+        fail("updates_check_interval_hours must be an integer between 1 and 720.")
 
     return config
 
