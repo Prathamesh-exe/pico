@@ -11,8 +11,8 @@ from prompt_toolkit.formatted_text import FormattedText
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.styles import Style
 
-from .agent import Agent
-from .config import (
+from ..agent import Agent
+from ..config import (
     PROVIDER_PRESETS,
     apply_provider_preset,
     find_model_provider,
@@ -21,14 +21,14 @@ from .config import (
     provider_preset,
     resolve_api_key,
 )
-from .compaction import CompactionError
-from .errors import ConfigError, LLMError, SkillError
-from .llm import create_provider
-from .memory import DurableMemoryError
-from .sessions import SessionError
-from .skills import format_skill_invocation
+from ..sessions.compaction import CompactionError
+from ..errors import ConfigError, LLMError, SkillError
+from ..providers.llm import create_provider
+from ..workspace.memory import DurableMemoryError
+from ..sessions.manager import SessionError
+from ..workspace.skills import format_skill_invocation
 from .ui import RichUI
-from .updates import UpdateError, UpdateService
+from ..updates import UpdateError, UpdateService
 
 HELP_ROWS: list[tuple[str, str]] = [
     ("/help", "Show this help"),

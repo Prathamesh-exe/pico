@@ -14,7 +14,7 @@ import pytest
 from pico_core import config as config_module
 from pico_core.config import Config, load_config, validate_config
 from pico_core.errors import ConfigError
-from pico_core.llm import LLMProvider, LLMResponse
+from pico_core.providers.llm import LLMProvider, LLMResponse
 from pico_core.repository_intelligence import (
     IndexValidationError,
     ModuleDetector,

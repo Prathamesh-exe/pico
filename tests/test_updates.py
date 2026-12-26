@@ -21,8 +21,8 @@ import pytest
 
 from pico_core.config import Config, load_config, validate_config
 from pico_core.errors import ConfigError
-from pico_core.repl import _handle_command, run_repl
-from pico_core.ui import NullUI, RichUI
+from pico_core.tui.repl import _handle_command, run_repl
+from pico_core.tui.ui import NullUI, RichUI
 from pico_core.updates import (
     UPDATE_NOTIFICATION_TEXT,
     CHECKSUMS_ASSET,
@@ -1812,7 +1812,7 @@ def test_repl_update_command_check_dismiss_and_notifications(tmp_path: Path) -> 
 def test_repl_polls_for_update_notification_before_each_prompt(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    import pico_core.repl as repl_module
+    import pico_core.tui.repl as repl_module
 
     monkeypatch.setenv("PICO_HISTORY", str(tmp_path / "history"))
     polls: list[int] = []

@@ -8,7 +8,7 @@ import pytest
 
 from pico_core.config import Config
 from pico_core.errors import ConfigError, LLMError
-from pico_core.llm import OpenAICompatibleProvider, create_provider
+from pico_core.providers.llm import OpenAICompatibleProvider, create_provider
 from tests.helpers import make_config
 
 SSE_HEADERS = {"content-type": "text/event-stream; charset=utf-8"}

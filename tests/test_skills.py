@@ -12,9 +12,9 @@ from pico_core.agent import Agent
 from pico_core.config import Config, load_config, validate_config
 from pico_core.errors import ConfigError, SkillError, ToolError
 from pico_core.permissions import AutoApprover, PermissionManager
-from pico_core.repl import HELP_ROWS, _handle_command
-from pico_core.sessions import SessionManager
-from pico_core.skills import (
+from pico_core.tui.repl import HELP_ROWS, _handle_command
+from pico_core.sessions.manager import SessionManager
+from pico_core.workspace.skills import (
     SKILL_FILENAME,
     SkillParser,
     SkillRegistry,

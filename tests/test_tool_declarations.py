@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from pico_core.sessions import SessionManager
+from pico_core.sessions.manager import SessionManager
 from pico_core.tools import (
     Tool,
     ToolDeclaration,

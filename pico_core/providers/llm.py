@@ -13,9 +13,9 @@ from typing import Any, Callable, Mapping
 
 import httpx
 
-from . import __version__
-from .config import SUPPORTED_PROVIDERS, Config, normalize_provider, provider_preset
-from .errors import ConfigError, LLMError
+from .. import __version__
+from ..config import SUPPORTED_PROVIDERS, Config, normalize_provider, provider_preset
+from ..errors import ConfigError, LLMError
 
 MAX_RETRY_DELAY = 30.0
 TextCallback = Callable[[str], None]

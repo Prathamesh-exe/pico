@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from .errors import PicoError
+from ..errors import PicoError
 
 MEMORY_DIR_NAME = "memory"
 INDEX_FILENAME = "index.md"

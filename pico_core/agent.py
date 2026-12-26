@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from .agent_loop import TurnResult
-from .session import AgentSession
+from .core.loop import TurnResult
+from .core.runtime import AgentSession
 
 
 class Agent(AgentSession):
-    """Compatibility name for :class:`pico_core.session.AgentSession`."""
+    """Compatibility name for :class:`pico_core.core.runtime.AgentSession`."""
 
 
 __all__ = ["Agent", "TurnResult"]

@@ -20,16 +20,16 @@ from rich.text import Text
 
 from pico_core import __version__
 from pico_core.agent import Agent
-from pico_core.codebase import CodebaseInfo, scan_workspace
+from pico_core.workspace.codebase import CodebaseInfo, scan_workspace
 from pico_core.config import PROVIDER_PRESETS, Config, load_config, provider_preset
 from pico_core.errors import ConfigError, LLMError
-from pico_core.llm import create_provider
+from pico_core.providers.llm import create_provider
 from pico_core.permissions import InteractiveApprover, PermissionManager
-from pico_core.repl import run_repl
+from pico_core.tui.repl import run_repl
 from pico_core.repository_intelligence import RepositoryIntelligenceManager
-from pico_core.sessions import SessionManager, SessionError
+from pico_core.sessions.manager import SessionManager, SessionError
 from pico_core.tools import build_default_registry
-from pico_core.ui import RichUI, can_encode, safe_text
+from pico_core.tui.ui import RichUI, can_encode, safe_text
 from pico_core.updates import (
     UpdateError,
     UpdateService,

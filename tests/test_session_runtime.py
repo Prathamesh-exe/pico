@@ -7,7 +7,7 @@ import pytest
 
 from pico_core.agent import Agent
 from pico_core.permissions import AutoApprover, PermissionManager
-from pico_core.sessions import SessionError, SessionManager
+from pico_core.sessions.manager import SessionError, SessionManager
 from pico_core.tools import (
     Tool,
     ToolDeclaration,

@@ -7,13 +7,13 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
-from .sessions import (
+from ..sessions.manager import (
     SessionEntry,
     ensure_tool_pairing,
     retained_message_entries,
     summary_message,
 )
-from .tools.base import ToolDeclaration
+from ..tools.base import ToolDeclaration
 
 
 @dataclass(frozen=True)

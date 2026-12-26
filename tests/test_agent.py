@@ -8,7 +8,7 @@ import pytest
 
 from pico_core.agent import Agent
 from pico_core.errors import LLMError
-from pico_core.llm import LLMProvider, LLMResponse
+from pico_core.providers.llm import LLMProvider, LLMResponse
 from pico_core.permissions import (
     ApprovalDecision,
     AutoApprover,

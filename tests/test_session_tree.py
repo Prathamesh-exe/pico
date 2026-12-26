@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from pico_core.prompt_builder import PromptBuilder, PromptSection
-from pico_core.sessions import (
+from pico_core.sessions.prompt_builder import PromptBuilder, PromptSection
+from pico_core.sessions.manager import (
     SessionEntry,
     SessionLoadError,
     SessionManager,

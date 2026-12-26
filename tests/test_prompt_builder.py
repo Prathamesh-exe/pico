@@ -4,15 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from pico_core.codebase import scan_workspace
+from pico_core.workspace.codebase import scan_workspace
 from pico_core.planner import Plan
-from pico_core.prompt_builder import (
+from pico_core.sessions.prompt_builder import (
     PromptBuilder,
     PromptSection,
     diff_system_prompt_sections,
     render_system_prompt,
 )
-from pico_core.prompts import build_system_prompt_sections
+from pico_core.sessions.prompts import build_system_prompt_sections
 from pico_core.tools import Tool, ToolDeclaration, ToolRegistry
 from tests.helpers import make_config
 

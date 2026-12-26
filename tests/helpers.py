@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from pico_core.config import Config
-from pico_core.llm import LLMProvider, LLMResponse, ToolCall
+from pico_core.providers.llm import LLMProvider, LLMResponse, ToolCall
 from pico_core.permissions import ApprovalDecision, ApprovalRequest, AutoApprover, PermissionManager
 from pico_core.planner import Plan
 from pico_core.tools import ToolContext

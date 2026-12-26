@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
-from .errors import SkillError
+from ..errors import SkillError
 
 SKILL_FILENAME = "SKILL.md"
 MAX_FRONTMATTER_BYTES = 8192

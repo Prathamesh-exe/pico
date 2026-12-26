@@ -8,7 +8,7 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from ..codebase import is_binary_file, iter_project_files
+from ..workspace.codebase import is_binary_file, iter_project_files
 from ..errors import ToolError
 from ..permissions import ApprovalRequest
 from .base import (

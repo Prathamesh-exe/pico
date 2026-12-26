@@ -10,20 +10,20 @@ import pytest
 
 from pico_core import config as config_module
 from pico_core.agent import Agent
-from pico_core.compaction import CompactionManager
+from pico_core.sessions.compaction import CompactionManager
 from pico_core.config import Config, load_config, validate_config
 from pico_core.errors import ConfigError
-from pico_core.memory import (
+from pico_core.workspace.memory import (
     DEFAULT_MEMORY_FILES,
     DurableMemoryError,
     INDEX_FILENAME,
     MemoryManager,
 )
 from pico_core.permissions import AutoApprover, PermissionManager
-from pico_core.repl import HELP_ROWS, _handle_command
+from pico_core.tui.repl import HELP_ROWS, _handle_command
 from pico_core.repository_intelligence import RepositoryIntelligenceManager
-from pico_core.sessions import SessionManager
-from pico_core.skills import SkillRegistry
+from pico_core.sessions.manager import SessionManager
+from pico_core.workspace.skills import SkillRegistry
 from pico_core.tools import build_default_registry
 from tests.helpers import (
     FakeProvider,

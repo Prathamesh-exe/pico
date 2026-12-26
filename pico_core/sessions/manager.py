@@ -14,14 +14,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from . import __version__
+from .. import __version__
 from .prompt_builder import (
     PromptBuilder,
     PromptSection,
     diff_system_prompt_sections,
     render_system_prompt,
 )
-from .tools.base import (
+from ..tools.base import (
     ToolDeclaration,
     ToolStateChange,
     diff_tool_declarations,

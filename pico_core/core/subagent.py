@@ -9,17 +9,17 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Sequence
 
-from .agent_loop import AgentLoop, AgentLoopCallbacks
-from .codebase import CodebaseInfo
-from .config import Config
-from .context import ContextManager
+from .loop import AgentLoop, AgentLoopCallbacks
+from ..workspace.codebase import CodebaseInfo
+from ..config import Config
+from ..sessions.context import ContextManager
 from .hooks import BeforeToolCallResult, BeforeTurnResult
-from .llm import LLMProvider
-from .permissions import DenyApprover, PermissionManager
-from .planner import Plan
-from .tools.base import ToolContext, ToolRegistry
-from .tools.files import LIST_DIR_TOOL, READ_FILE_TOOL, SEARCH_FILES_TOOL
-from .ui import NullUI
+from ..providers.llm import LLMProvider
+from ..permissions import DenyApprover, PermissionManager
+from ..planner import Plan
+from ..tools.base import ToolContext, ToolRegistry
+from ..tools.files import LIST_DIR_TOOL, READ_FILE_TOOL, SEARCH_FILES_TOOL
+from ..tui.ui import NullUI
 
 
 @dataclass(frozen=True)

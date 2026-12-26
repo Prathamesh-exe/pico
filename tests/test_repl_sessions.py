@@ -5,8 +5,8 @@ from typing import Any
 
 from pico_core.agent import Agent
 from pico_core.permissions import AutoApprover, PermissionManager
-from pico_core.repl import _handle_command, _run_turn
-from pico_core.sessions import SessionManager
+from pico_core.tui.repl import _handle_command, _run_turn
+from pico_core.sessions.manager import SessionManager
 from pico_core.tools import build_default_registry
 from tests.helpers import (
     FakeProvider,

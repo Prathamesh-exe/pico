@@ -18,10 +18,10 @@ from pathlib import Path
 from typing import Any
 
 from pico_core.agent import Agent
-from pico_core.codebase import scan_workspace
+from pico_core.workspace.codebase import scan_workspace
 from pico_core.config import Config, validate_config
 from pico_core.errors import LLMError
-from pico_core.llm import create_provider
+from pico_core.providers.llm import create_provider
 from pico_core.permissions import ApprovalDecision, ApprovalRequest, AutoApprover, PermissionManager
 from pico_core.planner import Plan
 from pico_core.tools import build_default_registry

@@ -18,8 +18,8 @@ from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
 
-from .permissions import ApprovalDecision, ApprovalRequest
-from .planner import Plan
+from ..permissions import ApprovalDecision, ApprovalRequest
+from ..planner import Plan
 
 # Control characters that could move the cursor or restyle the terminal.
 # Tab, newline and carriage return are deliberately left alone.

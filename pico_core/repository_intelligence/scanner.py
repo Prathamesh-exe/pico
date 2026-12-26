@@ -8,7 +8,7 @@ from typing import Iterable, Sequence
 
 from pathspec import PathSpec
 
-from ..codebase import ALWAYS_SKIPPED_DIRS, iter_project_files
+from ..workspace.codebase import ALWAYS_SKIPPED_DIRS, iter_project_files
 from .models import REPO_DIR_NAME, RepositoryScan
 
 MAX_REPOSITORY_FILES = 5000

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pico_core.codebase import (
+from pico_core.workspace.codebase import (
     PICO_MD_MAX_CHARS,
     discover_files,
     find_pico_md,

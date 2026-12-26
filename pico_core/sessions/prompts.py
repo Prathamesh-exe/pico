@@ -9,8 +9,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from .codebase import CodebaseInfo
-from .planner import Plan
+from ..workspace.codebase import CodebaseInfo
+from ..planner import Plan
 from .prompt_builder import (
     PromptBuilder,
     PromptSection,

@@ -6,9 +6,9 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, cast
 
-from .config import Config
-from .context import ContextManager
-from .errors import ToolError
+from ..config import Config
+from ..sessions.context import ContextManager
+from ..errors import ToolError
 from .events import (
     AgentEndEvent,
     AgentEvent,
@@ -27,9 +27,9 @@ from .hooks import (
     BeforeToolCallResult,
     BeforeTurnResult,
 )
-from .llm import LLMProvider, ToolCall
-from .tools import ToolRegistry, ToolResult
-from .tools.base import ToolContext
+from ..providers.llm import LLMProvider, ToolCall
+from ..tools import ToolRegistry, ToolResult
+from ..tools.base import ToolContext
 
 
 @dataclass

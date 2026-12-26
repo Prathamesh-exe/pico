@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .agent_loop import AgentLoop, AgentLoopCallbacks, TurnResult
-from .codebase import CodebaseInfo, scan_workspace
-from .compaction import (
+from .loop import AgentLoop, AgentLoopCallbacks, TurnResult
+from ..workspace.codebase import CodebaseInfo, scan_workspace
+from ..sessions.compaction import (
     MAX_ACTIVE_TOOL_OUTPUT_CHARS,
     CompactionError,
     CompactionManager,
@@ -16,9 +16,9 @@ from .compaction import (
     is_context_overflow_error,
     project_tool_outputs,
 )
-from .config import Config
-from .context import ContextManager, estimate_messages_tokens
-from .errors import LLMError
+from ..config import Config
+from ..sessions.context import ContextManager, estimate_messages_tokens
+from ..errors import LLMError
 from .events import (
     MESSAGE_END,
     TOOL_EXECUTION_UPDATE,
@@ -38,17 +38,17 @@ from .hooks import (
     HookName,
     HookRegistry,
 )
-from .llm import LLMProvider
-from .memory import MemoryManager
-from .permissions import PermissionManager
-from .planner import Plan
-from .provider_adapter import OpenAICompatibleAdapter
-from .repository_intelligence import RepositoryIntelligenceManager
-from .sessions import SessionManager, SessionError
+from ..providers.llm import LLMProvider
+from ..workspace.memory import MemoryManager
+from ..permissions import PermissionManager
+from ..planner import Plan
+from ..providers.adapter import OpenAICompatibleAdapter
+from ..repository_intelligence import RepositoryIntelligenceManager
+from ..sessions.manager import SessionManager, SessionError
 from .sinks import EventSink, UISink
-from .skills import SkillRegistry
+from ..workspace.skills import SkillRegistry
 from .state import AgentState
-from .tools import ToolContext, ToolRegistry
+from ..tools import ToolContext, ToolRegistry
 
 
 class PendingMessageQueue:
@@ -196,7 +196,7 @@ class AgentSession:
         compaction_manager: CompactionManager | None = None,
     ) -> None:
         if ui is None:
-            from .ui import NullUI
+            from ..tui.ui import NullUI
 
             ui = NullUI()
 

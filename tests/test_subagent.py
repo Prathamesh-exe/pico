@@ -6,8 +6,8 @@ import time
 from pathlib import Path
 
 from pico_core.config import Config
-from pico_core.llm import LLMProvider, LLMResponse
-from pico_core.subagent import SubagentManager, SubagentTask
+from pico_core.providers.llm import LLMProvider, LLMResponse
+from pico_core.core.subagent import SubagentManager, SubagentTask
 from tests.helpers import FakeProvider, make_call, make_response
 
 

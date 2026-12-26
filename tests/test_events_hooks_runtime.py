@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from pico_core.events import (
+from pico_core.core.events import (
     EVENT_NAMES,
     AgentEndEvent,
     AgentStartEvent,
@@ -17,7 +17,7 @@ from pico_core.events import (
     ToolExecutionUpdateEvent,
     TurnEndEvent,
 )
-from pico_core.hooks import (
+from pico_core.core.hooks import (
     AfterToolCallResult,
     AfterTurnResult,
     BeforeAgentStartResult,
@@ -25,8 +25,8 @@ from pico_core.hooks import (
     BeforeTurnResult,
 )
 from pico_core.permissions import AutoApprover, PermissionManager
-from pico_core.session import AgentSession, JsonlSessionStore, PendingMessageQueue
-from pico_core.sinks import EventLoggerSink
+from pico_core.core.runtime import AgentSession, JsonlSessionStore, PendingMessageQueue
+from pico_core.core.sinks import EventLoggerSink
 from pico_core.tools import Tool, ToolRegistry, ToolResult, build_default_registry
 from tests.helpers import (
     FakeProvider,
@@ -668,7 +668,7 @@ def test_jsonl_session_store_persists_and_restores_messages(tmp_path: Path) -> N
 def test_runtime_routes_retries_through_events_and_preserves_callback(
     tmp_path: Path,
 ) -> None:
-    from pico_core.events import RetryEvent
+    from pico_core.core.events import RetryEvent
 
     class RetryingProvider(FakeProvider):
         def __init__(self, responses: list[Any]) -> None:

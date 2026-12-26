@@ -4,9 +4,9 @@ import copy
 
 import pytest
 
-from pico_core.prompt_builder import PromptSection
-from pico_core.provider_adapter import OpenAICompatibleAdapter, ProviderRequest
-from pico_core.sessions import SessionEntry, SessionManager, ensure_tool_pairing
+from pico_core.sessions.prompt_builder import PromptSection
+from pico_core.providers.adapter import OpenAICompatibleAdapter, ProviderRequest
+from pico_core.sessions.manager import SessionEntry, SessionManager, ensure_tool_pairing
 from pico_core.tools import ToolDeclaration
 
 
@@ -326,7 +326,7 @@ def test_adapter_ignores_non_message_entries_and_unsupported_items() -> None:
     ]
 
     # The abstract adapter is a real extension point.
-    from pico_core.provider_adapter import ProviderAdapter
+    from pico_core.providers.adapter import ProviderAdapter
 
     with pytest.raises(TypeError):
         ProviderAdapter()  # type: ignore[abstract]

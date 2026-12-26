@@ -6,11 +6,11 @@ from pathlib import Path
 
 from pico_core.agent import Agent
 from pico_core.config import Config
-from pico_core.llm import LLMResponse
+from pico_core.providers.llm import LLMResponse
 from pico_core.permissions import AutoApprover, PermissionManager
-from pico_core.repl import HELP_ROWS, _handle_command
+from pico_core.tui.repl import HELP_ROWS, _handle_command
 from pico_core.repository_intelligence import RepositoryIntelligenceManager
-from pico_core.sessions import SessionManager
+from pico_core.sessions.manager import SessionManager
 from pico_core.tools import build_default_registry
 from tests.helpers import FakeProvider, FakeUI, make_config, make_response
 from tests.test_e2e import base_env, base_url, final_sse, mock_server, run_pico

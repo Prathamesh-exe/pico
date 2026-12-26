@@ -10,10 +10,10 @@ from rich.console import Console
 from pico_core.agent import Agent
 from pico_core.errors import LLMError
 from pico_core.permissions import ApprovalDecision, ApprovalRequest, AutoApprover, PermissionManager
-from pico_core import repl as repl_module
-from pico_core.repl import HELP_ROWS, _handle_command, _run_turn, build_prompt_style, run_repl
+from pico_core.tui import repl as repl_module
+from pico_core.tui.repl import HELP_ROWS, _handle_command, _run_turn, build_prompt_style, run_repl
 from pico_core.tools import build_default_registry
-from pico_core.ui import RichUI
+from pico_core.tui.ui import RichUI
 from tests.helpers import FakeProvider, FakeUI, make_config, make_response
 
 

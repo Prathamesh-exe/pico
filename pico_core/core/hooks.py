@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Literal
 
-from .llm import ToolCall
+from ..providers.llm import ToolCall
 from .state import AgentState
-from .tools.base import ToolResult
+from ..tools.base import ToolResult
 
 HookName = Literal[
     "before_agent_start",

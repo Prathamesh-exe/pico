@@ -9,9 +9,9 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .codebase import CodebaseInfo
-from .config import Config
-from .planner import Plan
+from ..workspace.codebase import CodebaseInfo
+from ..config import Config
+from ..planner import Plan
 from .prompt_builder import PromptSection, render_system_prompt
 from .prompts import build_system_prompt, build_system_prompt_sections
 

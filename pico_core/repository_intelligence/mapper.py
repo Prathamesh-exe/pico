@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from ..config import Config
-from ..llm import LLMProvider
-from ..subagent import SubagentManager, SubagentResult, SubagentTask
+from ..providers.llm import LLMProvider
+from ..core.subagent import SubagentManager, SubagentResult, SubagentTask
 from .documentation_generator import DocumentationGenerator
 from .freshness_detector import FreshnessReport
 from .index_manager import RepositoryIndexManager

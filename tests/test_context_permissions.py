@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from pico_core.codebase import scan_workspace
+from pico_core.workspace.codebase import scan_workspace
 from pico_core.config import Config
-from pico_core.context import ContextManager, estimate_messages_tokens, estimate_tokens, split_turns
+from pico_core.sessions.context import ContextManager, estimate_messages_tokens, estimate_tokens, split_turns
 from pico_core.permissions import (
     ApprovalDecision,
     ApprovalRequest,

@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from pico_core.agent import Agent
-from pico_core.compaction import (
+from pico_core.sessions.compaction import (
     CompactionError,
     CompactionManager,
     CompactionPersistenceError,
@@ -25,10 +25,10 @@ from pico_core.compaction import (
 )
 from pico_core.config import Config
 from pico_core.errors import LLMError, ToolError
-from pico_core.llm import LLMResponse, ToolCall
+from pico_core.providers.llm import LLMResponse, ToolCall
 from pico_core.permissions import AutoApprover, PermissionManager
-from pico_core.repl import _handle_command
-from pico_core.sessions import SessionEntry, SessionManager
+from pico_core.tui.repl import _handle_command
+from pico_core.sessions.manager import SessionEntry, SessionManager
 from pico_core.tools import Tool, ToolRegistry, ToolResult, build_default_registry
 from tests.helpers import (
     FakeProvider,

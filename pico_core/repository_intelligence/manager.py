@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from ..config import Config
-from ..llm import LLMProvider
-from ..subagent import SubagentManager
+from ..providers.llm import LLMProvider
+from ..core.subagent import SubagentManager
 from .documentation_generator import DocumentationGenerator
 from .freshness_detector import FreshnessDetector
 from .index_manager import RepositoryIndexManager
