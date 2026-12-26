@@ -126,7 +126,7 @@ uv add --dev <package>                     # dev dependency
 
 ## Git
 
-- Commit or push only when asked. Stage explicit paths (`git add <path>`), then check `git status` and the staged diff. Never use `git add -A`, `git reset --hard`, `git clean -fd`, `git stash`, force push, or `--no-verify`; never commit `.venv`, `.pico`, caches, `.env`, history files, or keys. `.env.example`, `pico.example.json`, and `uv.lock` are tracked; commit `uv.lock` with `pyproject.toml`.
+- Commit after each completed major change or feature; push only when asked. Stage explicit paths (`git add <path>`), then check `git status` and the staged diff. Never use `git add -A`, `git reset --hard`, `git clean -fd`, `git stash`, force push, or `--no-verify`; never commit `.venv`, `.pico`, caches, `.env`, history files, or keys. `.env.example`, `pico.example.json`, and `uv.lock` are tracked; commit `uv.lock` with `pyproject.toml`.
 - Commit messages: `<type>: <summary>` with `feat`, `fix`, `docs`, `test`, `refactor`, or `chore`; imperative, concise, no emojis. Run tests before committing.
 
 ## Before finishing
