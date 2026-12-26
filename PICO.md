@@ -49,7 +49,13 @@ uv add --dev <package>                     # dev dependency
 - `pico_core/errors.py` - `PicoError`, `ConfigError`, `PlanError`, `ToolError`, `LLMError` (hint/retryable/retry_after).
 - `pico_core/config.py` - `Config`, layered JSON/env/override loading, dotenv parsing, validation, key resolution.
 - `pico_core/llm.py` - `LLMProvider`, `OpenAICompatibleProvider`, streaming SSE assembly, tool-call fragments, retries.
-- `pico_core/agent.py` - turn loop, tool dispatch, termination, cancellation cleanup, plan-mode gating, token accounting.
+- `pico_core/agent_loop.py` - minimal loop: model requests, response processing, tool dispatch, continuation, token accounting, cancellation cleanup; talks to the outside only through events and callbacks.
+- `pico_core/state.py` - `AgentState`: transcript reference, running/streaming/status fields, streaming message, pending tool calls, current turn, tokens, errors, and retry state.
+- `pico_core/events.py` - typed lifecycle events and synchronous `EventEmitter` with subscribe/unsubscribe.
+- `pico_core/hooks.py` - `HookRegistry` and typed before/after hook contexts/results for prompt, turn, and tool interception.
+- `pico_core/session.py` - `AgentSession` runtime coordinating the loop, hooks, events, queues, persistence, and retries; `PendingMessageQueue`, `JsonlSessionStore`.
+- `pico_core/sinks.py` - independent event consumers: `UISink` and `EventLoggerSink`.
+- `pico_core/agent.py` - backward-compatible `Agent` facade over `AgentSession`; `TurnResult`.
 - `pico_core/context.py`, `prompts.py` - history serialization, system prompt sections, compaction.
 - `pico_core/codebase.py` - `.gitignore`-aware discovery (skips symlinks), `PICO.md` loading (24k cap), binary detection.
 - `pico_core/planner.py` - `Plan`/`TodoItem` atomic validation.
@@ -62,7 +68,7 @@ uv add --dev <package>                     # dev dependency
 
 - Python 3.10+; start modules with `from __future__ import annotations`. Use dataclasses, explicit type hints, small focused functions, and top-level imports only.
 - Keep `Any` to trust boundaries (tool arguments, parsed JSON, UI callback objects). Validate at boundaries only: CLI/env/config input, model/tool arguments, file paths, subprocess output. Internal dataclasses are trusted; still enforce protocol invariants explicitly.
-- Keep orchestration in `pico.py`; logic in `pico_core/`. Agent, context, LLM, and tool code never print directly - use the UI callback object. `RichUI` is presentation only. Network access is limited to `llm.py` (model API) and `web_search.py` (DuckDuckGo search provider); do not add hidden network calls elsewhere.
+- Keep orchestration in `pico.py`; logic in `pico_core/`. `agent_loop.py` stays minimal: LLM requests, response handling, tool execution, continuation. UI rendering, logging, persistence, history, and other consumers attach as event sinks; hooks are the only way to modify or block execution. Agent, context, LLM, and tool code never print directly. `RichUI` is presentation only. Network access is limited to `llm.py` (model API) and `web_search.py` (DuckDuckGo search provider); do not add hidden network calls elsewhere.
 - Raise `ConfigError`, `PlanError`, `ToolError`, or `LLMError` as appropriate. Tool handlers return `ToolResult`; expected tool failures raise `ToolError`; unexpected tool exceptions become `summary="tool failed"` so the loop continues; a non-zero shell exit is a normal `ToolResult(ok=False)`, not an exception. Add a concrete hint to user-facing errors. No raw tracebacks unless `PICO_DEBUG=1`.
 - Keep dependencies minimal (`httpx`, `pathspec`, `prompt-toolkit`, `rich`; dev `pytest`). Prefer stdlib/existing packages; add via `uv add` and include `pyproject.toml` + `uv.lock` in the same change.
 - Keep session state on `Agent`, `ContextManager`, `Plan`, and the provider. No module-level mutable caches. Do not add speculative modes, options, or layers; follow existing patterns first. Keep ordering deterministic (sorted discovery, fixed tool order).
@@ -75,8 +81,8 @@ uv add --dev <package>                     # dev dependency
 
 1. **Approvals:** every mutating tool (`write_file`, `edit_file`, `run_shell`) sets `mutating=True`, `plan_allowed=False`, and calls `ctx.permissions.require(ApprovalRequest(...))` after building its diff/command preview and before any side effect. Denied mutations return `ToolResult(ok=False, summary="denied")` with a "Permission denied" message. New mutating tools must do the same. `write_file`/`edit_file` no-ops return `unchanged` before approval.
 2. **Workspace sandbox:** every file-tool path goes through `resolve_workspace_path`, which expands `~`, resolves `..`/symlinks, and rejects anything outside the resolved workspace (absolute paths are accepted only if they resolve inside). `read_file`, `write_file`, and `edit_file` use `allow_root=False`; `list_dir` and `search_files` may target the workspace root. Discovery and search skip symlinks. `run_shell` runs with `cwd` set to the workspace.
-3. **Transcript validity:** every assistant message with `tool_calls` gets one matching `tool` result per call ID before the next request. Ctrl+C mid-turn is repaired by `Agent._ensure_tool_results`. Failed/interrupted streams never store a partial assistant message; `LLMError` propagates to the CLI/REPL. With `send_reasoning=True`, every assistant message includes `reasoning_content` (possibly empty).
-4. **Plan mode is read-only:** only `read_file`, `list_dir`, `search_files`, `web_search`, and `update_plan` are exposed (`plan_allowed=True`) and executed; mutating tools are hidden from schemas and blocked in `Agent._execute_tool`. No mutations, no shell.
+3. **Transcript validity:** every assistant message with `tool_calls` gets one matching `tool` result per call ID before the next request. Ctrl+C mid-turn is repaired by `AgentLoop._ensure_tool_results`. Failed/interrupted streams never store a partial assistant message; `LLMError` propagates to the CLI/REPL. With `send_reasoning=True`, every assistant message includes `reasoning_content` (possibly empty).
+4. **Plan mode is read-only:** only `read_file`, `list_dir`, `search_files`, `web_search`, and `update_plan` are exposed (`plan_allowed=True`) and executed; mutating tools are hidden from schemas and blocked in `AgentLoop._execute_tool`. No mutations, no shell.
 5. **Streaming and retries:** `ui.on_stream_end()` always runs (`finally`). Never retry after reasoning/text has been emitted to the UI; tool-call-only deltas do not count as emitted. Retry only 408/409/425/429/5xx, transport errors, or malformed/incomplete chunks before output; not 400/401/403/404, stream error events, or anything after output. Retries use `Retry-After` or exponential backoff capped at 30s, with `on_retry` notified.
 6. **Compaction:** `build_messages` trims a deep copy, never stored history. Clip old tool outputs, drop whole turns only, keep the system message first and the latest user request; last resort clips tool output/reasoning. The system prompt is rebuilt each request with current mode, todos, `PICO.md`, and snapshot.
 7. **Line endings:** `edit_file` reads with `newline=""`, matches normalized `\n`, and restores the file's original EOL (CRLF if any `\r\n` exists, else LF). `write_file` writes content literally.
@@ -88,7 +94,8 @@ uv add --dev <package>                     # dev dependency
 
 ## Testing
 
-- `uv run pytest -q` must pass (236 tests currently). Add a regression test for every bug fix; never weaken assertions or skip tests to make a change pass.
+- `uv run pytest -q` must pass (251 tests currently). Add a regression test for every bug fix; never weaken assertions or skip tests to make a change pass.
+- Architecture tests live in `tests/test_events_hooks_runtime.py` (event ordering, state updates, hook chaining/blocking, queues, retries, persistence).
 - Keep tests offline: unit tests use `tests/helpers.py` fakes (`FakeUI`, `FakeProvider`, `ScriptedApprover`, `RecordingApprover`, `make_config`, `make_ctx`) and `httpx.MockTransport` with injected sleep. `tests/test_e2e.py` runs `pico.py` as a subprocess against a local `ThreadingHTTPServer` with isolated `HOME`/`USERPROFILE`, cleared proxy/`PICO_*`/key env vars, a dummy key, and `NO_PROXY=127.0.0.1,localhost`.
 - E2E tests assert request headers/payloads, streamed output, and exit codes - not colours or timing.
 - Key/dotenv tests: parser quotes/comments/`export`/inline comments, precedence `config.api_key` > env > workspace `.env` > user `.env`, empty workspace value falls through, `PICO_*`/other `.env` values ignored and not exported, `--check` reports a missing key and one-shot requests without a key exit cleanly with code `2` while the REPL starts and warns on request, masking in `public_dict()`.

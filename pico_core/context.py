@@ -88,7 +88,7 @@ class ContextManager:
     def add_user(self, content: str) -> None:
         self.history.append({"role": "user", "content": content})
 
-    def add_assistant(self, content: str, reasoning: str, tool_calls: list[Any]) -> None:
+    def add_assistant(self, content: str, reasoning: str, tool_calls: list[Any]) -> dict[str, Any]:
         message: dict[str, Any] = {"role": "assistant", "content": content or ""}
         # DeepSeek-compatible gateways expect the reasoning field on assistant
         # messages; an empty string is sent when the model produced none.
@@ -107,6 +107,7 @@ class ContextManager:
                 for call in tool_calls
             ]
         self.history.append(message)
+        return message
 
     def add_tool_result(self, tool_call_id: str, content: str) -> None:
         self.history.append({"role": "tool", "tool_call_id": tool_call_id, "content": content})

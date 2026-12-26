@@ -30,6 +30,7 @@ class ToolContext:
     permissions: PermissionManager
     plan: Plan
     ui: Any
+    emit_update: Callable[[dict[str, Any]], None] | None = None
 
 
 ToolHandler = Callable[[dict[str, Any], ToolContext], ToolResult]

@@ -176,7 +176,7 @@ def _switch_provider(
     preset = apply_provider_preset(agent.config, name, model=model)
     agent.config.api_key = resolve_api_key(agent.config, agent.workspace)
     try:
-        new_provider = create_provider(agent.config, on_retry=ui.on_retry)
+        new_provider = create_provider(agent.config)
     except ConfigError as exc:
         ui.warn(str(exc))
         return None

@@ -289,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         approver = InteractiveApprover(ui)
         permissions = PermissionManager(config.approval, approver)
-        provider = create_provider(config, on_retry=ui.on_retry)
+        provider = create_provider(config)
         agent = Agent(
             config=config,
             workspace=workspace,

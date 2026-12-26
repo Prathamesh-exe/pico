@@ -18,7 +18,10 @@ def update_plan(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     except PlanError as exc:
         raise ToolError(str(exc)) from exc
 
-    ctx.ui.on_todos_updated(ctx.plan)
+    if ctx.emit_update is not None:
+        ctx.emit_update({"type": "todos_updated", "plan": ctx.plan})
+    else:
+        ctx.ui.on_todos_updated(ctx.plan)
     return ToolResult(content=ctx.plan.feedback(), ok=True, summary=f"todos {ctx.plan.progress}")
 
 
