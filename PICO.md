@@ -120,8 +120,8 @@ uv add --dev <package>                     # dev dependency
 ## Docs
 
 - `PICO.md` (this file) is for agents; keep it concise, current, and rule-based. Pico loads the first 24,000 characters at startup; it is not hot-reloaded.
-- `README.md` is user-facing and stays concise: overview, quickstart, usage, config summary, docs links. Update it when user-visible features/commands change.
-- Update matching local explanatory docs in ignored `docs/` when behavior changes; never stage or commit them.
+- `README.md` is user-facing and concise (overview, quickstart, commands, config; no implementation detail); update when user-visible features/commands change.
+- Add/update ignored `docs/` pages when components/behavior change (index `docs/README.md`, map `flow.md`); never stage or commit them.
 - No emojis in docs; keep examples valid and relative links working.
 
 ## Git
