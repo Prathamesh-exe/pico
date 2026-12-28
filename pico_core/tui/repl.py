@@ -107,6 +107,21 @@ def _show_providers(agent: Agent, ui: RichUI) -> None:
     ui.info("Choose a number or use /providers <name|number>.")
 
 
+def _ask_summarize_branch(ui: RichUI, abandoned_count: int) -> bool:
+    """Offer branch summarization before navigating away from entries."""
+    ask = getattr(ui, "prompt_choice", None)
+    if ask is None:
+        return False
+    try:
+        answer = ask(
+            f"Summarize the {abandoned_count} abandoned branch entr"
+            f"{'y' if abandoned_count == 1 else 'ies'} before navigating? [y/N]: "
+        )
+    except Exception:
+        return False
+    return str(answer or "").strip().lower() in {"y", "yes", "summarize"}
+
+
 def _ask_choice(ui: RichUI, prompt: str, count: int) -> int | None:
     ask = getattr(ui, "prompt_choice", None)
     if ask is None:
@@ -811,11 +826,20 @@ def _handle_command(
             ui.warn(f"Unknown tree entry {argument!r}.")
             return "handled", None
         try:
-            leaf = agent.switch_session_leaf(target_id)
+            plan = manager.tree_navigation_plan(target_id)
         except SessionError as exc:
             ui.warn(str(exc))
             return "handled", None
-        ui.info(f"Selected entry {leaf}. Send a new message to continue from this branch point.")
+        summarize = False
+        if plan.abandoned_entry_ids:
+            summarize = _ask_summarize_branch(ui, len(plan.abandoned_entry_ids))
+        result = agent.navigate_tree(target_id, summarize=summarize)
+        if not result.ok:
+            ui.warn(result.message or "Navigation did not complete.")
+            return "handled", None
+        ui.info(result.message)
+        if result.editor_text is not None:
+            return "edit", result.editor_text
         return "handled", None
 
     if command == "/init":
@@ -908,6 +932,14 @@ def run_repl(
             f"approval {agent.permissions.policy}",
             f"todos {agent.plan.progress}",
         ]
+        manager = getattr(agent, "session_manager", None)
+        leaf_id = getattr(manager, "leaf_id", None)
+        if isinstance(leaf_id, str) and leaf_id:
+            parts.append(f"branch {leaf_id[-6:]}")
+        context = getattr(agent, "context", None)
+        tokens = getattr(context, "last_estimated_tokens", 0)
+        if isinstance(tokens, int) and tokens > 0:
+            parts.append(f"ctx ~{tokens:,}")
         return FormattedText([("class:toolbar", "  " + "  |  ".join(parts) + "  ")])
 
     session: PromptSession[str] = PromptSession(
@@ -919,6 +951,7 @@ def run_repl(
     )
 
     ctrl_c_count = 0
+    pending_input: str | None = None
     while True:
         if update_service is not None:
             try:
@@ -926,8 +959,12 @@ def run_repl(
             except Exception:
                 pass
         prompt_style = "class:prompt.plan" if agent.plan_mode else "class:prompt"
+        prompt_kwargs: dict[str, Any] = {}
+        if pending_input is not None:
+            prompt_kwargs["default"] = pending_input
+            pending_input = None
         try:
-            raw = session.prompt(FormattedText([(prompt_style, "pico > ")]))
+            raw = session.prompt(FormattedText([(prompt_style, "pico > ")]), **prompt_kwargs)
         except KeyboardInterrupt:
             ctrl_c_count += 1
             if ctrl_c_count >= 2:
@@ -951,6 +988,9 @@ def run_repl(
             if action == "exit":
                 ui.info("Bye.")
                 return 0
+            if action == "edit":
+                pending_input = prompt or ""
+                continue
             if action == "send" and prompt:
                 _run_turn(agent, ui, prompt)
             continue

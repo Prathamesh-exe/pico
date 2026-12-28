@@ -9,9 +9,8 @@ from typing import Any, Mapping, Sequence
 
 from ..sessions.manager import (
     SessionEntry,
+    canonical_messages_from_entries,
     ensure_tool_pairing,
-    retained_message_entries,
-    summary_message,
 )
 from ..tools.base import ToolDeclaration
 
@@ -65,16 +64,10 @@ class OpenAICompatibleAdapter(ProviderAdapter):
                 canonical_items.append(copy.deepcopy(dict(item)))
 
         if entries:
-            # Entry mode honors compaction cutoffs, so covered messages that are
-            # still present in the JSONL tree are not sent to the provider.
-            # Canonical messages are ignored when entries are supplied; callers
-            # should pass one representation.
-            retained, summary = retained_message_entries(entries)
-            if summary:
-                canonical.append(summary_message(summary))
-            for entry in retained:
-                if isinstance(entry.message, dict):
-                    canonical.append(copy.deepcopy(entry.message))
+            # Entry mode honors compaction cutoffs and attached branch summaries,
+            # so covered messages still present in the JSONL tree are not sent.
+            # Canonical messages are ignored when entries are supplied.
+            canonical.extend(canonical_messages_from_entries(entries))
         else:
             canonical.extend(canonical_items)
 

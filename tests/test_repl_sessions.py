@@ -132,19 +132,20 @@ def test_repl_tree_fork_new_resume_and_session_switching(tmp_path: Path) -> None
     assert all(text.startswith("*") for text in texts)
     assert "/tree <number|entry-id>" in ui.infos[-1]
 
-    # Select the user message (entry 3) and continue on a separate branch.
-    assert _handle_command(agent, ui, "/tree 3") == ("handled", None)
-    assert original.leaf_id == first_user.id
-    assert agent.context.history == [{"role": "user", "content": "First question"}]
+    # Selecting a user message returns it to the editor so it can be edited or
+    # resubmitted; the branch point moves to that message's parent.
+    assert _handle_command(agent, ui, "/tree 3") == ("edit", "First question")
+    assert original.leaf_id == first_user.parent_id
+    assert agent.context.history == []
     assert "Selected entry" in ui.infos[-1]
     _run_turn(agent, ui, "Branch question")
     branch_context = original.build_conversation_context()
     assert [message["content"] for message in branch_context] == [
-        "First question",
         "Branch question",
         "Branch answer",
     ]
-    # The old assistant entry is preserved as a child of the same user message.
+    # The old branch is preserved under the shared parent.
+    assert first_user.id in original.get_children(first_user.parent_id)
     assert set(original.get_children(first_user.id)) >= {first_assistant.id}
     assert original.leaf_id != first_assistant.id
 
@@ -160,8 +161,9 @@ def test_repl_tree_fork_new_resume_and_session_switching(tmp_path: Path) -> None
         "First question",
         "Answer one",
     ]
-    assert _handle_command(agent, ui, f"/tree {first_user.id}") == ("handled", None)
-    assert [m["content"] for m in agent.context.history] == ["First question"]
+    assert _handle_command(agent, ui, f"/tree {first_user.id}") == ("edit", "First question")
+    assert original.leaf_id == first_user.parent_id
+    assert agent.context.history == []
 
     # /fork copies only the active branch into a new session.
     assert _handle_command(agent, ui, "/fork") == ("handled", None)
@@ -169,16 +171,15 @@ def test_repl_tree_fork_new_resume_and_session_switching(tmp_path: Path) -> None
     assert forked is not None and forked.session_id != original_id
     assert "Forked current branch" in ui.infos[-1]
     assert forked.metadata["forkedFrom"] == original_id
-    assert forked.metadata["forkedFromLeafId"] == first_user.id
+    assert forked.metadata["forkedFromLeafId"] == first_user.parent_id
     assert forked.metadata["title"] == "Fork of Repl session"
-    assert agent.context.history == [{"role": "user", "content": "First question"}]
+    assert agent.context.history == []
     assert len(agent.list_sessions()) == 2
     assert original.session_file == original_file
     original_context_before = original.build_conversation_context()
 
     _run_turn(agent, ui, "Branch question")
     assert [m["content"] for m in forked.build_conversation_context()] == [
-        "First question",
         "Branch question",
         "Fork answer",
     ]
@@ -209,7 +210,7 @@ def test_repl_tree_fork_new_resume_and_session_switching(tmp_path: Path) -> None
     assert _handle_command(agent, ui, f"/resume {original_id}") == ("handled", None)
     assert agent.session_manager.session_id == original_id
     # The original session is still positioned at the branch point selected in /tree.
-    assert [m["content"] for m in agent.context.history] == ["First question"]
+    assert agent.context.history == []
     assert "Resumed session" in ui.infos[-1]
 
     sessions = agent.list_sessions()
@@ -222,7 +223,6 @@ def test_repl_tree_fork_new_resume_and_session_switching(tmp_path: Path) -> None
     assert _handle_command(agent, ui, f"/resume {fork_index}") == ("handled", None)
     assert agent.session_manager.session_id == forked.session_id
     assert [m["content"] for m in agent.context.history] == [
-        "First question",
         "Branch question",
         "Fork answer",
     ]
@@ -250,7 +250,6 @@ def test_repl_tree_fork_new_resume_and_session_switching(tmp_path: Path) -> None
         forked.session_id, workspace=agent.workspace, base_dir=base_dir
     )
     assert [m["content"] for m in reloaded_fork.build_conversation_context()] == [
-        "First question",
         "Branch question",
         "Fork answer",
     ]

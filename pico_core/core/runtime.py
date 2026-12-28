@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .loop import AgentLoop, AgentLoopCallbacks, TurnResult
 from ..workspace.codebase import CodebaseInfo, scan_workspace
+from ..sessions.branch_summary import (
+    BranchSummaryError,
+    collect_file_operations,
+    generate_branch_summary,
+    validate_branch_summary,
+)
 from ..sessions.compaction import (
     MAX_ACTIVE_TOOL_OUTPUT_CHARS,
     CompactionError,
@@ -27,12 +34,15 @@ from .events import (
     MessageEndEvent,
     RetryEvent,
     ToolExecutionUpdateEvent,
+    TreeNavigationEndEvent,
+    TreeNavigationStartEvent,
 )
 from .hooks import (
     AfterToolCallContext,
     AfterTurnContext,
     BeforeAgentStartContext,
     BeforeToolCallContext,
+    BeforeTreeNavigationContext,
     BeforeTurnContext,
     HookHandler,
     HookName,
@@ -44,11 +54,28 @@ from ..permissions import PermissionManager
 from ..planner import Plan
 from ..providers.adapter import OpenAICompatibleAdapter
 from ..repository_intelligence import RepositoryIntelligenceManager
-from ..sessions.manager import SessionManager, SessionError
+from ..sessions.manager import SessionManager, SessionError, TreeNavigationPlan
 from .sinks import EventSink, UISink
 from ..workspace.skills import SkillRegistry
 from .state import AgentState
 from ..tools import ToolContext, ToolRegistry
+
+
+@dataclass
+class TreeNavigationResult:
+    """Outcome of a session-tree navigation attempt."""
+
+    ok: bool
+    status: str  # navigated | cancelled | failed | busy
+    message: str = ""
+    selected_entry_id: str | None = None
+    destination_entry_id: str | None = None
+    leaf_id: str | None = None
+    summary_entry_id: str | None = None
+    summary_generated: bool = False
+    editor_text: str | None = None
+    common_ancestor_id: str | None = None
+    abandoned_entry_ids: tuple[str, ...] = ()
 
 
 class PendingMessageQueue:
@@ -434,7 +461,10 @@ class AgentSession:
             return
         messages = self.session_manager.build_conversation_context()
         self.context.history[:] = messages
-        self.context.last_estimated_tokens = 0
+        if self.compactor is not None:
+            self.context.last_estimated_tokens = self.compactor.estimate(messages)
+        else:
+            self.context.last_estimated_tokens = estimate_messages_tokens(messages)
         self.context.last_omitted_turns = 0
 
     def _restore_plan_mode_from_session(self) -> None:
@@ -859,6 +889,8 @@ class AgentSession:
         return manager
 
     def switch_session_leaf(self, entry_id: str) -> str | None:
+        if self.state.is_running or self._compaction_in_progress:
+            raise SessionError("Cannot navigate while an agent run or compaction is active.")
         if self.session_manager is None:
             raise SessionError("No active session.")
         leaf = self.session_manager.set_leaf(entry_id)
@@ -866,7 +898,298 @@ class AgentSession:
         self.clear_all_queues()
         self.provider.new_session()
         self._session_state_dirty = False
+        self._overflow_recoveries = 0
         return leaf
+
+    def tree_navigation_plan(self, selected_entry_id: str) -> TreeNavigationPlan:
+        if self.session_manager is None:
+            raise SessionError("No active persistent session.")
+        return self.session_manager.tree_navigation_plan(selected_entry_id)
+
+    def _emit_tree_navigation_end(
+        self,
+        plan: TreeNavigationPlan,
+        *,
+        status: str,
+        summary_entry_id: str | None = None,
+        summary_generated: bool = False,
+        leaf_id: str | None = None,
+        error: str | None = None,
+    ) -> None:
+        self._publish(
+            TreeNavigationEndEvent(
+                selected_entry_id=plan.selected_entry_id,
+                destination_entry_id=plan.destination_entry_id,
+                status=status,
+                leaf_id=leaf_id,
+                summary_entry_id=summary_entry_id,
+                summary_generated=summary_generated,
+                editor_text=plan.editor_text,
+                error=error,
+            )
+        )
+
+    def navigate_tree(
+        self,
+        selected_entry_id: str,
+        *,
+        summarize: bool = False,
+        summary_instructions: str | None = None,
+    ) -> TreeNavigationResult:
+        """Navigate the session tree, optionally summarizing the abandoned branch.
+
+        Nothing is changed if navigation is cancelled, summarization fails, or an
+        agent run/compaction is active. Successful navigation rebuilds the active
+        branch context and rotates the provider session.
+        """
+        manager = self.session_manager
+        if manager is None:
+            return TreeNavigationResult(
+                ok=False,
+                status="failed",
+                message="No active persistent session.",
+                selected_entry_id=selected_entry_id,
+            )
+        if self.state.is_running or self._compaction_in_progress:
+            return TreeNavigationResult(
+                ok=False,
+                status="busy",
+                message="Cannot navigate while an agent run or compaction is active.",
+                selected_entry_id=selected_entry_id,
+            )
+        try:
+            plan = manager.tree_navigation_plan(selected_entry_id)
+        except SessionError as exc:
+            return TreeNavigationResult(
+                ok=False,
+                status="failed",
+                message=str(exc),
+                selected_entry_id=selected_entry_id,
+            )
+
+        self._publish(
+            TreeNavigationStartEvent(
+                selected_entry_id=plan.selected_entry_id,
+                destination_entry_id=plan.destination_entry_id,
+                current_leaf_id=plan.current_leaf_id,
+                common_ancestor_id=plan.common_ancestor_id,
+                abandoned_entry_ids=plan.abandoned_entry_ids,
+                is_user_message=plan.is_user_message,
+                summarize=bool(summarize),
+            )
+        )
+        try:
+            selected_entry = manager.get_entry(plan.selected_entry_id)
+            destination_entry = manager.get_entry(plan.destination_entry_id)
+            hook_result = self.hooks.run_before_tree_navigation(
+                BeforeTreeNavigationContext(
+                    manager=manager,
+                    selected_entry_id=plan.selected_entry_id,
+                    destination_entry_id=plan.destination_entry_id,
+                    selected_entry=selected_entry,
+                    destination_entry=destination_entry,
+                    current_leaf_id=plan.current_leaf_id,
+                    common_ancestor_id=plan.common_ancestor_id,
+                    abandoned_entries=plan.abandoned_entries,
+                    is_user_message=plan.is_user_message,
+                    editor_text=plan.editor_text,
+                    summarize=bool(summarize),
+                    summary_instructions=summary_instructions,
+                    state=self.state,
+                )
+            )
+        except Exception as exc:
+            message = f"Tree navigation hook failed: {exc.__class__.__name__}: {exc}"
+            self._emit_tree_navigation_end(plan, status="failed", error=message)
+            return TreeNavigationResult(
+                ok=False,
+                status="failed",
+                message=message,
+                selected_entry_id=plan.selected_entry_id,
+                destination_entry_id=plan.destination_entry_id,
+                editor_text=plan.editor_text,
+                common_ancestor_id=plan.common_ancestor_id,
+                abandoned_entry_ids=plan.abandoned_entry_ids,
+            )
+        if hook_result.cancel:
+            message = hook_result.cancel_reason or "Tree navigation cancelled by extension."
+            self._emit_tree_navigation_end(plan, status="cancelled", error=message)
+            return TreeNavigationResult(
+                ok=False,
+                status="cancelled",
+                message=message,
+                selected_entry_id=plan.selected_entry_id,
+                destination_entry_id=plan.destination_entry_id,
+                editor_text=plan.editor_text,
+                common_ancestor_id=plan.common_ancestor_id,
+                abandoned_entry_ids=plan.abandoned_entry_ids,
+            )
+
+        effective_instructions = (
+            hook_result.summary_instructions
+            if hook_result.summary_instructions is not None
+            else summary_instructions
+        )
+        summary_text: str | None = None
+        files_read: tuple[str, ...] = ()
+        files_modified: tuple[str, ...] = ()
+        usage: dict[str, Any] = {}
+        source: str | None = None
+        if hook_result.summary is not None:
+            try:
+                summary_text = validate_branch_summary(hook_result.summary)
+            except BranchSummaryError as exc:
+                message = str(exc)
+                self._emit_tree_navigation_end(plan, status="failed", error=message)
+                return TreeNavigationResult(
+                    ok=False,
+                    status="failed",
+                    message=message,
+                    selected_entry_id=plan.selected_entry_id,
+                    destination_entry_id=plan.destination_entry_id,
+                    editor_text=plan.editor_text,
+                    common_ancestor_id=plan.common_ancestor_id,
+                    abandoned_entry_ids=plan.abandoned_entry_ids,
+                )
+            files_read, files_modified = collect_file_operations(plan.abandoned_entries)
+            source = "extension"
+        elif summarize and plan.abandoned_entries:
+            try:
+                outcome = generate_branch_summary(
+                    self.provider,
+                    plan.abandoned_entries,
+                    self.config,
+                    instructions=effective_instructions,
+                )
+            except KeyboardInterrupt:
+                message = "Branch summarization cancelled. Active branch unchanged."
+                self._emit_tree_navigation_end(plan, status="cancelled", error=message)
+                return TreeNavigationResult(
+                    ok=False,
+                    status="cancelled",
+                    message=message,
+                    selected_entry_id=plan.selected_entry_id,
+                    destination_entry_id=plan.destination_entry_id,
+                    editor_text=plan.editor_text,
+                    common_ancestor_id=plan.common_ancestor_id,
+                    abandoned_entry_ids=plan.abandoned_entry_ids,
+                )
+            except Exception as exc:
+                message = (
+                    str(exc)
+                    if isinstance(exc, BranchSummaryError)
+                    else f"Branch summarization failed: {exc.__class__.__name__}: {exc}"
+                )
+                self._emit_tree_navigation_end(plan, status="failed", error=message)
+                return TreeNavigationResult(
+                    ok=False,
+                    status="failed",
+                    message=message,
+                    selected_entry_id=plan.selected_entry_id,
+                    destination_entry_id=plan.destination_entry_id,
+                    editor_text=plan.editor_text,
+                    common_ancestor_id=plan.common_ancestor_id,
+                    abandoned_entry_ids=plan.abandoned_entry_ids,
+                )
+            summary_text = outcome.summary
+            files_read = outcome.files_read
+            files_modified = outcome.files_modified
+            usage = dict(outcome.usage)
+            source = "llm"
+
+        if self.state.is_running or self._compaction_in_progress:
+            message = "Cannot navigate while an agent run or compaction is active."
+            self._emit_tree_navigation_end(plan, status="failed", error=message)
+            return TreeNavigationResult(
+                ok=False,
+                status="failed",
+                message=message,
+                selected_entry_id=plan.selected_entry_id,
+                destination_entry_id=plan.destination_entry_id,
+                editor_text=plan.editor_text,
+                common_ancestor_id=plan.common_ancestor_id,
+                abandoned_entry_ids=plan.abandoned_entry_ids,
+            )
+
+        summary_entry_id: str | None = None
+        summary_generated = False
+        try:
+            if summary_text is not None:
+                extra_fields: dict[str, Any] = {}
+                if usage:
+                    extra_fields["usage"] = usage
+                entry = manager.append_branch_summary(
+                    summary_text,
+                    parent_id=plan.destination_entry_id,
+                    common_ancestor_id=plan.common_ancestor_id,
+                    abandoned_leaf_id=plan.current_leaf_id,
+                    destination_entry_id=plan.destination_entry_id,
+                    abandoned_entry_ids=plan.abandoned_entry_ids,
+                    files_read=files_read,
+                    files_modified=files_modified,
+                    source=source or "llm",
+                    **extra_fields,
+                )
+                summary_entry_id = entry.id
+                summary_generated = True
+            else:
+                manager.set_leaf(plan.destination_entry_id)
+        except Exception as exc:
+            message = f"Could not navigate session tree: {exc}"
+            self._emit_tree_navigation_end(plan, status="failed", error=message)
+            return TreeNavigationResult(
+                ok=False,
+                status="failed",
+                message=message,
+                selected_entry_id=plan.selected_entry_id,
+                destination_entry_id=plan.destination_entry_id,
+                editor_text=plan.editor_text,
+                common_ancestor_id=plan.common_ancestor_id,
+                abandoned_entry_ids=plan.abandoned_entry_ids,
+            )
+
+        self._sync_context_from_session(reset_state=True)
+        self.clear_all_queues()
+        self.provider.new_session()
+        self._session_state_dirty = False
+        self._overflow_recoveries = 0
+        branch_len = len(manager.get_branch())
+        tokens = self.context.last_estimated_tokens
+        detail = (
+            f" Active branch: {branch_len} entries, ~{tokens} context tokens."
+        )
+        if summary_generated:
+            message = (
+                f"Selected entry {plan.destination_entry_id}; attached branch summary "
+                f"{summary_entry_id}."
+            ) + detail
+        else:
+            message = f"Selected entry {plan.destination_entry_id}." + detail
+        result = TreeNavigationResult(
+            ok=True,
+            status="navigated",
+            message=message,
+            selected_entry_id=plan.selected_entry_id,
+            destination_entry_id=plan.destination_entry_id,
+            leaf_id=manager.leaf_id,
+            summary_entry_id=summary_entry_id,
+            summary_generated=summary_generated,
+            editor_text=plan.editor_text,
+            common_ancestor_id=plan.common_ancestor_id,
+            abandoned_entry_ids=plan.abandoned_entry_ids,
+        )
+        self._publish(
+            TreeNavigationEndEvent(
+                selected_entry_id=plan.selected_entry_id,
+                destination_entry_id=plan.destination_entry_id,
+                status="navigated",
+                leaf_id=manager.leaf_id,
+                summary_entry_id=summary_entry_id,
+                summary_generated=summary_generated,
+                editor_text=plan.editor_text,
+            )
+        )
+        return result
 
     def compact_session(
         self,

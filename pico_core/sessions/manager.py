@@ -27,7 +27,7 @@ from ..tools.base import (
     diff_tool_declarations,
 )
 
-SESSION_ENTRY_TYPES = ("session", "message", "system", "custom", "compaction")
+SESSION_ENTRY_TYPES = ("session", "message", "system", "custom", "compaction", "branch_summary")
 UNSET = object()
 _SESSION_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
@@ -175,6 +175,31 @@ class SessionEntry:
         elif entry_type == "compaction":
             if not isinstance(fields.get("summary"), str):
                 raise ValueError("compaction entry requires a summary string")
+        elif entry_type == "branch_summary":
+            if not isinstance(fields.get("summary"), str) or not fields["summary"].strip():
+                raise ValueError("branch_summary entry requires a non-empty summary string")
+            for key in ("filesRead", "filesModified"):
+                value = fields.get(key)
+                if value is not None and (
+                    not isinstance(value, list)
+                    or any(not isinstance(item, str) for item in value)
+                ):
+                    raise ValueError(f"branch_summary {key} must be a list of strings")
+            for key in (
+                "commonAncestorId",
+                "abandonedLeafId",
+                "destinationEntryId",
+                "source",
+            ):
+                value = fields.get(key)
+                if value is not None and not isinstance(value, str):
+                    raise ValueError(f"branch_summary {key} must be a string")
+            abandoned_ids = fields.get("abandonedEntryIds")
+            if abandoned_ids is not None and (
+                not isinstance(abandoned_ids, list)
+                or any(not isinstance(item, str) for item in abandoned_ids)
+            ):
+                raise ValueError("branch_summary abandonedEntryIds must be a list of strings")
         return cls(
             id=entry_id.strip(),
             parent_id=parent_id,
@@ -410,6 +435,77 @@ def summary_message(summary: str) -> dict[str, Any]:
     }
 
 
+_BRANCH_SUMMARY_BOUNDARY_RE = re.compile(
+    r"<\s*(/?)\s*branch_summary\b([^>]*)>", re.IGNORECASE
+)
+
+
+def _neutralize_branch_summary_boundaries(text: str) -> str:
+    return _BRANCH_SUMMARY_BOUNDARY_RE.sub(
+        lambda match: f"&lt;{match.group(1)}branch_summary&gt;", text
+    )
+
+
+def branch_summary_message(
+    summary: str,
+    *,
+    files_read: Sequence[str] = (),
+    files_modified: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Build the synthetic context message for an attached branch summary."""
+    lines = ["<branch_summary>", _neutralize_branch_summary_boundaries(summary.strip())]
+    if files_read:
+        lines.extend(["", "Files read during abandoned branch:"])
+        lines.extend(f"- {_neutralize_branch_summary_boundaries(str(path))}" for path in files_read)
+    if files_modified:
+        lines.extend(["", "Files modified during abandoned branch:"])
+        lines.extend(f"- {_neutralize_branch_summary_boundaries(str(path))}" for path in files_modified)
+    lines.append("</branch_summary>")
+    return {"role": "user", "content": "\n".join(lines)}
+
+
+def canonical_messages_from_entries(
+    branch_entries: Sequence[SessionEntry],
+) -> list[dict[str, Any]]:
+    """Reconstruct canonical messages for a branch, including attached summaries.
+
+    Compaction summaries are prepended as before. Branch summaries are included
+    in branch order alongside retained messages and never replace history.
+    Tool calls and results are defensively paired before returning.
+    """
+    message_entries, summary = retained_message_entries(branch_entries)
+    messages: list[dict[str, Any]] = []
+    if summary:
+        messages.append(summary_message(summary))
+    kept_by_id = {entry.id: entry for entry in message_entries}
+    ordered: list[tuple[int, dict[str, Any]]] = []
+    for index, entry in enumerate(branch_entries):
+        if entry.id in kept_by_id and entry.message is not None:
+            ordered.append((index, copy.deepcopy(entry.message)))
+        elif entry.type == "branch_summary" and isinstance(entry.summary, str) and entry.summary.strip():
+            raw_read = entry.get("filesRead")
+            raw_modified = entry.get("filesModified")
+            files_read = [item for item in raw_read if isinstance(item, str)] if isinstance(raw_read, list) else []
+            files_modified = (
+                [item for item in raw_modified if isinstance(item, str)]
+                if isinstance(raw_modified, list)
+                else []
+            )
+            ordered.append(
+                (
+                    index,
+                    branch_summary_message(
+                        entry.summary,
+                        files_read=files_read,
+                        files_modified=files_modified,
+                    ),
+                )
+            )
+    ordered.sort(key=lambda pair: pair[0])
+    messages.extend(message for _, message in ordered)
+    return ensure_tool_pairing(messages)
+
+
 def ensure_tool_pairing(messages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Return canonical messages with every assistant tool call paired to a result."""
     result: list[dict[str, Any]] = []
@@ -451,6 +547,22 @@ def ensure_tool_pairing(messages: Sequence[Mapping[str, Any]]) -> list[dict[str,
                     }
                 )
     return result
+
+
+@dataclass(frozen=True)
+class TreeNavigationPlan:
+    """Read-only description of a tree navigation request."""
+
+    selected_entry_id: str
+    destination_entry_id: str
+    selected_type: str
+    selected_role: str | None
+    is_user_message: bool
+    editor_text: str | None
+    current_leaf_id: str | None
+    common_ancestor_id: str | None
+    abandoned_entry_ids: tuple[str, ...]
+    abandoned_entries: tuple[SessionEntry, ...] = ()
 
 
 class SessionManager:
@@ -609,6 +721,7 @@ class SessionManager:
             "system": "sys",
             "custom": "custom",
             "compaction": "cmp",
+            "branch_summary": "branch",
         }
         prefix = prefixes.get(entry_type, "entry")
         for _ in range(100):
@@ -930,6 +1043,34 @@ class SessionManager:
         payload.update(fields)
         return self.append_entry("compaction", **payload)
 
+    def append_branch_summary(
+        self,
+        summary: str,
+        *,
+        parent_id: str | None | object = UNSET,
+        common_ancestor_id: str | None = None,
+        abandoned_leaf_id: str | None = None,
+        destination_entry_id: str | None = None,
+        abandoned_entry_ids: Sequence[str] = (),
+        files_read: Sequence[str] = (),
+        files_modified: Sequence[str] = (),
+        **fields: Any,
+    ) -> SessionEntry:
+        """Append a branch summary entry; original messages remain untouched."""
+        if not isinstance(summary, str) or not summary.strip():
+            raise SessionError("Branch summary must be a non-empty string.")
+        payload: dict[str, Any] = {
+            "summary": summary.strip(),
+            "commonAncestorId": common_ancestor_id,
+            "abandonedLeafId": abandoned_leaf_id,
+            "destinationEntryId": destination_entry_id,
+            "abandonedEntryIds": [str(item) for item in abandoned_entry_ids],
+            "filesRead": [str(item) for item in files_read],
+            "filesModified": [str(item) for item in files_modified],
+        }
+        payload.update(fields)
+        return self.append_entry("branch_summary", parent_id=parent_id, **payload)
+
     # ------------------------------------------------------------ navigation API
     def get_entry(self, entry_id: str) -> SessionEntry:
         try:
@@ -939,6 +1080,52 @@ class SessionManager:
 
     def get_leaf_id(self) -> str | None:
         return self.index.leaf_id
+
+    def tree_navigation_plan(self, entry_id: str) -> TreeNavigationPlan:
+        """Resolve a selected entry into a destination, shared ancestor, and abandoned branch."""
+        if not isinstance(entry_id, str) or not entry_id.strip():
+            raise SessionError("Entry id must be a non-empty string.")
+        selected = self.get_entry(entry_id.strip())
+        if selected.is_leaf_marker:
+            raise SessionError("Cannot navigate to an internal leaf marker.")
+        selected_role = None
+        editor_text = None
+        is_user_message = False
+        if selected.type == "message" and selected.message is not None:
+            role = selected.message.get("role")
+            selected_role = role if isinstance(role, str) else None
+            if selected_role == "user":
+                is_user_message = True
+                content = selected.message.get("content")
+                editor_text = content if isinstance(content, str) else ""
+        destination_id = selected.parent_id if is_user_message else selected.id
+        if destination_id is None:
+            destination_id = selected.id
+        destination = self.get_entry(destination_id)
+        if destination.is_leaf_marker:
+            raise SessionError("Navigation destination cannot be an internal leaf marker.")
+
+        current_branch = self.get_branch() if self.leaf_id is not None else []
+        destination_branch = self.get_branch(destination_id)
+        common_count = 0
+        for left, right in zip(current_branch, destination_branch):
+            if left.id != right.id:
+                break
+            common_count += 1
+        common_ancestor = current_branch[common_count - 1].id if common_count else None
+        abandoned = tuple(current_branch[common_count:])
+        return TreeNavigationPlan(
+            selected_entry_id=selected.id,
+            destination_entry_id=destination.id,
+            selected_type=selected.type,
+            selected_role=selected_role,
+            is_user_message=is_user_message,
+            editor_text=editor_text,
+            current_leaf_id=self.leaf_id,
+            common_ancestor_id=common_ancestor,
+            abandoned_entry_ids=tuple(entry.id for entry in abandoned),
+            abandoned_entries=abandoned,
+        )
 
     def get_parent(self, entry_id: str) -> SessionEntry | None:
         entry = self.get_entry(entry_id)
@@ -1057,6 +1244,8 @@ class SessionManager:
             return f"{role}: (empty)"
         if entry.type == "compaction":
             return "compaction: " + " ".join(str(entry.summary or "").split())[:60]
+        if entry.type == "branch_summary":
+            return "branch summary: " + " ".join(str(entry.summary or "").split())[:60]
         if entry.type == "system":
             changed = []
             if isinstance(entry.sections, dict):
@@ -1241,16 +1430,7 @@ class SessionManager:
     # ------------------------------------------------------- context compaction
     def build_conversation_context(self, leaf_id: str | None = None) -> list[dict[str, Any]]:
         """Reconstruct the linear canonical conversation for the active branch."""
-        branch = self.get_branch(leaf_id)
-        message_entries, summary = retained_message_entries(branch)
-        messages: list[dict[str, Any]] = []
-        if summary:
-            messages.append(summary_message(summary))
-        for entry in message_entries:
-            message = entry.message
-            if isinstance(message, dict):
-                messages.append(copy.deepcopy(message))
-        return ensure_tool_pairing(messages)
+        return canonical_messages_from_entries(self.get_branch(leaf_id))
 
     def repair_interrupted_tools(self) -> list[SessionEntry]:
         """Append synthetic tool results for a trailing interrupted tool execution."""
@@ -1483,6 +1663,11 @@ class SessionManager:
                         id_map.get(item, item) if isinstance(item, str) else item
                         for item in covered
                     ]
+            elif entry.type == "branch_summary":
+                for key in ("commonAncestorId", "abandonedLeafId", "destinationEntryId"):
+                    value = add_fields.get(key)
+                    if isinstance(value, str):
+                        add_fields[key] = id_map.get(value, value)
             new_manager.append_entry(
                 entry.type,
                 parent_id=mapped_parent,

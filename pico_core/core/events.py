@@ -17,6 +17,8 @@ EventName = Literal[
     "tool_execution_update",
     "tool_execution_end",
     "retry",
+    "tree_navigation_start",
+    "tree_navigation_end",
 ]
 
 AGENT_START: EventName = "agent_start"
@@ -30,6 +32,8 @@ TOOL_EXECUTION_START: EventName = "tool_execution_start"
 TOOL_EXECUTION_UPDATE: EventName = "tool_execution_update"
 TOOL_EXECUTION_END: EventName = "tool_execution_end"
 RETRY: EventName = "retry"
+TREE_NAVIGATION_START: EventName = "tree_navigation_start"
+TREE_NAVIGATION_END: EventName = "tree_navigation_end"
 
 EVENT_NAMES: tuple[EventName, ...] = (
     AGENT_START,
@@ -43,6 +47,8 @@ EVENT_NAMES: tuple[EventName, ...] = (
     TOOL_EXECUTION_UPDATE,
     TOOL_EXECUTION_END,
     RETRY,
+    TREE_NAVIGATION_START,
+    TREE_NAVIGATION_END,
 )
 
 
@@ -155,6 +161,31 @@ class RetryEvent:
     type: Literal["retry"] = field(default="retry", init=False)
 
 
+@dataclass(frozen=True)
+class TreeNavigationStartEvent:
+    selected_entry_id: str = ""
+    destination_entry_id: str = ""
+    current_leaf_id: str | None = None
+    common_ancestor_id: str | None = None
+    abandoned_entry_ids: tuple[str, ...] = ()
+    is_user_message: bool = False
+    summarize: bool = False
+    type: Literal["tree_navigation_start"] = field(default="tree_navigation_start", init=False)
+
+
+@dataclass(frozen=True)
+class TreeNavigationEndEvent:
+    selected_entry_id: str = ""
+    destination_entry_id: str | None = None
+    status: str = "navigated"  # navigated | cancelled | failed
+    leaf_id: str | None = None
+    summary_entry_id: str | None = None
+    summary_generated: bool = False
+    editor_text: str | None = None
+    error: str | None = None
+    type: Literal["tree_navigation_end"] = field(default="tree_navigation_end", init=False)
+
+
 AgentEvent = Union[
     AgentStartEvent,
     AgentEndEvent,
@@ -167,6 +198,8 @@ AgentEvent = Union[
     ToolExecutionUpdateEvent,
     ToolExecutionEndEvent,
     RetryEvent,
+    TreeNavigationStartEvent,
+    TreeNavigationEndEvent,
 ]
 
 EventListener = Callable[[AgentEvent], None]

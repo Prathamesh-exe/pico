@@ -15,6 +15,7 @@ HookName = Literal[
     "before_tool_call",
     "after_tool_call",
     "after_turn",
+    "before_tree_navigation",
 ]
 
 BEFORE_AGENT_START: HookName = "before_agent_start"
@@ -22,6 +23,7 @@ BEFORE_TURN: HookName = "before_turn"
 BEFORE_TOOL_CALL: HookName = "before_tool_call"
 AFTER_TOOL_CALL: HookName = "after_tool_call"
 AFTER_TURN: HookName = "after_turn"
+BEFORE_TREE_NAVIGATION: HookName = "before_tree_navigation"
 
 HOOK_NAMES: tuple[HookName, ...] = (
     BEFORE_AGENT_START,
@@ -29,6 +31,7 @@ HOOK_NAMES: tuple[HookName, ...] = (
     BEFORE_TOOL_CALL,
     AFTER_TOOL_CALL,
     AFTER_TURN,
+    BEFORE_TREE_NAVIGATION,
 )
 
 
@@ -116,6 +119,40 @@ class AfterTurnResult:
 
     end_run: bool = False
     continue_run: bool = False
+
+
+@dataclass(frozen=True)
+class BeforeTreeNavigationContext:
+    """Read-only snapshot of a pending session-tree navigation."""
+
+    manager: Any
+    selected_entry_id: str
+    destination_entry_id: str
+    selected_entry: Any
+    destination_entry: Any
+    current_leaf_id: str | None
+    common_ancestor_id: str | None
+    abandoned_entries: tuple[Any, ...]
+    is_user_message: bool
+    editor_text: str | None
+    summarize: bool
+    summary_instructions: str | None
+    state: AgentState
+
+
+@dataclass(frozen=True)
+class BeforeTreeNavigationResult:
+    """Inspect/cancel navigation or customize branch summarization.
+
+    ``cancel`` aborts navigation without changing the active branch. ``summary``
+    supplies an extension-authored branch summary (skipping the LLM call);
+    ``summary_instructions`` appends guidance to the branch-summary prompt.
+    """
+
+    cancel: bool = False
+    cancel_reason: str | None = None
+    summary: str | None = None
+    summary_instructions: str | None = None
 
 
 HookHandler = Callable[[Any], Any]
@@ -270,6 +307,51 @@ class HookRegistry:
                 summary=result.summary if result.summary is not None else current.summary,
             )
         return current
+
+    def run_before_tree_navigation(
+        self, context: BeforeTreeNavigationContext
+    ) -> BeforeTreeNavigationResult:
+        instructions = context.summary_instructions
+        summary: str | None = None
+        for handler in tuple(self._handlers[BEFORE_TREE_NAVIGATION]):
+            result = self._checked(
+                handler(
+                    BeforeTreeNavigationContext(
+                        manager=context.manager,
+                        selected_entry_id=context.selected_entry_id,
+                        destination_entry_id=context.destination_entry_id,
+                        selected_entry=context.selected_entry,
+                        destination_entry=context.destination_entry,
+                        current_leaf_id=context.current_leaf_id,
+                        common_ancestor_id=context.common_ancestor_id,
+                        abandoned_entries=context.abandoned_entries,
+                        is_user_message=context.is_user_message,
+                        editor_text=context.editor_text,
+                        summarize=context.summarize,
+                        summary_instructions=instructions,
+                        state=context.state,
+                    )
+                ),
+                BeforeTreeNavigationResult,
+                BEFORE_TREE_NAVIGATION,
+            )
+            if result is None:
+                continue
+            if result.summary_instructions is not None:
+                instructions = result.summary_instructions
+            if result.summary is not None:
+                summary = result.summary
+            if result.cancel:
+                return BeforeTreeNavigationResult(
+                    cancel=True,
+                    cancel_reason=result.cancel_reason,
+                    summary=summary,
+                    summary_instructions=instructions,
+                )
+        return BeforeTreeNavigationResult(
+            summary=summary,
+            summary_instructions=instructions,
+        )
 
     def run_after_turn(self, context: AfterTurnContext) -> AfterTurnResult:
         end_run = False
