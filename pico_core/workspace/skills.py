@@ -10,8 +10,11 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from ..errors import SkillError
+from .codebase import global_pico_config_dirs
 
 SKILL_FILENAME = "SKILL.md"
+MAX_SKILL_SCAN_DEPTH = 8
+_SKIPPED_SKILL_DIRS = frozenset({"node_modules"})
 MAX_FRONTMATTER_BYTES = 8192
 MAX_FRONTMATTER_LINES = 200
 MAX_SKILL_BYTES = 1_000_000
@@ -199,19 +202,37 @@ class SkillRegistry:
             if project_dir is not None
             else self.workspace / ".pico" / "skills"
         )
-        self.user_dir = (
-            Path(user_dir).expanduser().resolve()
-            if user_dir is not None
-            else (Path.home() / ".pico" / "skills")
-        )
+        if user_dir is not None:
+            user_root_list = [Path(user_dir).expanduser().resolve()]
+        else:
+            user_root_list = []
+            candidates = [
+                *(directory / "skills" for directory in global_pico_config_dirs()),
+                Path.home() / ".pico" / "skills",
+            ]
+            for candidate in candidates:
+                try:
+                    resolved = candidate.expanduser().resolve()
+                except OSError:
+                    resolved = candidate.expanduser()
+                if resolved not in user_root_list:
+                    user_root_list.append(resolved)
+        self.user_dir = user_root_list[0]
+        self._user_roots: tuple[Path, ...] = tuple(user_root_list)
         self.extra_dirs: tuple[Path, ...] = tuple(
             Path(directory).expanduser().resolve() for directory in extra_dirs
         )
-        self._roots: tuple[tuple[Path, str], ...] = (
-            (self.project_dir, "project"),
-            (self.user_dir, "user"),
-            *((directory, "extra") for directory in self.extra_dirs),
-        )
+        root_entries: list[tuple[Path, str]] = [(self.project_dir, "project")]
+        root_entries.extend((directory, "user") for directory in self._user_roots)
+        root_entries.extend((directory, "extra") for directory in self.extra_dirs)
+        deduped_roots: list[tuple[Path, str]] = []
+        seen_roots: set[Path] = set()
+        for directory, source in root_entries:
+            if directory in seen_roots:
+                continue
+            seen_roots.add(directory)
+            deduped_roots.append((directory, source))
+        self._roots = tuple(deduped_roots)
         self._skills: dict[str, Skill] = {}
         self._cache: dict[str, tuple[tuple[int, int], tuple[SkillMetadata | None, tuple[str, ...]]]] = {}
         self._diagnostics: tuple[SkillDiagnostic, ...] = ()
@@ -250,6 +271,76 @@ class SkillRegistry:
             for skill in sorted(skills.values(), key=lambda item: item.name.lower())
         )
 
+    def _discover_candidate_dirs(
+        self, root: Path, diagnostics: list[SkillDiagnostic]
+    ) -> list[Path]:
+        """Walk a skill root deterministically, supporting nested skill folders."""
+        candidates: list[Path] = []
+        try:
+            root_resolved = root.resolve()
+        except OSError as exc:
+            diagnostics.append(
+                SkillDiagnostic(self._display_path(root), f"Could not resolve skill directory: {exc}")
+            )
+            return candidates
+
+        def walk(directory: Path, depth: int) -> bool:
+            try:
+                entries = sorted(directory.iterdir(), key=lambda entry: entry.name.lower())
+            except OSError as exc:
+                diagnostics.append(
+                    SkillDiagnostic(
+                        self._display_path(directory),
+                        f"Could not read skill directory: {exc}",
+                    )
+                )
+                return False
+            found = False
+            for entry in entries:
+                if entry.name.startswith(".") or entry.name in _SKIPPED_SKILL_DIRS:
+                    continue
+                display = self._display_path(entry)
+                try:
+                    if entry.is_symlink():
+                        diagnostics.append(
+                            SkillDiagnostic(display, "Skill directory is a symbolic link; skipped.")
+                        )
+                        continue
+                    if not entry.is_dir():
+                        continue
+                    resolved_entry = entry.resolve()
+                    resolved_entry.relative_to(root_resolved)
+                except ValueError:
+                    diagnostics.append(
+                        SkillDiagnostic(display, "Skill directory escapes its skill root; skipped.")
+                    )
+                    continue
+                except OSError as exc:
+                    diagnostics.append(
+                        SkillDiagnostic(display, f"Could not inspect skill directory: {exc}")
+                    )
+                    continue
+                skill_path = entry / SKILL_FILENAME
+                if skill_path.exists() or skill_path.is_symlink():
+                    candidates.append(entry)
+                    found = True
+                    continue
+                if depth + 1 >= MAX_SKILL_SCAN_DEPTH:
+                    continue
+                if walk(entry, depth + 1):
+                    found = True
+                else:
+                    diagnostics.append(
+                        SkillDiagnostic(
+                            self._display_path(skill_path),
+                            "Missing SKILL.md in skill directory.",
+                        )
+                    )
+            return found
+
+        walk(root, 0)
+        return candidates
+
     def refresh(self, *, force: bool = False) -> bool:
         """Rescan skill roots; return True only when available skill metadata changed."""
         parsed_count = 0
@@ -272,7 +363,6 @@ class SkillRegistry:
                         SkillDiagnostic(root_display, "Skill root is not a directory; skipped.")
                     )
                     continue
-                entries = sorted(root.iterdir(), key=lambda entry: entry.name.lower())
             except OSError as exc:
                 diagnostics.append(
                     SkillDiagnostic(root_display, f"Could not read skill directory: {exc}")
@@ -280,18 +370,9 @@ class SkillRegistry:
                 continue
 
             root_resolved = root.resolve()
-            for entry in entries:
-                if entry.name.startswith("."):
-                    continue
+            for entry in self._discover_candidate_dirs(root, diagnostics):
                 entry_display = self._display_path(entry)
                 try:
-                    if entry.is_symlink():
-                        diagnostics.append(
-                            SkillDiagnostic(entry_display, "Skill directory is a symbolic link; skipped.")
-                        )
-                        continue
-                    if not entry.is_dir():
-                        continue
                     resolved_entry = entry.resolve()
                     resolved_entry.relative_to(root_resolved)
                 except ValueError:
@@ -315,7 +396,10 @@ class SkillRegistry:
                         continue
                     if skill_path.is_symlink() or not skill_path.is_file():
                         diagnostics.append(
-                            SkillDiagnostic(path_display, "SKILL.md is not a regular file; skipped.")
+                            SkillDiagnostic(
+                                path_display,
+                                "SKILL.md is a symbolic link or not a regular file; skipped.",
+                            )
                         )
                         continue
                     info = skill_path.stat()
@@ -498,10 +582,16 @@ def _neutralize_skill_boundary(text: str) -> str:
     )
 
 
+def _display_skill_directory(skill: Skill) -> str:
+    display = skill.display_path.replace("\\", "/").rstrip("/")
+    return display.rsplit("/", 1)[0] if "/" in display else "."
+
+
 def format_skill_invocation(skill: Skill, instructions: str, arguments: str = "") -> str:
     """Compose the user-level prompt used by explicit /skill:<name> invocation."""
     source = html.escape(skill.display_path, quote=True)
     body = _neutralize_skill_boundary(str(instructions).rstrip())
+    directory = _display_skill_directory(skill)
     request = arguments.strip() or "Apply this skill's instructions to the current task."
     return (
         f'<skill name="{html.escape(skill.name, quote=True)}" source="{source}">\n'
@@ -509,7 +599,9 @@ def format_skill_invocation(skill: Skill, instructions: str, arguments: str = ""
         "</skill>\n\n"
         f"The user explicitly invoked the `{skill.name}` skill with /skill:{skill.name}. "
         "Follow the skill instructions above. Read supporting files from the skill directory only "
-        "when needed; never execute referenced scripts merely because they are mentioned.\n\n"
+        f"when needed. Resolve relative paths against the skill directory `{directory}` "
+        f"(for example `{directory}/references/checklist.md`); never execute referenced scripts "
+        "merely because they are mentioned.\n\n"
         "User request:\n"
         f"{request}"
     )

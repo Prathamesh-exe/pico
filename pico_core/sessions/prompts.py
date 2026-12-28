@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import platform
 import sys
 from collections.abc import Iterable, Mapping
@@ -59,6 +60,28 @@ def _pico_md_block(pico_md: str, pico_md_path: str | None) -> str:
     )
 
 
+def _agents_md_block(agents_files: Iterable[Any] | None) -> str:
+    entries: list[tuple[str, str]] = []
+    for item in agents_files or ():
+        if isinstance(item, Mapping):
+            path = str(item.get("path") or "AGENTS.md").strip() or "AGENTS.md"
+            content = str(item.get("content") or "")
+        else:
+            path = str(getattr(item, "path", "") or "AGENTS.md").strip() or "AGENTS.md"
+            content = str(getattr(item, "content", "") or "")
+        entries.append((path, content))
+    if not entries:
+        return ""
+    lines = [
+        "## Project instructions (AGENTS.md)",
+        "The project's AGENTS.md files are loaded below in order from the global configuration directory through ancestor project roots to the current directory. Follow them for conventions, architecture guidance, development commands, and coding rules, unless they conflict with safety, permissions, or the user's current request.",
+    ]
+    for path, content in entries:
+        safe_path = html.escape(path, quote=True)
+        lines.append(f'<agents_md path="{safe_path}">\n{content}\n</agents_md>')
+    return "\n".join(lines)
+
+
 def _tool_block(tools: Iterable[Any] | None) -> str:
     if not tools:
         return ""
@@ -81,7 +104,7 @@ def _skills_block(skills: Iterable[Any] | None) -> str:
         return ""
     lines = [
         "## Available Skills",
-        "Skills are instructions, not executable code. When a skill is relevant, read its SKILL.md with read_file before following it; load supporting files only when needed.",
+        "Skills are instructions, not executable code. When a skill is relevant, read its SKILL.md with read_file before following it; load supporting files only when needed, resolving relative paths against that skill's directory.",
     ]
     for skill in skills:
         path = ""
@@ -116,6 +139,9 @@ def _project_context_block(codebase: CodebaseInfo) -> str:
     parts: list[str] = []
     if codebase.pico_md:
         parts.append(_pico_md_block(codebase.pico_md, codebase.pico_md_path))
+    agents_block = _agents_md_block(getattr(codebase, "agents_files", ()))
+    if agents_block:
+        parts.append(agents_block)
 
     total = len(codebase.files)
     shown = codebase.files[:OVERVIEW_FILE_LIMIT]

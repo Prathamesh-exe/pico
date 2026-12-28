@@ -32,6 +32,7 @@ from ..updates import UpdateError, UpdateService
 
 HELP_ROWS: list[tuple[str, str]] = [
     ("/help", "Show this help"),
+    ("/reload", "Reload skills, prompt templates, and AGENTS.md instructions"),
     ("/providers [name|number]", "List providers or switch provider"),
     ("/models [number|id|provider]", "List models or select model options"),
     ("/model [number|id]", "Show or switch the current model"),
@@ -103,6 +104,32 @@ def _run_turn(agent: Agent, ui: RichUI, text: str) -> None:
                 f"Unexpected error: {exc.__class__.__name__}: {exc}",
                 hint="Set PICO_DEBUG=1 to see the traceback.",
             )
+
+
+def _prompt_template_registry(agent: Agent) -> Any | None:
+    registry = getattr(agent, "prompt_templates", None)
+    if registry is None:
+        resources = getattr(agent, "resources", None)
+        registry = getattr(resources, "template_registry", None)
+    return registry
+
+
+def _help_rows(agent: Agent) -> list[tuple[str, str]]:
+    rows = list(HELP_ROWS)
+    registry = _prompt_template_registry(agent)
+    if registry is not None:
+        try:
+            if not getattr(registry, "initialized", False):
+                registry.refresh()
+            templates = registry.all_templates()
+        except Exception:
+            templates = ()
+        for template in templates:
+            usage = f"/{template.name}"
+            if template.argument_hint:
+                usage += f" {template.argument_hint}"
+            rows.append((usage, template.description or "Prompt template"))
+    return rows
 
 
 def _show_providers(agent: Agent, ui: RichUI) -> None:
@@ -418,7 +445,32 @@ def _handle_command(
         return "exit", None
 
     if command == "/help":
-        ui.print_kv(HELP_ROWS, title="Commands")
+        ui.print_kv(_help_rows(agent), title="Commands")
+        return "handled", None
+
+    if command == "/reload":
+        if argument:
+            ui.warn("Usage: /reload")
+            return "handled", None
+        reloader = getattr(agent, "reload_resources", None)
+        if not callable(reloader):
+            ui.warn("Resource reloading is unavailable for this session.")
+            return "handled", None
+        try:
+            snapshot = reloader()
+        except Exception as exc:
+            ui.warn(f"Resource reload failed: {exc.__class__.__name__}: {exc}")
+            return "handled", None
+        skills = tuple(getattr(snapshot, "skills", ()) or ())
+        templates = tuple(getattr(snapshot, "prompt_templates", ()) or ())
+        agents_files = tuple(getattr(snapshot, "agents_files", ()) or ())
+        diagnostics = tuple(getattr(snapshot, "diagnostics", ()) or ())
+        ui.info(
+            f"Reloaded resources: {len(skills)} skill(s), {len(templates)} prompt template(s), "
+            f"{len(agents_files)} AGENTS.md file(s)."
+        )
+        for diagnostic in diagnostics:
+            ui.warn(f"Resource warning: {diagnostic}")
         return "handled", None
 
     if command == "/skill" or command.startswith("/skill:"):
@@ -936,6 +988,24 @@ def _handle_command(
         else:
             ui.warn("Usage: /approval [ask|auto]")
         return "handled", None
+
+    registry = _prompt_template_registry(agent)
+    if registry is not None:
+        try:
+            template = registry.get(command.lstrip("/"))
+        except Exception:
+            template = None
+        if template is not None:
+            try:
+                prompt = template.expand(argument)
+            except Exception as exc:
+                ui.warn(f"Could not expand prompt template {template.name!r}: {exc}")
+                return "handled", None
+            if not str(prompt).strip():
+                ui.warn(f"Prompt template `{template.name}` expanded to an empty prompt.")
+                return "handled", None
+            ui.info(f"Expanded prompt template `{template.name}` from {template.display_path}.")
+            return "send", prompt
 
     ui.warn(f"Unknown command: {command}. Type /help to see available commands.")
     return "handled", None

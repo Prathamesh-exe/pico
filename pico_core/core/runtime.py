@@ -11,6 +11,7 @@ from typing import Any, Callable, Mapping
 
 from .loop import AgentLoop, AgentLoopCallbacks, TurnResult
 from ..workspace.codebase import CodebaseInfo, scan_workspace
+from ..workspace.resources import ResourceLoader, ResourceSnapshot
 from ..sessions.branch_summary import (
     BranchSummaryError,
     collect_file_operations,
@@ -293,11 +294,30 @@ class AgentSession:
                     self.skills = self._build_skill_registry()
                 except Exception:
                     self.skills = None
-            if self.skills is not None:
-                try:
-                    self.skills.refresh()
-                except Exception:
-                    pass
+        self.resources: ResourceLoader | None = None
+        self.prompt_templates: Any | None = None
+        try:
+            self.resources = ResourceLoader(
+                self.workspace,
+                config=config,
+                skill_registry=self.skills if config.skills_enabled else None,
+                codebase=self.codebase,
+                skills_enabled=bool(config.skills_enabled),
+            )
+            self.resources.refresh(
+                force=False,
+                reload_context=not bool(getattr(self.codebase, "agents_loaded", False)),
+            )
+            self.skills = self.resources.skill_registry if config.skills_enabled else None
+            self.prompt_templates = self.resources.template_registry
+        except Exception:
+            self.resources = None
+            self.prompt_templates = None
+        if self.skills is not None and not getattr(self.skills, "initialized", False):
+            try:
+                self.skills.refresh()
+            except Exception:
+                pass
         self.context = ContextManager(
             workspace=self.workspace,
             config=config,
@@ -424,6 +444,54 @@ class AgentSession:
                 },
             )
             return changed
+
+    def reload_resources(self) -> ResourceSnapshot:
+        """Force-reload skills, prompt templates, and AGENTS.md; sync prompt state."""
+        if self.resources is None:
+            try:
+                self.resources = ResourceLoader(
+                    self.workspace,
+                    config=self.config,
+                    skill_registry=self.skills if self.config.skills_enabled else None,
+                    codebase=self.codebase,
+                    skills_enabled=bool(self.config.skills_enabled),
+                )
+            except Exception:
+                return ResourceSnapshot()
+        snapshot = self.resources.refresh(force=True, reload_context=True)
+        if self.config.skills_enabled:
+            self.skills = self.resources.skill_registry
+        self.prompt_templates = self.resources.template_registry
+        self._sync_skill_read_roots()
+        self.mark_session_state_dirty()
+        if self.session_manager is not None:
+            self._sync_session_prompt_if_dirty()
+        return snapshot
+
+    def expand_prompt_template_command(self, text: str) -> str | None:
+        """Expand a leading /template command; return None when it is not a template."""
+        if not isinstance(text, str):
+            return None
+        parts = text.strip().split(maxsplit=1)
+        if not parts or not parts[0].startswith("/"):
+            return None
+        name = parts[0][1:].strip().lower()
+        if not name or ":" in name or "/" in name:
+            return None
+        registry = getattr(self, "prompt_templates", None)
+        if registry is None:
+            resources = getattr(self, "resources", None)
+            registry = getattr(resources, "template_registry", None)
+        if registry is None:
+            return None
+        try:
+            template = registry.get(name)
+            if template is None:
+                return None
+            arguments = parts[1].strip() if len(parts) > 1 else ""
+            return template.expand(arguments)
+        except Exception:
+            return None
 
     def _attach_retry_callback(self, provider: LLMProvider) -> None:
         """Route provider retry notifications through session events."""
@@ -1112,7 +1180,6 @@ class AgentSession:
     def _build_provider_request_inner(
         self, turn: int, step: int
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        self.refresh_skills()
         if self.session_manager is None:
             messages = self._inject_external_context(self.context.build_messages())
             tool_specs = self.tools.specs(plan_mode=self.plan_mode)

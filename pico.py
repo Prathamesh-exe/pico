@@ -784,6 +784,11 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         if prompt_text:
+            expand_template = getattr(agent, "expand_prompt_template_command", None)
+            if callable(expand_template):
+                expanded_prompt = expand_template(prompt_text)
+                if expanded_prompt is not None:
+                    prompt_text = str(expanded_prompt)
             try:
                 result = agent.run_turn(prompt_text)
             except KeyboardInterrupt:

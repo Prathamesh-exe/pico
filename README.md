@@ -19,7 +19,7 @@ Provider presets, model IDs, endpoints, and API keys are configuration, so the s
 - One-shot prompts and an interactive REPL with streamed reasoning and answers.
 - Workspace-aware file tools, approval-gated shell commands, web search, and todo tracking.
 - Read-only Plan mode and persistent sessions with resume, branching, forking, and compaction.
-- Optional repository map under `.pico/`, Markdown skills, and durable project notes in `.pico/memory/`.
+- Optional repository map under `.pico/`, progressive-disclosure Markdown skills, Markdown prompt templates, `AGENTS.md` project instructions, and durable project notes in `.pico/memory/`.
 - Per-user installation, background update checks, self-update, and clean uninstall.
 - Provider keys stay separate from config/conversation: use env/`.env` or gitignored `.pico/auth.json` (`pico auth set <provider>`); they are stripped from shell commands and never enter prompts, sessions, memory, logs, or UI.
 - Optional Langfuse tracing for requests, model generations, tools, subagents, sessions, and compaction.
@@ -100,6 +100,8 @@ Run `pico` with no prompt to open the REPL.
 | `/model [number\|id]` | Show, prompt for, or switch the current model. |
 | `/apikey [key\|clear]` | Show credential status/source, or set/clear a session-only inline key. Use `pico auth set <provider>` for persistent storage. |
 | `/skill:<name> [arguments]` | Load a skill and send the request with those arguments. |
+| `/<template> [arguments]` | Expand a Markdown prompt template from `.pico/prompts/` or `~/.config/pico/prompts/` and send it as the request. |
+| `/reload` | Reload skills, prompt templates, and `AGENTS.md` files; report resource warnings. |
 | `/plan [on\|off]` / `/plan <task>` | Toggle or enter read-only Plan mode. |
 | `/act` | Switch to Act mode so edits and commands can run. |
 | `/todos` / `/status` | Show todos, status, and context usage. |

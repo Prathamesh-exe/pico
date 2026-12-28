@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Sequence
@@ -32,8 +33,33 @@ ALWAYS_SKIPPED_DIRS = frozenset(
 )
 
 PICO_MD_NAMES = ("PICO.md", "pico.md", "Pico.md")
+AGENTS_FILENAME = "AGENTS.md"
+AGENTS_MAX_CHARS = 24_000
 PICO_MD_MAX_CHARS = 24_000
 MAX_WALK_DEPTH = 32
+
+
+@dataclass(frozen=True)
+class ProjectContextFile:
+    """One applicable AGENTS.md project instruction file."""
+
+    path: str
+    content: str
+    source: str = "project"  # global | project
+
+    def to_dict(self) -> dict[str, str]:
+        return {"path": self.path, "content": self.content, "source": self.source}
+
+
+@dataclass(frozen=True)
+class ProjectContextDiagnostic:
+    """Non-fatal problem reading an AGENTS.md file."""
+
+    path: str
+    message: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {"path": self.path, "message": self.message}
 
 
 @dataclass
@@ -45,6 +71,9 @@ class CodebaseInfo:
     truncated: bool = False
     pico_md: str | None = None
     pico_md_path: str | None = None
+    agents_files: list[ProjectContextFile] = field(default_factory=list)
+    agents_diagnostics: list[ProjectContextDiagnostic] = field(default_factory=list)
+    agents_loaded: bool = False
 
 
 def _load_gitignore(directory: Path, rel_dir: str) -> tuple[str, PathSpec[Any]] | None:
@@ -146,6 +175,115 @@ def discover_files(
     return sorted(files, key=str.lower)
 
 
+def global_pico_config_dirs() -> tuple[Path, ...]:
+    """Return global Pico config directories (canonical first, deduplicated).
+
+    The canonical location is ``~/.config/pico``. Tests/tools may override the
+    config file path; its parent directory is included as a fallback so local
+    overrides remain usable with the same discovery code.
+    """
+    candidates: list[Path] = []
+
+    def add(candidate: Path) -> None:
+        try:
+            resolved = candidate.expanduser().resolve()
+        except OSError:
+            resolved = candidate.expanduser()
+        if all(existing != resolved for existing in candidates):
+            candidates.append(resolved)
+
+    add(Path.home() / ".config" / "pico")
+    try:
+        from ..config import USER_CONFIG_PATH
+
+        add(Path(USER_CONFIG_PATH).expanduser().parent)
+    except Exception:
+        pass
+    return tuple(candidates)
+
+
+def _display_context_path(workspace: Path, path: Path) -> str:
+    try:
+        resolved = path.expanduser().resolve()
+    except OSError:
+        resolved = path.expanduser()
+    try:
+        return resolved.relative_to(workspace).as_posix()
+    except ValueError:
+        pass
+    try:
+        return "~/" + resolved.relative_to(Path.home().resolve()).as_posix()
+    except (ValueError, OSError):
+        pass
+    try:
+        return os.path.relpath(resolved, workspace).replace(os.sep, "/")
+    except ValueError:
+        return str(resolved)
+
+
+def discover_agents_files(
+    workspace: Path,
+    *,
+    global_config_dirs: Sequence[Path] | None = None,
+    max_chars: int = AGENTS_MAX_CHARS,
+) -> tuple[list[ProjectContextFile], list[ProjectContextDiagnostic]]:
+    """Load global and ancestor AGENTS.md files, ordered global -> root -> cwd.
+
+    Ancestors are collected from the filesystem root down to the workspace so
+    more specific instructions appear later. Files are deduplicated by resolved
+    path so the same file is never included twice.
+    """
+    workspace_path = Path(workspace).expanduser().resolve()
+    config_dirs = list(global_config_dirs) if global_config_dirs is not None else list(global_pico_config_dirs())
+    files: list[ProjectContextFile] = []
+    diagnostics: list[ProjectContextDiagnostic] = []
+    seen: set[Path] = set()
+
+    def load(candidate: Path, source: str) -> None:
+        display = _display_context_path(workspace_path, candidate)
+        try:
+            resolved = candidate.resolve()
+        except OSError as exc:
+            diagnostics.append(ProjectContextDiagnostic(display, f"Could not resolve AGENTS.md: {exc}"))
+            return
+        if resolved in seen:
+            return
+        if not candidate.is_file():
+            diagnostics.append(ProjectContextDiagnostic(display, "AGENTS.md is not a regular file; skipped."))
+            return
+        try:
+            text = candidate.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            diagnostics.append(ProjectContextDiagnostic(display, f"Could not read AGENTS.md: {exc}"))
+            return
+        seen.add(resolved)
+        if len(text) > max_chars:
+            text = text[:max_chars] + (
+                f"\n\n[AGENTS.md truncated to the first {max_chars} characters]"
+            )
+        files.append(ProjectContextFile(path=display, content=text, source=source))
+
+    # One global AGENTS.md: the first existing candidate in canonical/override order.
+    for config_dir in config_dirs:
+        candidate = Path(config_dir) / AGENTS_FILENAME
+        if candidate.exists() or candidate.is_symlink():
+            load(candidate, "global")
+            break
+
+    ancestors: list[Path] = []
+    current = workspace_path
+    while True:
+        ancestors.append(current)
+        if current.parent == current:
+            break
+        current = current.parent
+    for directory in reversed(ancestors):
+        candidate = directory / AGENTS_FILENAME
+        if candidate.exists() or candidate.is_symlink():
+            load(candidate, "project")
+    return files, diagnostics
+
+
 def find_pico_md(root: Path) -> tuple[str | None, str | None]:
     """Return (text, relative_path) for the workspace's PICO.md, if present."""
     root = Path(root)
@@ -176,12 +314,16 @@ def scan_workspace(
     if truncated:
         discovered = discovered[:limit]
     pico_md, pico_md_path = find_pico_md(root)
+    agents_files, agents_diagnostics = discover_agents_files(root)
     return CodebaseInfo(
         root=root,
         files=discovered,
         truncated=truncated,
         pico_md=pico_md,
         pico_md_path=pico_md_path,
+        agents_files=agents_files,
+        agents_diagnostics=agents_diagnostics,
+        agents_loaded=True,
     )
 
 
