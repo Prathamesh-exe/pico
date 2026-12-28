@@ -58,7 +58,7 @@ from ..sessions.manager import SessionManager, SessionError, TreeNavigationPlan
 from .sinks import EventSink, UISink
 from ..workspace.skills import SkillRegistry
 from .state import AgentState
-from ..tools import ToolContext, ToolRegistry
+from ..tools import Tool, ToolContext, ToolRegistry
 
 
 @dataclass
@@ -444,6 +444,24 @@ class AgentSession:
         """Mark runtime prompt/tool state as changed for the next request."""
         if self.session_manager is not None:
             self._session_state_dirty = True
+
+    def set_tool_exposure(self, name: str, exposure: str) -> Tool:
+        """Dynamically change a tool's exposure without rebuilding the registry."""
+        tool = self.tools.set_exposure(name, exposure)
+        self.mark_session_state_dirty()
+        return tool
+
+    def activate_deferred_tool(self, name: str) -> bool:
+        """Activate a deferred tool for the next request/step."""
+        activated = self.tools.activate_deferred(name)
+        if activated:
+            self.mark_session_state_dirty()
+        return activated
+
+    def deactivate_deferred_tool(self, name: str) -> None:
+        """Remove a deferred tool from the active model loadout."""
+        self.tools.deactivate_deferred(name)
+        self.mark_session_state_dirty()
 
     def _initialize_session_system(self) -> None:
         if self.session_manager is None:

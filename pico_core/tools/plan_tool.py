@@ -61,4 +61,5 @@ UPDATE_PLAN_TOOL = Tool(
     handler=update_plan,
     mutating=False,
     plan_allowed=True,
+    execution_mode="sequential",
 )

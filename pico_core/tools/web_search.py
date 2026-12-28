@@ -298,4 +298,5 @@ def make_web_search_tool(provider: SearchProvider | None = None) -> Tool:
         handler=_web_search_handler,
         mutating=False,
         plan_allowed=True,
+        execution_mode="sequential",
     )

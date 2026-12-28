@@ -8,7 +8,6 @@ from typing import Any, Callable, cast
 
 from ..config import Config
 from ..sessions.context import ContextManager
-from ..errors import ToolError
 from .events import (
     AgentEndEvent,
     AgentEvent,
@@ -28,7 +27,12 @@ from .hooks import (
     BeforeTurnResult,
 )
 from ..providers.llm import LLMProvider, ToolCall
-from ..tools import ToolRegistry, ToolResult
+from ..tools import (
+    ToolPipeline,
+    ToolPipelineCallbacks,
+    ToolRegistry,
+    ToolResult,
+)
 from ..tools.base import ToolContext
 
 
@@ -129,6 +133,15 @@ class AgentLoop:
         self.tool_ctx = tool_ctx
         self.plan_mode = bool(plan_mode)
         self.callbacks = callbacks or AgentLoopCallbacks()
+        self.tool_pipeline = ToolPipeline(
+            self.tools,
+            self.tool_ctx,
+            callbacks=ToolPipelineCallbacks(
+                publish=self.callbacks.publish,
+                before_tool_call=self.callbacks.before_tool_call,
+                after_tool_call=self.callbacks.after_tool_call,
+            ),
+        )
 
     def run(self, prompt: str, provider: LLMProvider) -> TurnResult:
         """Run one prompt to completion, including any tool-calling turns."""
@@ -256,9 +269,12 @@ class AgentLoop:
                 stream_active = False
 
                 tool_result_messages: list[dict[str, Any]] = []
+                tool_cancelled = False
                 if response.tool_calls:
-                    for call in response.tool_calls:
-                        result = self._execute_tool(call, step=steps)
+                    results = self.tool_pipeline.execute_many(
+                        response.tool_calls, step=steps, plan_mode=self.plan_mode
+                    )
+                    for call, result in zip(response.tool_calls, results):
                         self.context.add_tool_result(call.id, result.content)
                         tool_message = dict(self.context.history[-1])
                         tool_result_messages.append(tool_message)
@@ -273,6 +289,12 @@ class AgentLoop:
                                 message=dict(tool_message), step=steps
                             )
                         )
+                        if result.cancelled:
+                            tool_cancelled = True
+                    if tool_cancelled:
+                        # Every call already has exactly one persisted result;
+                        # re-enter the loop's cancellation cleanup path.
+                        raise KeyboardInterrupt
                 else:
                     final_text = response.content
 
@@ -425,136 +447,6 @@ class AgentLoop:
                 )
             )
             raise
-
-    def _execute_tool(self, tool_call: ToolCall, *, step: int) -> ToolResult:
-        name = tool_call.name
-        args = tool_call.arguments if isinstance(tool_call.arguments, dict) else {}
-        call_id = tool_call.id
-        self.callbacks.publish(
-            ToolExecutionStartEvent(
-                tool_call_id=call_id,
-                tool_name=name,
-                arguments=dict(args),
-                step=step,
-            )
-        )
-        started = time.monotonic()
-        try:
-            result = self._run_tool(tool_call, name, args, call_id, step, started)
-        except KeyboardInterrupt:
-            self.callbacks.publish(
-                ToolExecutionEndEvent(
-                    tool_call_id=call_id,
-                    tool_name=name,
-                    content="",
-                    ok=False,
-                    summary="cancelled",
-                    duration=time.monotonic() - started,
-                    step=step,
-                )
-            )
-            raise
-        duration = time.monotonic() - started
-        self.callbacks.publish(
-            ToolExecutionEndEvent(
-                tool_call_id=call_id,
-                tool_name=name,
-                content=result.content,
-                ok=result.ok,
-                summary=result.summary,
-                duration=duration,
-                step=step,
-            )
-        )
-        return result
-
-    def _run_tool(
-        self,
-        tool_call: ToolCall,
-        name: str,
-        args: dict[str, Any],
-        call_id: str,
-        step: int,
-        started: float,
-    ) -> ToolResult:
-        tool = self.tools.get(name)
-        if tool is None:
-            allowed = ", ".join(self.tools.names(plan_mode=self.plan_mode))
-            return ToolResult(
-                content=f"Error: unknown tool '{name}'. Available tools: {allowed}.",
-                ok=False,
-                summary="unknown tool",
-            )
-        if self.plan_mode and not tool.plan_allowed:
-            allowed = ", ".join(self.tools.names(plan_mode=True))
-            return ToolResult(
-                content=(
-                    f"Error: tool '{name}' is disabled in Plan mode. Available tools: {allowed}. "
-                    "Switch to Act mode (/act) before modifying files or running commands."
-                ),
-                ok=False,
-                summary="blocked in plan mode",
-            )
-        if not self.tools.is_exposed(name, plan_mode=self.plan_mode):
-            allowed = ", ".join(self.tools.names(plan_mode=self.plan_mode))
-            state = "hidden from the model" if tool.exposure == "hidden" else "deferred and not activated"
-            return ToolResult(
-                content=(
-                    f"Error: tool '{name}' is {state}. Available tools: {allowed}."
-                ),
-                ok=False,
-                summary="tool not exposed",
-            )
-        if tool_call.parse_error is not None:
-            return ToolResult(
-                content=(
-                    f"Error: could not parse arguments for {name}: {tool_call.parse_error}. "
-                    "Pass a valid JSON object that matches the tool schema."
-                ),
-                ok=False,
-                summary="invalid arguments",
-            )
-
-        decision = self.callbacks.before_tool_call(tool_call, dict(args))
-        if decision.block_reason is not None:
-            return ToolResult(
-                content=(
-                    f"Error: tool '{name}' was blocked by a hook: {decision.block_reason}"
-                ),
-                ok=False,
-                summary="blocked by hook",
-            )
-        actual_args = decision.arguments if decision.arguments is not None else args
-
-        previous_update = self.tool_ctx.emit_update
-        self.tool_ctx.emit_update = lambda update: self.callbacks.publish(
-            ToolExecutionUpdateEvent(
-                tool_call_id=call_id,
-                tool_name=name,
-                update=dict(update),
-                step=step,
-            )
-        )
-        try:
-            try:
-                result = tool.handler(actual_args, self.tool_ctx)
-            except ToolError as exc:
-                result = ToolResult(
-                    content=f"Error: {exc}", ok=False, summary=str(exc)[:90]
-                )
-            except KeyboardInterrupt:
-                raise
-            except Exception as exc:  # keep the loop alive on unexpected tool bugs
-                result = ToolResult(
-                    content=f"Error: {exc.__class__.__name__}: {exc}",
-                    ok=False,
-                    summary="tool failed",
-                )
-            return self.callbacks.after_tool_call(
-                tool_call, result, time.monotonic() - started
-            )
-        finally:
-            self.tool_ctx.emit_update = previous_update
 
     def _ensure_tool_results(self, content: str, *, step: int = 0) -> list[dict[str, Any]]:
         added: list[dict[str, Any]] = []

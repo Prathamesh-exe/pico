@@ -19,6 +19,12 @@ from .files import (
     SEARCH_FILES_TOOL,
     WRITE_FILE_TOOL,
 )
+from .pipeline import (
+    ToolPipeline,
+    ToolPipelineCallbacks,
+    ToolValidationError,
+    validate_tool_arguments,
+)
 from .plan_tool import UPDATE_PLAN_TOOL
 from .shell import RUN_SHELL_TOOL
 from .web_search import SearchProvider, make_web_search_tool
@@ -45,9 +51,13 @@ __all__ = [
     "ToolContext",
     "ToolDeclaration",
     "ToolError",
+    "ToolPipeline",
+    "ToolPipelineCallbacks",
     "ToolRegistry",
     "ToolResult",
     "ToolStateChange",
+    "ToolValidationError",
     "build_default_registry",
     "diff_tool_declarations",
+    "validate_tool_arguments",
 ]

@@ -5,14 +5,15 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Mapping
 
 from ..config import Config
 from ..errors import ToolError
 from ..permissions import PermissionManager
 from ..planner import Plan
 
-TOOL_EXPOSURE_LEVELS = ("direct", "deferred", "hidden")
+TOOL_EXPOSURE_LEVELS = ("direct", "deferred", "internal", "hidden")
+TOOL_EXECUTION_MODES = ("auto", "parallel", "sequential")
 
 
 @dataclass(frozen=True)
@@ -101,11 +102,41 @@ class ToolStateChange:
 
 @dataclass
 class ToolResult:
-    """What a tool hands back to the model."""
+    """Normalized outcome of one tool call.
+
+    ``content`` is the model-facing text. ``summary``, ``details``, ``is_error``,
+    ``duration``, and ``progress`` are execution metadata for the TUI/logging;
+    ``structured`` is optional programmatic output; ``usage`` carries token or
+    nested-model usage information. Existing handlers may continue to return
+    ``ToolResult(content, ok, summary)``; the centralized pipeline fills and
+    normalizes the remaining fields.
+    """
 
     content: str
     ok: bool = True
     summary: str = ""
+    is_error: bool = False
+    details: dict[str, Any] = field(default_factory=dict)
+    structured: Any = None
+    usage: dict[str, Any] = field(default_factory=dict)
+    duration: float = 0.0
+    progress: list[dict[str, Any]] = field(default_factory=list)
+    parent_call_id: str | None = None
+    depth: int = 0
+
+    @property
+    def error(self) -> bool:
+        """Explicit execution-error status (mirrors ``is_error``)."""
+        return self.is_error
+
+    @property
+    def structured_output(self) -> Any:
+        """Alias for optional structured output."""
+        return self.structured
+
+    @property
+    def cancelled(self) -> bool:
+        return isinstance(self.details, Mapping) and bool(self.details.get("cancelled"))
 
 
 @dataclass
@@ -120,6 +151,17 @@ class ToolContext:
     emit_update: Callable[[dict[str, Any]], None] | None = None
     # Read-only roots outside the workspace, such as user-level skill directories.
     extra_read_roots: tuple[Path, ...] = ()
+    # Set per call by the centralized pipeline so tools can invoke nested tools
+    # through the same validation/hooks/events path without touching the loop.
+    call_tool: Callable[..., ToolResult] | None = None
+    parent_call_id: str | None = None
+    depth: int = 0
+
+    def report_progress(self, update: Mapping[str, Any] | Any) -> None:
+        """Publish a progress update through the active pipeline, if any."""
+        if self.emit_update is None:
+            return
+        self.emit_update(dict(update) if isinstance(update, Mapping) else {"value": update})
 
 
 ToolHandler = Callable[[dict[str, Any], ToolContext], ToolResult]
@@ -134,12 +176,24 @@ class Tool:
     mutating: bool = False
     plan_allowed: bool = True
     exposure: str = "direct"
+    execution_mode: str = "auto"
 
     def __post_init__(self) -> None:
         if self.exposure not in TOOL_EXPOSURE_LEVELS:
             raise ValueError(
                 f"Unknown tool exposure {self.exposure!r}; expected one of {TOOL_EXPOSURE_LEVELS}."
             )
+        if self.execution_mode not in TOOL_EXECUTION_MODES:
+            raise ValueError(
+                f"Unknown tool execution_mode {self.execution_mode!r}; expected one of {TOOL_EXECUTION_MODES}."
+            )
+
+    @property
+    def effective_execution_mode(self) -> str:
+        """Resolve auto mode: mutating tools are sequential, others parallel."""
+        if self.execution_mode == "auto":
+            return "sequential" if self.mutating else "parallel"
+        return self.execution_mode
 
     def declaration(self) -> ToolDeclaration:
         return ToolDeclaration(
@@ -157,8 +211,10 @@ class ToolRegistry:
 
     Exposure levels:
     - ``direct``: always exposed to the model (subject to Plan mode rules).
-    - ``deferred``: executable when activated explicitly.
-    - ``hidden``: available internally but never declared to the model.
+    - ``deferred``: declared/executable for the model only after activation.
+    - ``internal``: callable through internal/nested orchestration only; never
+      declared directly to the model.
+    - ``hidden``: registered but unavailable for model or internal invocation.
     """
 
     def __init__(self, tools: Iterable[Tool] = ()) -> None:
@@ -192,19 +248,60 @@ class ToolRegistry:
     def deactivate_deferred(self, name: str) -> None:
         self._active_deferred.discard(name)
 
+    def set_exposure(self, name: str, exposure: str) -> Tool:
+        """Change a registered tool's exposure without rebuilding the registry."""
+        if exposure not in TOOL_EXPOSURE_LEVELS:
+            raise ValueError(
+                f"Unknown tool exposure {exposure!r}; expected one of {TOOL_EXPOSURE_LEVELS}."
+            )
+        tool = self._tools.get(name)
+        if tool is None:
+            raise KeyError(f"Unknown tool: {name!r}")
+        tool.exposure = exposure
+        if exposure != "deferred":
+            self._active_deferred.discard(name)
+        return tool
+
     def is_exposed(self, name: str, *, plan_mode: bool = False) -> bool:
+        """Whether the tool is declared to / directly callable by the model."""
         tool = self._tools.get(name)
         if tool is None or (plan_mode and not tool.plan_allowed):
             return False
-        if tool.exposure == "hidden":
+        if tool.exposure in {"internal", "hidden"}:
             return False
         if tool.exposure == "deferred" and name not in self._active_deferred:
             return False
         return True
 
     def available(self, name: str, *, plan_mode: bool = False) -> bool:
+        """Whether the tool is registered and allowed in the current mode.
+
+        Kept for backwards compatibility: this reports registry/Plan-mode
+        availability, not model exposure. Use ``invocable`` for execution.
+        """
         tool = self._tools.get(name)
         return tool is not None and (not plan_mode or tool.plan_allowed)
+
+    def invocable(
+        self, name: str, *, plan_mode: bool = False, internal: bool = False
+    ) -> bool:
+        """Whether the centralized pipeline may execute this tool.
+
+        Model calls require direct model exposure (direct, or activated deferred).
+        Internal/nested calls may use direct, activated deferred, and internal
+        tools; hidden tools are never invocable. Plan-mode safety applies to
+        both paths.
+        """
+        tool = self._tools.get(name)
+        if tool is None or (plan_mode and not tool.plan_allowed):
+            return False
+        if tool.exposure == "hidden":
+            return False
+        if internal:
+            if tool.exposure == "internal":
+                return True
+            return self.is_exposed(name, plan_mode=plan_mode)
+        return self.is_exposed(name, plan_mode=plan_mode)
 
     def names(self, *, plan_mode: bool = False) -> list[str]:
         return [

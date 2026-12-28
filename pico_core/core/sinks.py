@@ -106,6 +106,11 @@ class UISink:
             self.ui.on_tool_end(
                 event.tool_name, event.ok, event.summary, event.duration
             )
+            # Optional richer callback for TUI/logging consumers; keeps the
+            # legacy on_tool_end signature intact for existing UIs.
+            on_result = getattr(self.ui, "on_tool_result", None)
+            if callable(on_result):
+                on_result(event)
             return
 
         if isinstance(event, AgentEndEvent):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from typing import Any, Callable, Literal
 
@@ -33,6 +34,13 @@ HOOK_NAMES: tuple[HookName, ...] = (
     AFTER_TURN,
     BEFORE_TREE_NAVIGATION,
 )
+
+
+def _safe_copy(value: Any) -> Any:
+    try:
+        return copy.deepcopy(value)
+    except Exception:
+        return value
 
 
 @dataclass(frozen=True)
@@ -97,11 +105,21 @@ class AfterToolCallContext:
 
 @dataclass(frozen=True)
 class AfterToolCallResult:
-    """Optional hook result for ``after_tool_call``; fields override the result."""
+    """Optional hook result for ``after_tool_call``; fields override the result.
+
+    ``content``/``summary`` change model-facing text; ``ok``/``is_error`` change
+    the explicit error status; ``details``/``structured``/``usage``/``progress``
+    transform internal and programmatic result data.
+    """
 
     content: str | None = None
     ok: bool | None = None
     summary: str | None = None
+    is_error: bool | None = None
+    details: dict[str, Any] | None = None
+    structured: Any = None
+    usage: dict[str, Any] | None = None
+    progress: list[dict[str, Any]] | None = None
 
 
 @dataclass(frozen=True)
@@ -280,12 +298,24 @@ class HookRegistry:
                 )
         return BeforeToolCallResult(arguments=arguments)
 
-    def run_after_tool_call(self, context: AfterToolCallContext) -> ToolResult:
-        current = ToolResult(
-            content=context.result.content,
-            ok=context.result.ok,
-            summary=context.result.summary,
+    @staticmethod
+    def _clone_tool_result(result: ToolResult) -> ToolResult:
+        return ToolResult(
+            content=result.content,
+            ok=result.ok,
+            summary=result.summary,
+            is_error=result.is_error,
+            details=_safe_copy(result.details),
+            structured=_safe_copy(result.structured),
+            usage=_safe_copy(result.usage),
+            duration=result.duration,
+            progress=_safe_copy(result.progress),
+            parent_call_id=result.parent_call_id,
+            depth=result.depth,
         )
+
+    def run_after_tool_call(self, context: AfterToolCallContext) -> ToolResult:
+        current = self._clone_tool_result(context.result)
         for handler in tuple(self._handlers[AFTER_TOOL_CALL]):
             result = self._checked(
                 handler(
@@ -301,10 +331,42 @@ class HookRegistry:
             )
             if result is None:
                 continue
+            new_ok = result.ok if result.ok is not None else current.ok
+            new_is_error = (
+                result.is_error if result.is_error is not None else current.is_error
+            )
+            if result.ok is not None and result.is_error is None:
+                new_is_error = not new_ok
+            elif result.is_error is not None and result.ok is None:
+                new_ok = not new_is_error
             current = ToolResult(
                 content=result.content if result.content is not None else current.content,
-                ok=result.ok if result.ok is not None else current.ok,
+                ok=new_ok,
                 summary=result.summary if result.summary is not None else current.summary,
+                is_error=new_is_error,
+                details=(
+                    _safe_copy(result.details)
+                    if result.details is not None
+                    else current.details
+                ),
+                structured=(
+                    _safe_copy(result.structured)
+                    if result.structured is not None
+                    else current.structured
+                ),
+                usage=(
+                    _safe_copy(result.usage)
+                    if result.usage is not None
+                    else current.usage
+                ),
+                duration=current.duration,
+                progress=(
+                    _safe_copy(result.progress)
+                    if result.progress is not None
+                    else current.progress
+                ),
+                parent_call_id=current.parent_call_id,
+                depth=current.depth,
             )
         return current
 

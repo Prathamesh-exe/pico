@@ -128,6 +128,9 @@ class ToolExecutionStartEvent:
     tool_name: str
     arguments: dict[str, Any] = field(default_factory=dict)
     step: int = 0
+    parent_call_id: str | None = None
+    depth: int = 0
+    execution_mode: str = "sequential"
     type: Literal["tool_execution_start"] = field(default="tool_execution_start", init=False)
 
 
@@ -137,6 +140,8 @@ class ToolExecutionUpdateEvent:
     tool_name: str
     update: dict[str, Any] = field(default_factory=dict)
     step: int = 0
+    parent_call_id: str | None = None
+    depth: int = 0
     type: Literal["tool_execution_update"] = field(default="tool_execution_update", init=False)
 
 
@@ -149,6 +154,13 @@ class ToolExecutionEndEvent:
     summary: str = ""
     duration: float = 0.0
     step: int = 0
+    is_error: bool = False
+    details: dict[str, Any] = field(default_factory=dict)
+    structured: Any = None
+    usage: dict[str, Any] = field(default_factory=dict)
+    progress: tuple[dict[str, Any], ...] = ()
+    parent_call_id: str | None = None
+    depth: int = 0
     type: Literal["tool_execution_end"] = field(default="tool_execution_end", init=False)
 
 
