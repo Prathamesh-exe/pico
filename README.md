@@ -20,7 +20,7 @@ Provider presets, model IDs, endpoints, and API keys are configuration, so the s
 - Workspace-aware file tools, approval-gated shell commands, web search, and todo tracking.
 - Progressive tool discovery: core tools stay direct while specialized registered tools are discovered and activated on demand.
 - Read-only Plan mode and persistent sessions with resume, branching, forking, and compaction.
-- Optional repository map under `.pico/`, progressive-disclosure Markdown skills, Markdown prompt templates, `AGENTS.md` project instructions, and durable project notes in `.pico/memory/`.
+- Repository exploration with built-in file tools (`list_dir`, `search_files`, `find_files`, `read_file`), progressive-disclosure Markdown skills, Markdown prompt templates, `AGENTS.md` project instructions, and durable project notes in `.pico/memory/`.
 - Per-user installation, background update checks, self-update, and clean uninstall.
 - Provider keys stay separate from config/conversation: use env/`.env` or gitignored `.pico/auth.json` (`pico auth set <provider>`); they are stripped from shell commands and never enter prompts, sessions, memory, logs, or UI.
 - Optional Langfuse tracing for requests, model generations, tools, subagents, sessions, and compaction.
@@ -116,8 +116,6 @@ Run `pico` with no prompt to open the REPL.
 | `/memory` | List durable project notes and memory status. |
 | `/memory save [--file name] <text>` | Save a durable project note (default `notes.md`). |
 | `/memory search <query>` | Search durable project memory. |
-| `/init` | Initialize the repository map under `.pico/` if missing. |
-| `/map [status\|refresh]` | Generate the repository map, show status, or refresh stale modules. |
 | `/update [check\|dismiss]` | Update Pico, check for a newer release, or dismiss the update notice. |
 | `/clear` | Start a fresh session and clear todos and session grants. |
 | `/approval [ask\|auto]` | Show or change the approval policy. |
@@ -144,7 +142,6 @@ Settings layer as: defaults → `~/.config/pico/config.json` → `<workspace>/.p
 | `max_tokens` | `16384` |
 | `max_context_tokens` | `128000` |
 | `shell_timeout` | `120` |
-| `repository_intelligence` | `true` |
 | `skills_enabled` | `true` |
 | `compaction_enabled` | `true` |
 | `memory_enabled` | `true` |

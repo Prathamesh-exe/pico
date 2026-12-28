@@ -31,15 +31,11 @@ from ..sessions.context import ContextManager, estimate_messages_tokens
 from ..errors import LLMError
 from .events import (
     MESSAGE_END,
-    TOOL_EXECUTION_END,
-    TOOL_EXECUTION_START,
     TOOL_EXECUTION_UPDATE,
     AgentEvent,
     EventEmitter,
     MessageEndEvent,
     RetryEvent,
-    ToolExecutionEndEvent,
-    ToolExecutionStartEvent,
     ToolExecutionUpdateEvent,
     TreeNavigationEndEvent,
     TreeNavigationStartEvent,
@@ -61,7 +57,6 @@ from ..workspace.memory import MemoryManager
 from ..permissions import PermissionManager
 from ..planner import Plan
 from ..providers.adapter import OpenAICompatibleAdapter
-from ..repository_intelligence import RepositoryIntelligenceManager
 from ..sessions.manager import SessionManager, SessionError, TreeNavigationPlan
 from ..telemetry import ensure_telemetry, get_telemetry, set_active_telemetry
 from .sinks import EventSink, UISink
@@ -227,7 +222,6 @@ class AgentSession:
         session_store: JsonlSessionStore | None = None,
         session_manager: SessionManager | None = None,
         provider_adapter: OpenAICompatibleAdapter | None = None,
-        repository_intelligence: RepositoryIntelligenceManager | None = None,
         skill_registry: SkillRegistry | None = None,
         memory_manager: MemoryManager | None = None,
         compaction_manager: CompactionManager | None = None,
@@ -277,24 +271,6 @@ class AgentSession:
         self._overflow_recoveries = 0
         self._overflow_recovery_limit = 2
         self._compaction_in_progress = False
-        self.repository_intelligence: RepositoryIntelligenceManager | None = None
-        if repository_intelligence is not None:
-            self.repository_intelligence = repository_intelligence
-            repository_intelligence.set_provider(self._provider)
-            if not repository_intelligence.started:
-                try:
-                    repository_intelligence.startup(existing_files=self.codebase.files)
-                except Exception:
-                    self.repository_intelligence = None
-        elif config.repository_intelligence:
-            try:
-                repository_intelligence = RepositoryIntelligenceManager(
-                    self.workspace, config, provider=self._provider
-                )
-                repository_intelligence.startup(existing_files=self.codebase.files)
-                self.repository_intelligence = repository_intelligence
-            except Exception:
-                self.repository_intelligence = None
         self.skills: SkillRegistry | None = None
         if config.skills_enabled:
             if skill_registry is not None:
@@ -366,9 +342,6 @@ class AgentSession:
         self._session_message_unsub: Callable[[], None] | None = None
         self._session_state_dirty = False
         self.subscribe(TOOL_EXECUTION_UPDATE, self._on_tool_execution_update)
-        self._navigation_tool_args: dict[str, tuple[str, dict[str, Any]]] = {}
-        self.subscribe(TOOL_EXECUTION_START, self._on_tool_execution_start)
-        self.subscribe(TOOL_EXECUTION_END, self._on_tool_execution_end)
         if session_manager is not None:
             self._attach_session_manager(session_manager, reset_runtime=False)
 
@@ -381,9 +354,6 @@ class AgentSession:
         self._provider = value
         if hasattr(self, "events"):
             self._attach_retry_callback(value)
-        manager = getattr(self, "repository_intelligence", None)
-        if manager is not None:
-            manager.set_provider(value)
         compactor = getattr(self, "compactor", None)
         if compactor is not None:
             compactor.set_provider(value)
@@ -629,32 +599,6 @@ class AgentSession:
             and event.update.get("type") == "todos_updated"
         ):
             self._session_state_dirty = True
-
-    def _on_tool_execution_start(self, event: AgentEvent) -> None:
-        if not isinstance(event, ToolExecutionStartEvent):
-            return
-        if event.tool_name not in {"read_file", "list_dir", "search_files", "find_files"}:
-            return
-        if isinstance(event.arguments, dict):
-            self._navigation_tool_args[event.tool_call_id] = (
-                event.tool_name,
-                dict(event.arguments),
-            )
-
-    def _on_tool_execution_end(self, event: AgentEvent) -> None:
-        if not isinstance(event, ToolExecutionEndEvent):
-            return
-        recorded = self._navigation_tool_args.pop(event.tool_call_id, None)
-        if recorded is None or not event.ok or event.is_error:
-            return
-        manager = getattr(self, "repository_intelligence", None)
-        if manager is None:
-            return
-        tool_name, arguments = recorded
-        try:
-            manager.record_tool_exploration(tool_name, arguments)
-        except Exception:
-            pass
 
     def mark_session_state_dirty(self) -> None:
         """Mark runtime prompt/tool state as changed for the next request."""
@@ -957,38 +901,16 @@ class AgentSession:
         index = 1 if messages and messages[0].get("role") == "system" else 0
         while index < len(messages):
             content = messages[index].get("content")
-            if isinstance(content, str) and content.startswith(
-                ("<repository_context", "<memory_context")
-            ):
+            if isinstance(content, str) and content.startswith("<memory_context"):
                 index += 1
             else:
                 break
         return [*messages[:index], context_message, *messages[index:]]
 
-    def _inject_repository_context(
-        self, messages: list[dict[str, Any]]
-    ) -> list[dict[str, Any]]:
-        """Insert ephemeral, clearly-labeled repository context for this request only."""
-        manager = self.repository_intelligence
-        if manager is None or not manager.enabled:
-            return messages
-        task = self._latest_user_task(messages)
-        if task is None:
-            return messages
-        try:
-            block = manager.context_for(task)
-        except Exception:
-            return messages
-        if not block:
-            return messages
-        return self._insert_context_message(
-            messages, {"role": "user", "content": block}
-        )
-
     def _inject_memory_context(
         self, messages: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
-        """Insert selective durable memory, separate from repository/skills/session data."""
+        """Insert selective durable memory, separate from skills/session data."""
         manager = getattr(self, "memory", None)
         if manager is None or not getattr(manager, "enabled", True):
             return messages
@@ -1038,7 +960,6 @@ class AgentSession:
     def _inject_external_context(
         self, messages: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
-        messages = self._inject_repository_context(messages)
         return self._inject_memory_context(messages)
 
     def _skills_prompt_out_of_sync(self) -> bool:
@@ -1092,7 +1013,6 @@ class AgentSession:
     ) -> dict[str, Any]:
         system_prompt = ""
         message_summaries: list[dict[str, Any]] = []
-        repository_loaded = False
         memory_loaded = False
         for index, message in enumerate(messages):
             role = str(message.get("role") or "")
@@ -1100,8 +1020,6 @@ class AgentSession:
             content_text = content if isinstance(content, str) else ""
             if index == 0 and role == "system":
                 system_prompt = content_text
-            if role == "user" and content_text.startswith("<repository_context"):
-                repository_loaded = True
             if role == "user" and content_text.startswith("<memory_context"):
                 memory_loaded = True
             summary: dict[str, Any] = {
@@ -1132,10 +1050,6 @@ class AgentSession:
                     discovered_tools.append(name)
         except Exception:
             pass
-        repo_manager = getattr(self, "repository_intelligence", None)
-        repo_modules = list(getattr(repo_manager, "last_context_modules", []) or [])
-        repo_references = list(getattr(repo_manager, "last_context_references", []) or [])
-        repo_tokens = int(getattr(repo_manager, "last_context_tokens", 0) or 0)
         memory_manager = getattr(self, "memory", None)
         memory_files = list(getattr(memory_manager, "last_context_files", []) or [])
         skill_names: list[str] = []
@@ -1167,12 +1081,6 @@ class AgentSession:
                 "direct": direct_tools,
                 "discovered": discovered_tools,
             },
-            "repository_context": {
-                "included": repository_loaded,
-                "modules": repo_modules,
-                "references": repo_references,
-                "tokens": repo_tokens,
-            },
             "memory_context": {
                 "included": memory_loaded,
                 "files": memory_files,
@@ -1192,10 +1100,6 @@ class AgentSession:
             "tool_count": len(tool_names),
             "direct_tools": direct_tools,
             "discovered_tools": discovered_tools,
-            "repository_context": repository_loaded,
-            "repository_modules": repo_modules,
-            "repository_references": repo_references,
-            "repository_tokens": repo_tokens,
             "memory_context": memory_loaded,
             "memory_files": memory_files,
             "skills": skill_names,
@@ -1255,23 +1159,6 @@ class AgentSession:
         self.context.last_omitted_turns = 0
         return messages, tool_specs
 
-    def ensure_repository_intelligence(self) -> RepositoryIntelligenceManager | None:
-        """Return the repository-intelligence manager, creating it lazily if needed."""
-        if not self.config.repository_intelligence:
-            return None
-        if self.repository_intelligence is None:
-            try:
-                manager = RepositoryIntelligenceManager(
-                    self.workspace, self.config, provider=self._provider
-                )
-                manager.startup(existing_files=self.codebase.files)
-                self.repository_intelligence = manager
-            except Exception:
-                return None
-        else:
-            self.repository_intelligence.set_provider(self._provider)
-        return self.repository_intelligence
-
     def _reset_runtime_state(self) -> None:
         self.context.clear()
         self.plan.clear()
@@ -1279,10 +1166,6 @@ class AgentSession:
         self.provider.new_session()
         self.clear_all_queues()
         self.state.reset()
-        manager = getattr(self, "repository_intelligence", None)
-        if manager is not None:
-            manager.begin_navigation_task("")
-        self._navigation_tool_args.clear()
 
     # ------------------------------------------------------------- observability
     def subscribe(
@@ -1921,13 +1804,6 @@ class AgentSession:
             prompt = (
                 f"{prompt}\n\n{start.inject_context}" if prompt else start.inject_context
             )
-        manager = getattr(self, "repository_intelligence", None)
-        if manager is not None:
-            try:
-                manager.begin_navigation_task(user_input)
-            except Exception:
-                pass
-        self._navigation_tool_args.clear()
         self.refresh_skills()
         if self._skills_prompt_out_of_sync():
             self._session_state_dirty = True

@@ -99,10 +99,7 @@ class SubagentManager:
         self.workspace = Path(workspace).resolve()
         self.config = config
         self.provider = provider
-        self.max_concurrency = max(
-            1,
-            int(max_concurrency if max_concurrency is not None else config.repository_intelligence_max_agents),
-        )
+        self.max_concurrency = max(1, int(max_concurrency if max_concurrency is not None else 3))
         self.max_steps = max(1, int(max_steps))
         self.max_output_tokens = max(256, int(max_output_tokens))
         self.tools = tools or build_readonly_registry()

@@ -221,6 +221,34 @@ def test_load_config_file_errors(isolated_config: Path) -> None:
     assert load_config(workspace, explicit_path=explicit, env={}).max_steps == 30
 
 
+def test_load_config_ignores_retired_repository_routing_fields(isolated_config: Path) -> None:
+    workspace = isolated_config / "project"
+    (workspace / ".pico").mkdir(parents=True)
+    (workspace / ".pico" / "config.json").write_text(
+        json.dumps(
+            {
+                "repository_intelligence": True,
+                "repository_intelligence_auto_init": True,
+                "repository_intelligence_lazy_refresh": True,
+                "repository_intelligence_max_agents": 4,
+                "repository_intelligence_ignore_dirs": ["vendor"],
+                "repository_intelligence_ignore_patterns": ["*.gen.py"],
+                "repository_intelligence_context_tokens": 3200,
+                "repository_intelligence_use_agents": False,
+                "model": "project-model",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    config = load_config(
+        workspace,
+        env={"PICO_REPOSITORY_INTELLIGENCE": "true", "PICO_MODEL": "env-model"},
+    )
+    assert config.model == "env-model"
+    assert not hasattr(config, "repository_intelligence")
+
+
 def test_load_config_unknown_override_and_explicit_equal_to_project(isolated_config: Path) -> None:
     workspace = isolated_config / "project"
     (workspace / ".pico").mkdir(parents=True)

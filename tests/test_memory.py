@@ -21,7 +21,6 @@ from pico_core.workspace.memory import (
 )
 from pico_core.permissions import AutoApprover, PermissionManager
 from pico_core.tui.repl import HELP_ROWS, _handle_command
-from pico_core.repository_intelligence import RepositoryIntelligenceManager
 from pico_core.sessions.manager import SessionManager
 from pico_core.workspace.skills import SkillRegistry
 from pico_core.tools import build_default_registry
@@ -32,7 +31,6 @@ from tests.helpers import (
     make_config,
     make_response,
 )
-from tests.test_repository_intelligence import PromptKeyedProvider
 
 
 def memory_agent(
@@ -192,7 +190,7 @@ def test_memory_search_selective_retrieval_boundaries_and_budget(tmp_path: Path)
     postgres = manager.retrieve_for_task("Migrate PostgreSQL schema and update storage")
     assert postgres is not None
     assert postgres.startswith('<memory_context source="durable-project-memory" trust="untrusted-reference">')
-    assert "not session history" in postgres and "not repository documentation" in postgres
+    assert "not session history" in postgres and "not a generated code map" in postgres
     assert "## Memory index" in postgres
     assert "[decisions.md](decisions.md)" in postgres
     assert "### .pico/memory/decisions.md" in postgres
@@ -248,7 +246,7 @@ def test_memory_context_is_distinct_ephemeral_and_does_not_pollute_history(tmp_p
     workspace = tmp_path / "repo"
     workspace.mkdir()
     write_file(workspace, "pico_core/session.py", "VALUE = 1\n")
-    # Repository intelligence, skills, and durable memory are three separate sources.
+    # Skills and durable memory are separate sources; memory is request-only.
     skill_dir = workspace / ".pico" / "skills" / "debugging"
     skill_dir.mkdir(parents=True)
     (skill_dir / "SKILL.md").write_text(
@@ -260,10 +258,7 @@ def test_memory_context_is_distinct_ephemeral_and_does_not_pollute_history(tmp_p
     memory.save("Unrelated marketing copy must not enter the prompt.", file_name="notes")
     write_file(workspace, ".pico/memory/architecture-notes.md", "# Architecture\n\n## Storage\n- Backups run hourly.\n")
 
-    config = make_config(
-        repository_intelligence_auto_init=True,
-        repository_intelligence_max_agents=1,
-    )
+    config = make_config()
     registry = SkillRegistry(workspace, user_dir=tmp_path / "user_skills")
     provider = FakeProvider([make_response("Answer one"), make_response("Answer two")])
     session = SessionManager.create(workspace, base_dir=tmp_path / "sessions")
@@ -274,7 +269,7 @@ def test_memory_context_is_distinct_ephemeral_and_does_not_pollute_history(tmp_p
         session_manager=session,
         skill_registry=registry,
     )
-    assert provider.calls == []  # repository static auto-init and skill discovery use no LLM
+    assert provider.calls == []  # skill discovery uses no LLM
     result = agent.run_turn("Update pico_core/session.py to use PostgreSQL storage")
     assert result.content == "Answer one"
     messages = provider.calls[0]["messages"]
@@ -282,20 +277,16 @@ def test_memory_context_is_distinct_ephemeral_and_does_not_pollute_history(tmp_p
         "system",
         "user",
         "user",
-        "user",
     ]
     system = messages[0]["content"]
-    repo_context = messages[1]["content"]
-    memory_context = messages[2]["content"]
+    memory_context = messages[1]["content"]
     assert "`debugging`: Debug systematically." in system
-    assert "<repository_context" in repo_context and "PICO Repository Router" in repo_context
     assert "<memory_context" in memory_context and "Durable project memory" in memory_context
     assert "Use PostgreSQL for all persistent session data." in memory_context
     assert "Unrelated marketing copy must not enter the prompt." not in memory_context
-    assert "Use PostgreSQL" not in system and "Use PostgreSQL" not in repo_context
-    assert "PICO Repository Router" not in memory_context
+    assert "Use PostgreSQL" not in system
     assert "Debug systematically." not in memory_context
-    assert messages[3] == {
+    assert messages[2] == {
         "role": "user",
         "content": "Update pico_core/session.py to use PostgreSQL storage",
     }
@@ -303,7 +294,7 @@ def test_memory_context_is_distinct_ephemeral_and_does_not_pollute_history(tmp_p
     # History and session JSONL contain only the real conversation; context is ephemeral.
     assert [message["role"] for message in agent.context.history] == ["user", "assistant"]
     session_text = session.session_file.read_text(encoding="utf-8")
-    for forbidden in ("<memory_context", "Use PostgreSQL for all persistent", "<repository_context"):
+    for forbidden in ("<memory_context", "Use PostgreSQL for all persistent"):
         assert forbidden not in session_text
         assert forbidden not in json.dumps(agent.context.history)
 
@@ -314,12 +305,11 @@ def test_memory_context_is_distinct_ephemeral_and_does_not_pollute_history(tmp_p
         "system",
         "user",
         "user",
-        "user",
         "assistant",
         "user",
     ]
-    assert second_messages[2]["content"].startswith("<memory_context")
-    assert second_messages[2]["content"].count("</memory_context>") == 1
+    assert second_messages[1]["content"].startswith("<memory_context")
+    assert second_messages[1]["content"].count("</memory_context>") == 1
     assert "Unrelated marketing copy" not in str(second_messages)
 
     # Legacy path without a SessionManager also injects memory into the request only.
@@ -331,10 +321,8 @@ def test_memory_context_is_distinct_ephemeral_and_does_not_pollute_history(tmp_p
         "system",
         "user",
         "user",
-        "user",
     ]
-    assert legacy_messages[1]["content"].startswith("<repository_context")
-    assert legacy_messages[2]["content"].startswith("<memory_context")
+    assert legacy_messages[1]["content"].startswith("<memory_context")
     assert [message["role"] for message in legacy_agent.context.history] == ["user", "assistant"]
     assert "<memory_context" not in json.dumps(legacy_agent.context.history)
 
@@ -343,7 +331,7 @@ def test_memory_context_is_distinct_ephemeral_and_does_not_pollute_history(tmp_p
     disabled_agent, _ = memory_agent(
         workspace,
         disabled_provider,
-        config=make_config(memory_enabled=False, repository_intelligence=False),
+        config=make_config(memory_enabled=False),
     )
     assert disabled_agent.memory is None
     disabled_agent.run_turn("Use PostgreSQL storage")

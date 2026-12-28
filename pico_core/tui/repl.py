@@ -55,8 +55,6 @@ HELP_ROWS: list[tuple[str, str]] = [
     ("/memory", "Show durable project memory files and status"),
     ("/memory save [--file name] <text>", "Explicitly save a durable memory note"),
     ("/memory search <query>", "Search durable project memory"),
-    ("/init", "Initialize repository intelligence if missing"),
-    ("/map [status|refresh]", "Generate the repository map or check/refresh it"),
     ("/clear", "Clear or replace the current conversation session"),
     ("/approval [ask|auto]", "Show or change the approval policy"),
     ("/exit, /quit", "Leave Pico (Ctrl+D also works)"),
@@ -310,118 +308,6 @@ def _select_model(agent: Agent, ui: RichUI, selector: str) -> None:
     agent.config.model = option.id
     agent.mark_session_state_dirty()
     ui.info(f"Model set to {option.id}  ·  {option.label}. Use /clear to start a fresh session.")
-
-
-def _repository_manager_for_command(agent: Agent, ui: RichUI) -> Any | None:
-    if not getattr(agent.config, "repository_intelligence", False):
-        ui.warn(
-            "Repository intelligence is disabled. Enable `repository_intelligence` "
-            "in config to use /init or /map."
-        )
-        return None
-    manager = agent.ensure_repository_intelligence()
-    if manager is None:
-        ui.warn("Repository intelligence is unavailable for this workspace.")
-        return None
-    return manager
-
-
-def _report_repository_mapping(ui: RichUI, result: Any, *, initialized: bool = False) -> None:
-    shown_warnings = list(dict.fromkeys(str(item) for item in result.warnings if str(item)))
-    if result.action == "already-initialized":
-        ui.info(
-            "Repository intelligence is already initialized. "
-            "Use /map to regenerate it or /map refresh to update affected modules."
-        )
-        return
-    if result.action == "up-to-date":
-        ui.info("Repository map is up to date.")
-        return
-    if not result.ok:
-        detail = shown_warnings[0] if shown_warnings else "unknown error"
-        ui.warn(f"Repository map {result.action} failed: {detail}")
-    elif initialized:
-        ui.info(
-            f"Repository intelligence initialized: {len(result.modules)} module(s), "
-            f"{result.files_scanned} files scanned in {result.duration_ms:.0f} ms "
-            f"({result.llm_calls} LLM call(s), {result.files_read_by_agents} file(s) inspected)."
-        )
-    elif result.action == "refreshed":
-        names = ", ".join(result.refreshed_modules) or "none"
-        ui.info(
-            f"Refreshed {len(result.refreshed_modules)} module(s) ({names}) in "
-            f"{result.duration_ms:.0f} ms ({result.llm_calls} LLM call(s), "
-            f"{result.files_read_by_agents} file(s) inspected)."
-        )
-    else:
-        ui.info(
-            f"Repository map generated: {len(result.modules)} module(s), "
-            f"{result.files_scanned} files scanned in {result.duration_ms:.0f} ms "
-            f"({result.llm_calls} LLM call(s), {result.files_read_by_agents} file(s) inspected)."
-        )
-    for warning in shown_warnings[:4]:
-        ui.warn(warning)
-    if len(shown_warnings) > 4:
-        ui.warn(f"... and {len(shown_warnings) - 4} more repository map warning(s).")
-
-
-def _show_repository_status(agent: Agent, ui: RichUI, manager: Any) -> None:
-    status = manager.status()
-    if not status.get("enabled"):
-        ui.warn("Repository intelligence is disabled.")
-        return
-    initialized = bool(status.get("initialized"))
-    stale = list(status.get("staleModules") or [])
-    state_label = "not initialized"
-    if initialized:
-        state_label = "ready (stale modules)" if stale else "ready"
-    rows: list[tuple[str, str]] = [
-        ("state", state_label),
-        ("workspace", str(status.get("workspace") or agent.workspace)),
-        ("router", f"{status.get('routerPath')} ({'loaded' if status.get('routerPresent') else 'missing'})"),
-        ("index", f"{status.get('indexPath')} ({'loaded' if status.get('indexLoaded') else 'missing'})"),
-        ("modules", f"{status.get('moduleCount', 0)}" + (
-            "  ·  " + ", ".join(status.get("modules") or []) if status.get("modules") else ""
-        )),
-        ("files indexed", str(status.get("filesIndexed", 0))),
-    ]
-    git = status.get("git")
-    if isinstance(git, dict):
-        if git.get("isGit"):
-            rows.append(
-                (
-                    "git",
-                    f"{git.get('branch') or 'detached'} @ {str(git.get('head') or '')[:12] or 'uncommitted'}"
-                    f" ({'dirty' if git.get('dirty') else 'clean'})",
-                )
-            )
-        else:
-            rows.append(("git", "not a git repository"))
-    rows.append(("stale modules", ", ".join(stale) if stale else "none"))
-    if status.get("needsRemap"):
-        rows.append(("new files", "unmapped structural changes detected; run /map refresh"))
-    rows.append(("last mapped", str(status.get("generatedAt") or "n/a")))
-    context_tokens = getattr(agent.config, "repository_intelligence_context_tokens", 0)
-    rows.append(("context budget", f"up to ~{context_tokens} tokens when relevant"))
-    last_mapping = status.get("lastMapping")
-    if isinstance(last_mapping, dict):
-        rows.append(
-            (
-                "last operation",
-                f"{last_mapping.get('action')}  ·  {last_mapping.get('durationMs', 0)} ms  ·  "
-                f"{last_mapping.get('llmCalls', 0)} LLM call(s)",
-            )
-        )
-    startup_ms = status.get("lastStartupMs")
-    if isinstance(startup_ms, (int, float)):
-        rows.append(("startup check", f"{startup_ms:.1f} ms (no LLM calls)"))
-    ui.print_kv(rows, title="Repository map")
-    if status.get("loadError"):
-        ui.warn(f"Repository index error: {status['loadError']}")
-    for warning in list(status.get("warnings") or [])[:4]:
-        ui.warn(str(warning))
-    if not initialized:
-        ui.info("Run /init or /map to create repository intelligence.")
 
 
 def _handle_command(
@@ -936,31 +822,6 @@ def _handle_command(
         ui.info(result.message)
         if result.editor_text is not None:
             return "edit", result.editor_text
-        return "handled", None
-
-    if command == "/init":
-        manager = _repository_manager_for_command(agent, ui)
-        if manager is None:
-            return "handled", None
-        result = manager.initialize()
-        _report_repository_mapping(ui, result, initialized=True)
-        return "handled", None
-
-    if command == "/map":
-        manager = _repository_manager_for_command(agent, ui)
-        if manager is None:
-            return "handled", None
-        subcommand = argument.strip().lower()
-        if subcommand in {"", "all", "refresh-all"}:
-            result = manager.map()
-            _report_repository_mapping(ui, result)
-        elif subcommand == "status":
-            _show_repository_status(agent, ui, manager)
-        elif subcommand == "refresh":
-            result = manager.refresh()
-            _report_repository_mapping(ui, result)
-        else:
-            ui.warn("Usage: /map [status|refresh]")
         return "handled", None
 
     if command == "/model":

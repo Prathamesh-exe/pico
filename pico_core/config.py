@@ -450,16 +450,6 @@ class Config:
     max_context_tokens: int = 128_000
     extra_ignore_dirs: tuple[str, ...] = ()
 
-    # Repository intelligence (filesystem-based, optional)
-    repository_intelligence: bool = True
-    repository_intelligence_auto_init: bool = False
-    repository_intelligence_lazy_refresh: bool = False
-    repository_intelligence_max_agents: int = 3
-    repository_intelligence_ignore_dirs: tuple[str, ...] = ()
-    repository_intelligence_ignore_patterns: tuple[str, ...] = ()
-    repository_intelligence_context_tokens: int = 1600
-    repository_intelligence_use_agents: bool = True
-
     # End-to-end telemetry (Langfuse credentials live in .pico/auth.json)
     telemetry_enabled: bool = True
     telemetry_provider: str = "langfuse"
@@ -550,6 +540,19 @@ def _provider_public_dict(preset: ProviderPreset) -> dict[str, Any]:
 
 
 _CONFIG_FIELDS = {field_info.name for field_info in fields(Config)}
+# Removed repository-routing settings remain accepted and ignored in older config files.
+_RETIRED_CONFIG_FIELDS = frozenset(
+    {
+        "repository_intelligence",
+        "repository_intelligence_auto_init",
+        "repository_intelligence_lazy_refresh",
+        "repository_intelligence_max_agents",
+        "repository_intelligence_ignore_dirs",
+        "repository_intelligence_ignore_patterns",
+        "repository_intelligence_context_tokens",
+        "repository_intelligence_use_agents",
+    }
+)
 
 
 def _is_int(value: Any) -> bool:
@@ -626,14 +629,6 @@ _ENV_SPECS: tuple[tuple[str, str, Callable[[str, str], Any]], ...] = (
     ("PICO_SEND_REASONING", "send_reasoning", _parse_bool),
     ("PICO_MAX_CONTEXT_TOKENS", "max_context_tokens", _parse_int),
     ("PICO_EXTRA_IGNORE_DIRS", "extra_ignore_dirs", _parse_list),
-    ("PICO_REPOSITORY_INTELLIGENCE", "repository_intelligence", _parse_bool),
-    ("PICO_REPOSITORY_INTELLIGENCE_AUTO_INIT", "repository_intelligence_auto_init", _parse_bool),
-    ("PICO_REPOSITORY_INTELLIGENCE_LAZY_REFRESH", "repository_intelligence_lazy_refresh", _parse_bool),
-    ("PICO_REPOSITORY_INTELLIGENCE_MAX_AGENTS", "repository_intelligence_max_agents", _parse_int),
-    ("PICO_REPOSITORY_INTELLIGENCE_IGNORE_DIRS", "repository_intelligence_ignore_dirs", _parse_list),
-    ("PICO_REPOSITORY_INTELLIGENCE_IGNORE_PATTERNS", "repository_intelligence_ignore_patterns", _parse_list),
-    ("PICO_REPOSITORY_INTELLIGENCE_CONTEXT_TOKENS", "repository_intelligence_context_tokens", _parse_int),
-    ("PICO_REPOSITORY_INTELLIGENCE_USE_AGENTS", "repository_intelligence_use_agents", _parse_bool),
     ("PICO_SKILLS_ENABLED", "skills_enabled", _parse_bool),
     ("PICO_EXTRA_SKILL_DIRS", "extra_skill_dirs", _parse_list),
     ("PICO_COMPACTION_ENABLED", "compaction_enabled", _parse_bool),
@@ -716,6 +711,8 @@ def _merge_file(target: dict[str, Any], path: Path, *, required: bool) -> None:
     if not isinstance(data, dict):
         raise ConfigError(f"Config file {path} must contain a JSON object.")
     data = _normalize_telemetry_block(data, str(path))
+    for retired_key in _RETIRED_CONFIG_FIELDS:
+        data.pop(retired_key, None)
     unknown = sorted(set(data) - _CONFIG_FIELDS)
     if unknown:
         raise ConfigError(f"Unknown config key(s) in {path}: {', '.join(unknown)}")
@@ -814,39 +811,6 @@ def validate_config(config: Config) -> Config:
         if value.strip():
             cleaned_dirs.append(value.strip())
     config.extra_ignore_dirs = tuple(cleaned_dirs)
-
-    for field_name in (
-        "repository_intelligence",
-        "repository_intelligence_auto_init",
-        "repository_intelligence_lazy_refresh",
-        "repository_intelligence_use_agents",
-    ):
-        if not isinstance(getattr(config, field_name), bool):
-            fail(f"{field_name} must be true or false.")
-    if (
-        not _is_int(config.repository_intelligence_max_agents)
-        or not 1 <= config.repository_intelligence_max_agents <= 8
-    ):
-        fail("repository_intelligence_max_agents must be an integer between 1 and 8.")
-    if (
-        not _is_int(config.repository_intelligence_context_tokens)
-        or not 200 <= config.repository_intelligence_context_tokens <= 20_000
-    ):
-        fail("repository_intelligence_context_tokens must be an integer between 200 and 20000.")
-    for field_name, label in (
-        ("repository_intelligence_ignore_dirs", "directory names"),
-        ("repository_intelligence_ignore_patterns", "file patterns"),
-    ):
-        raw_values = getattr(config, field_name)
-        if not isinstance(raw_values, (list, tuple)):
-            fail(f"{field_name} must be a list of {label}.")
-        cleaned: list[str] = []
-        for value in raw_values:
-            if not isinstance(value, str):
-                fail(f"{field_name} entries must be non-empty strings.")
-            if value.strip():
-                cleaned.append(value.strip())
-        setattr(config, field_name, tuple(cleaned))
 
     if not isinstance(config.skills_enabled, bool):
         fail("skills_enabled must be true or false.")

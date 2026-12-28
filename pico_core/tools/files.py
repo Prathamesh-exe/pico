@@ -501,7 +501,7 @@ SEARCH_FILES_TOOL = Tool(
     description=(
         "Search file contents inside the workspace with a Python regular expression. Respects .gitignore, "
         "skips binary and large files, and returns matches as path:line: text. Use include (for example '*.py' "
-        "or 'src/*.ts') to narrow the search. Prefer scoping path and include to referenced modules or folders "
+        "or 'src/*.ts') to narrow the search. Prefer scoping path and include to relevant folders or files "
         "instead of repeatedly searching the whole repository."
     ),
     parameters={
@@ -526,7 +526,7 @@ FIND_FILES_TOOL = Tool(
     description=(
         "Find workspace files matching a shell-style glob pattern (for example '*.py', 'src/**/*.ts', "
         "'pyproject.toml'). Respects .gitignore and returns workspace-relative paths. Use it to narrow "
-        "progressive exploration to a referenced folder or symbol instead of scanning unrelated directories."
+        "progressive exploration with targeted glob patterns instead of scanning unrelated directories."
     ),
     parameters={
         "type": "object",

@@ -43,7 +43,6 @@ from pico_core.errors import ConfigError, LLMError
 from pico_core.providers.runtime import ModelRuntime
 from pico_core.permissions import InteractiveApprover, PermissionManager
 from pico_core.tui.repl import run_repl
-from pico_core.repository_intelligence import RepositoryIntelligenceManager
 from pico_core.sessions.manager import SessionManager, SessionError
 from pico_core.telemetry import (
     Telemetry,
@@ -761,15 +760,6 @@ def main(argv: list[str] | None = None) -> int:
                 "title": workspace.name or str(workspace),
             },
         )
-        repository_intelligence = None
-        if config.repository_intelligence:
-            try:
-                repository_intelligence = RepositoryIntelligenceManager(
-                    workspace, config, provider=provider
-                )
-                repository_intelligence.startup(existing_files=codebase.files)
-            except Exception:
-                repository_intelligence = None
         agent = Agent(
             config=config,
             workspace=workspace,
@@ -780,7 +770,6 @@ def main(argv: list[str] | None = None) -> int:
             codebase=codebase,
             plan_mode=plan_mode,
             session_manager=session_manager,
-            repository_intelligence=repository_intelligence,
         )
 
         if prompt_text:

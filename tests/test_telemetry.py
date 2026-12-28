@@ -18,7 +18,6 @@ from pico_core.permissions import AutoApprover, PermissionManager
 from pico_core.providers.llm import OpenAICompatibleProvider, create_provider
 from pico_core.core.runtime import AgentSession
 from pico_core.core.subagent import SubagentManager, SubagentTask
-from pico_core.repository_intelligence import RepositoryIntelligenceManager
 from pico_core.sessions.compaction import CompactionManager
 from pico_core.sessions.manager import SessionManager
 from pico_core.telemetry import (
@@ -42,7 +41,6 @@ from tests.helpers import (
     make_config,
     make_response,
 )
-from tests.test_repository_intelligence import PromptKeyedProvider, make_workspace, write
 
 SSE_HEADERS = {"content-type": "text/event-stream; charset=utf-8"}
 
@@ -797,7 +795,6 @@ def test_agent_request_root_trace_generations_tools_context_and_session_persist(
     (workspace / "note.txt").write_text("hello world\n", encoding="utf-8")
     config = make_provider_config(
         api_key="test-key",
-        repository_intelligence=False,
         memory_enabled=False,
     )
 
@@ -923,7 +920,7 @@ def test_multiple_requests_create_separate_root_traces_and_cover_errors_and_canc
     telemetry, fake = install_fake_telemetry(monkeypatch)
     workspace = tmp_path / "workspace"
     workspace.mkdir()
-    config = make_provider_config(repository_intelligence=False, memory_enabled=False)
+    config = make_provider_config(memory_enabled=False)
     session = AgentSession(
         config=config,
         workspace=workspace,
@@ -958,7 +955,7 @@ def test_multiple_requests_create_separate_root_traces_and_cover_errors_and_canc
             pass
 
     failing_session = AgentSession(
-        config=make_provider_config(repository_intelligence=False, memory_enabled=False),
+        config=make_provider_config(memory_enabled=False),
         workspace=workspace,
         provider=FailingProvider(),
         tools=ToolRegistry(),
@@ -986,7 +983,7 @@ def test_multiple_requests_create_separate_root_traces_and_cover_errors_and_canc
             pass
 
     cancelled_session = AgentSession(
-        config=make_provider_config(repository_intelligence=False, memory_enabled=False),
+        config=make_provider_config(memory_enabled=False),
         workspace=workspace,
         provider=CancelProvider(),
         tools=ToolRegistry(),
@@ -1041,7 +1038,7 @@ def test_parallel_tools_discovered_activation_and_nested_tool_tracing(
         ]
     )
     session = AgentSession(
-        config=make_provider_config(repository_intelligence=False, memory_enabled=False),
+        config=make_provider_config(memory_enabled=False),
         workspace=workspace,
         provider=FakeProvider(
             [
@@ -1112,7 +1109,7 @@ def test_parallel_tools_discovered_activation_and_nested_tool_tracing(
         )
     )
     nested_session = AgentSession(
-        config=make_provider_config(repository_intelligence=False, memory_enabled=False),
+        config=make_provider_config(memory_enabled=False),
         workspace=workspace,
         provider=FakeProvider(
             [
@@ -1139,7 +1136,7 @@ def test_parallel_tools_discovered_activation_and_nested_tool_tracing(
 # --------------------------------------------------------------------------- discovery/subagents/session/compaction
 
 
-def test_subagent_context_propagation_and_mapper_discovery_trace(
+def test_subagent_context_propagation_trace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     telemetry, fake = install_fake_telemetry(monkeypatch)
@@ -1171,33 +1168,6 @@ def test_subagent_context_propagation_and_mapper_discovery_trace(
     assert subagent.output["ok"] is True
     assert subagent.output["content"] == "subagent answer"
 
-    # Repository mapper discovery spans include nested subagent spans.
-    telemetry_m, fake_m = install_fake_telemetry(monkeypatch)
-    repo_base = tmp_path / "repo_base"
-    repo_base.mkdir()
-    repo = make_workspace(repo_base)
-    mapping_provider = PromptKeyedProvider(prefix="Traced")
-    repo_manager = RepositoryIntelligenceManager(
-        repo, make_config(repository_intelligence_max_agents=1), provider=mapping_provider
-    )
-    with telemetry_m.request_trace("pico.request", input={"user_request": "initialize"}):
-        mapped = repo_manager.initialize()
-        assert mapped.ok is True
-        context = repo_manager.context_for("Fix pico_core/session.py")
-        assert context is not None
-    discovery = fake_m.by_name("discovery.repository")
-    assert len(discovery) == 1
-    assert discovery[0].input["module_count"] >= 1
-    assert "find_files" in discovery[0].metadata["tool_catalog"]
-    subagent_records = fake_m.by_name("discovery.subagent")
-    assert len(subagent_records) >= 1
-    root_m = fake_m.by_name("pico.request")[0]
-    assert all(record.trace_id == root_m.trace_id for record in fake_m.records)
-    assert all(record.parent_id is not None for record in subagent_records)
-    repo_spans = fake_m.by_name("repository.map")
-    assert len(repo_spans) == 1
-    assert repo_spans[0].parent_id is not None
-    assert fake_m.by_name("context.repository")[0].metadata["module_ids"] == ["pico_core"]
 
 
 def test_session_compaction_and_resource_observations(
@@ -1265,11 +1235,14 @@ def test_session_compaction_and_resource_observations(
     telemetry_r, fake_r = install_fake_telemetry(monkeypatch)
     workspace_r = tmp_path / "runtime_workspace"
     workspace_r.mkdir()
-    write(workspace_r, ".pico/skills/demo/SKILL.md", "---\nname: demo\ndescription: Demo skill\n---\nBody\n")
-    write(workspace_r, ".pico/memory/notes.md", "# Notes\n\n- Remember telemetry.\n")
+    skill_file = workspace_r / ".pico" / "skills" / "demo" / "SKILL.md"
+    skill_file.parent.mkdir(parents=True)
+    skill_file.write_text("---\nname: demo\ndescription: Demo skill\n---\nBody\n", encoding="utf-8")
+    memory_file = workspace_r / ".pico" / "memory" / "notes.md"
+    memory_file.parent.mkdir(parents=True)
+    memory_file.write_text("# Notes\n\n- Remember telemetry.\n", encoding="utf-8")
     session = AgentSession(
         config=make_provider_config(
-            repository_intelligence=False,
             memory_enabled=True,
             updates_enabled=False,
         ),
@@ -1296,7 +1269,7 @@ def test_telemetry_failures_never_break_agent_and_disabled_is_inert(
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     session = AgentSession(
-        config=make_provider_config(repository_intelligence=False, memory_enabled=False),
+        config=make_provider_config(memory_enabled=False),
         workspace=workspace,
         provider=FakeProvider([make_response("works without telemetry")]),
         tools=ToolRegistry(),

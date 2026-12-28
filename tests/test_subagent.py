@@ -102,7 +102,7 @@ def test_subagent_bounded_parallelism_ordering_and_failure_isolation(tmp_path: P
     provider = TrackingProvider(delay=0.08)
     manager = SubagentManager(
         workspace=workspace,
-        config=Config(repository_intelligence_max_agents=2),
+        config=Config(),
         provider=provider,
         max_concurrency=2,
     )
@@ -120,7 +120,7 @@ def test_subagent_bounded_parallelism_ordering_and_failure_isolation(tmp_path: P
     failing_provider = TrackingProvider(delay=0.02, fail_ids={"t2"})
     failing_manager = SubagentManager(
         workspace=workspace,
-        config=Config(repository_intelligence_max_agents=2),
+        config=Config(),
         provider=failing_provider,
         max_concurrency=2,
     )
@@ -153,7 +153,7 @@ def test_subagent_cancellation_stops_running_and_queued_tasks(tmp_path: Path) ->
     provider = CancellingProvider()
     manager = SubagentManager(
         workspace=workspace,
-        config=Config(repository_intelligence_max_agents=1),
+        config=Config(),
         provider=provider,
         max_concurrency=1,
     )
