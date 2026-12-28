@@ -13,14 +13,16 @@ from ..sessions.manager import (
     ensure_tool_pairing,
 )
 from ..tools.base import ToolDeclaration
+from .options import RequestOptions
 
 
 @dataclass(frozen=True)
 class ProviderRequest:
-    """Provider-ready messages and tool declarations."""
+    """Provider-ready messages, tool declarations, and prepared request options."""
 
     messages: list[dict[str, Any]]
     tools: list[dict[str, Any]]
+    options: RequestOptions | None = None
 
 
 class ProviderAdapter(ABC):
@@ -88,10 +90,16 @@ class OpenAICompatibleAdapter(ProviderAdapter):
         messages: Sequence[Any],
         system_prompt: str,
         tools: Sequence[ToolDeclaration],
+        *,
+        options: RequestOptions | None = None,
     ) -> ProviderRequest:
         converted = self.convert_messages(messages)
         tool_specs = [self._tool_spec(tool) for tool in tools]
         return ProviderRequest(
             messages=[{"role": "system", "content": system_prompt}, *converted],
             tools=tool_specs,
+            options=options,
         )
+
+
+__all__ = ["OpenAICompatibleAdapter", "ProviderAdapter", "ProviderRequest", "RequestOptions"]

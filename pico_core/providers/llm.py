@@ -14,9 +14,10 @@ from typing import Any, Callable, Mapping
 import httpx
 
 from .. import __version__
-from ..config import SUPPORTED_PROVIDERS, Config, normalize_provider, provider_preset
+from ..config import Config, provider_preset
 from ..errors import ConfigError, LLMError
 from ..telemetry import get_telemetry, normalize_usage
+from .options import RequestOptions
 
 MAX_RETRY_DELAY = 30.0
 TextCallback = Callable[[str], None]
@@ -230,6 +231,7 @@ class _BaseHTTPProvider(LLMProvider):
     """Shared HTTP retry, timeout, and error handling for model providers."""
 
     provider_label = "Provider"
+    supports_request_options = True
 
     def __init__(
         self,
@@ -240,10 +242,9 @@ class _BaseHTTPProvider(LLMProvider):
         sleep: Callable[[float], None] = time.sleep,
         telemetry: Any | None = None,
     ) -> None:
-        if config.provider not in SUPPORTED_PROVIDERS:
-            raise ConfigError(f"Unsupported provider: {config.provider!r}")
+        self.preset = provider_preset(config.provider, config=config)
         self.config = config
-        self.provider_label = provider_preset(config.provider).label
+        self.provider_label = self.preset.label
         self.on_retry = on_retry
         self._sleep = sleep
         self._telemetry = telemetry
@@ -271,7 +272,10 @@ class _BaseHTTPProvider(LLMProvider):
         message = f"Model request failed (HTTP {status})" + (f": {detail}" if detail else ".")
         hint = None
         if status == 401:
-            hint = f"Check {self.config.api_key_env} and verify your {self.provider_label} API key."
+            hint = (
+                f"Check {self.config.api_key_env} / .pico/auth.json or run: "
+                f"pico auth set {self.config.provider}."
+            )
         elif status == 403:
             hint = "The key may lack access to this model or endpoint."
         elif status == 404:
@@ -338,9 +342,10 @@ class _BaseHTTPProvider(LLMProvider):
         *,
         on_text: TextCallback | None = None,
         on_reasoning: TextCallback | None = None,
+        options: RequestOptions | None = None,
     ) -> LLMResponse:
         payload = self._payload(messages, tools)
-        headers = self._headers()
+        headers = self._headers(options)
         attempts = self.config.max_retries + 1
         telemetry = self._get_telemetry()
         telemetry_active = bool(getattr(telemetry, "active", False))
@@ -496,9 +501,10 @@ class OpenAICompatibleProvider(_BaseHTTPProvider):
         self.session_id = self._new_session_id()
 
     def _missing_key_error(self) -> LLMError:
+        setup = f"Set {self.config.api_key_env} or run:\npico auth set {self.config.provider}"
         return LLMError(
-            f"No API key found. Set {self.config.api_key_env} or config `api_key`.",
-            hint=f"Add your {self.provider_label} API key to {self.config.api_key_env} (environment or .env).",
+            f"No API key found for {self.provider_label}.\n\n{setup}",
+            hint=f"Set {self.config.api_key_env} or run: pico auth set {self.config.provider}",
         )
 
     def _endpoint(self) -> str:
@@ -507,18 +513,40 @@ class OpenAICompatibleProvider(_BaseHTTPProvider):
             return base
         return base + "/chat/completions"
 
-    def _headers(self) -> dict[str, str]:
-        api_key = self.config.resolved_api_key()
-        if not api_key:
-            raise self._missing_key_error()
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "Accept": "text/event-stream",
-            "User-Agent": f"pico/{__version__}",
-        }
+    @staticmethod
+    def _set_header(headers: dict[str, str], name: str, value: str) -> None:
+        lowered = name.lower()
+        for existing in [key for key in headers if key.lower() == lowered]:
+            del headers[existing]
+        headers[name] = value
+
+    def _headers(self, options: RequestOptions | None = None) -> dict[str, str]:
+        headers: dict[str, str] = {}
+        if options is not None:
+            custom_headers = (*self.preset.headers, *options.header_items())
+            if options.api_key:
+                headers["Authorization"] = f"Bearer {options.api_key}"
+            elif options.requires_auth and not any(
+                name.lower() == "authorization" for name, _value in custom_headers
+            ):
+                raise self._missing_key_error()
+        else:
+            # Compatibility path for direct provider construction/tests. The
+            # CLI and agent runtime use ModelRuntime and pass RequestOptions.
+            api_key = self.config.resolved_api_key()
+            if not api_key and self.preset.requires_api_key:
+                raise self._missing_key_error()
+            if api_key:
+                headers["Authorization"] = f"Bearer {api_key}"
+            custom_headers = self.preset.headers
+        headers["Content-Type"] = "application/json"
+        headers["Accept"] = "text/event-stream"
+        headers["User-Agent"] = f"pico/{__version__}"
+        for name, value in custom_headers:
+            if isinstance(name, str) and name and isinstance(value, str):
+                self._set_header(headers, name, value)
         if self.config.provider == "opencode-go":
-            headers["x-opencode-session"] = self.session_id
+            self._set_header(headers, "x-opencode-session", self.session_id)
         return headers
 
     def _payload(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
@@ -526,9 +554,10 @@ class OpenAICompatibleProvider(_BaseHTTPProvider):
             "model": self.config.model,
             "messages": messages,
             "stream": True,
-            "stream_options": {"include_usage": True},
             "max_tokens": self.config.max_tokens,
         }
+        if self.preset.include_usage:
+            payload["stream_options"] = {"include_usage": True}
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
@@ -698,12 +727,11 @@ def create_provider(
     sleep: Callable[[float], None] = time.sleep,
     telemetry: Any | None = None,
 ) -> LLMProvider:
-    """Factory for the configured provider preset."""
-    provider = normalize_provider(config.provider)
-    if provider not in SUPPORTED_PROVIDERS:
-        raise ConfigError(
-            f"Unsupported provider {config.provider!r}. Use one of: {', '.join(SUPPORTED_PROVIDERS)}."
-        )
+    """Factory for the configured provider preset (built-in or configured)."""
+    try:
+        provider_preset(config.provider, config=config)
+    except ConfigError:
+        raise
     return OpenAICompatibleProvider(
         config,
         on_retry=on_retry,
@@ -711,3 +739,15 @@ def create_provider(
         sleep=sleep,
         telemetry=telemetry,
     )
+
+
+__all__ = [
+    "LLMProvider",
+    "LLMResponse",
+    "OpenAICompatibleProvider",
+    "RequestOptions",
+    "RetryCallback",
+    "TextCallback",
+    "ToolCall",
+    "create_provider",
+]

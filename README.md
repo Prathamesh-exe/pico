@@ -21,7 +21,7 @@ Provider presets, model IDs, endpoints, and API keys are configuration, so the s
 - Read-only Plan mode and persistent sessions with resume, branching, forking, and compaction.
 - Optional repository map under `.pico/`, Markdown skills, and durable project notes in `.pico/memory/`.
 - Per-user installation, background update checks, self-update, and clean uninstall.
-- API keys stay in env/config and are stripped from shell commands the agent runs.
+- Provider keys stay separate from config/conversation: use env/`.env` or gitignored `.pico/auth.json` (`pico auth set <provider>`); they are stripped from shell commands and never enter prompts, sessions, memory, logs, or UI.
 - Optional Langfuse tracing for requests, model generations, tools, subagents, sessions, and compaction.
 
 ## Install
@@ -45,7 +45,7 @@ pico --check
 pico
 ```
 
-Make sure `uv tool dir --bin` is on your `PATH`. `uv tool install pico-agent` and `pipx install pico-agent` also work. Pico reads the API key from the environment, the workspace `.env`, or `~/.config/pico/.env`.
+Make sure `uv tool dir --bin` is on your `PATH`. `uv tool install pico-agent` and `pipx install pico-agent` also work. Pico resolves the selected provider key from the environment, `.env`, or the gitignored project `.pico/auth.json` written by `pico auth set <provider>`.
 
 ## Update and uninstall
 
@@ -64,6 +64,17 @@ pico --check
 pico -m <model-id> "Fix the failing test"
 pico --provider <preset> --base-url <endpoint> "Run the test suite"
 ```
+
+Store provider credentials without putting them in config or command history:
+
+```powershell
+pico auth set openrouter   # hidden prompt; writes .pico/auth.json atomically and ignores it in .gitignore
+pico auth list             # provider names + configured status/source, never keys
+pico auth status           # selected provider credential status
+pico auth remove openrouter
+```
+
+Environment variables take precedence over `.pico/auth.json`. Custom OpenAI-compatible providers can be declared under `providers` in `.pico/config.json` with env references such as `"apiKey": "${MY_API_KEY}"` and optional custom headers; see `pico.example.json`.
 
 In the REPL, use `/providers`, `/models`, `/model`, and `/apikey` to switch settings for the session.
 
@@ -87,7 +98,7 @@ Run `pico` with no prompt to open the REPL.
 | `/providers [name\|number]` | List or switch provider presets. |
 | `/models [number\|id\|provider]` | List or select model options. |
 | `/model [number\|id]` | Show, prompt for, or switch the current model. |
-| `/apikey [key\|clear]` | Show or set a session API key. |
+| `/apikey [key\|clear]` | Show credential status/source, or set/clear a session-only inline key. Use `pico auth set <provider>` for persistent storage. |
 | `/skill:<name> [arguments]` | Load a skill and send the request with those arguments. |
 | `/plan [on\|off]` / `/plan <task>` | Toggle or enter read-only Plan mode. |
 | `/act` | Switch to Act mode so edits and commands can run. |
@@ -123,6 +134,7 @@ Settings layer as: defaults → `~/.config/pico/config.json` → `<workspace>/.p
 | `provider` | `opencode-go` preset |
 | `model` | Provider preset default |
 | `base_url` | Provider preset endpoint |
+| `providers` | `{}` (additional/override OpenAI-compatible providers) |
 | `api_key_env` | Provider preset key variable |
 | `approval` | `ask` |
 | `max_steps` | `30` |
@@ -137,4 +149,4 @@ Settings layer as: defaults → `~/.config/pico/config.json` → `<workspace>/.p
 | `updates_channel` | `stable` |
 | `telemetry_enabled` | `true` (Langfuse via `.pico/auth.json`) |
 
-See `pico.example.json` for every setting with defaults. API keys are never written to project files; use env vars or `.env`. Telemetry credentials belong in `.pico/auth.json` (gitignored) or environment; disable tracing with `telemetry_enabled: false`.
+See `pico.example.json` for every setting with defaults. Provider/model configuration stays in config JSON/env; provider credentials are never written to config/session/memory files. Use environment variables (or `.env`) or store keys in the gitignored `.pico/auth.json` with `pico auth set <provider>`; environment variables win over stored keys. Telemetry credentials also live in `.pico/auth.json` (preserved by auth commands); disable tracing with `telemetry_enabled: false`.

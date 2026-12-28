@@ -765,6 +765,21 @@ def initialize_telemetry(
                 except Exception:
                     pass
                 try:
+                    from .credentials import stored_provider_keys
+
+                    known_secrets.extend(stored_provider_keys(workspace_path))
+                except Exception:
+                    pass
+                try:
+                    from .config import effective_provider_presets
+
+                    selected = effective_provider_presets(config).get(str(config.provider))
+                    inline_key = getattr(selected, "api_key", None) if selected is not None else None
+                    if isinstance(inline_key, str) and inline_key.strip():
+                        known_secrets.append(inline_key.strip())
+                except Exception:
+                    pass
+                try:
                     if client is not None:
                         created = client
                     elif client_factory is not None:

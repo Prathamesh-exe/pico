@@ -20,21 +20,35 @@ class ModelOption:
     label: str
     context_window: int
     max_output_tokens: int
+    reasoning: bool = False
 
 
 @dataclass(frozen=True)
 class ProviderPreset:
-    """Provider defaults and hardcoded model options (BYOK)."""
+    """Provider settings and model options (built-in or configured)."""
 
     name: str
     label: str
     base_url: str
     api_key_env: str
     models: tuple[ModelOption, ...]
+    api_key: str | None = field(default=None, repr=False)
+    headers: tuple[tuple[str, str], ...] = field(default=(), repr=False)
+    include_usage: bool = True
+    configured: bool = False
+    default_model_id: str = ""
 
     @property
     def default_model(self) -> str:
-        return self.models[0].id
+        if self.default_model_id:
+            return self.default_model_id
+        return self.models[0].id if self.models else ""
+
+    @property
+    def requires_api_key(self) -> bool:
+        if not self.configured:
+            return True
+        return bool(self.api_key_env or self.api_key)
 
 
 # Hardcoded model catalog for now. Ordered from lightweight/low-output to
@@ -104,12 +118,250 @@ def normalize_provider(value: str) -> str:
     return PROVIDER_ALIASES.get(key, key)
 
 
-def provider_preset(provider: str) -> ProviderPreset:
+def _default_key_env(provider_name: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9]+", "_", provider_name).strip("_").upper() or "PROVIDER"
+    return f"{cleaned}_API_KEY"
+
+
+_PROVIDER_CONFIG_FIELDS = {
+    "name",
+    "label",
+    "baseUrl",
+    "base_url",
+    "apiKeyEnv",
+    "api_key_env",
+    "apiKey",
+    "api_key",
+    "models",
+    "defaultModel",
+    "default_model",
+    "headers",
+    "includeUsage",
+    "include_usage",
+}
+_MODEL_CONFIG_FIELDS = {
+    "id",
+    "model",
+    "name",
+    "label",
+    "contextWindow",
+    "context_window",
+    "maxOutputTokens",
+    "max_output_tokens",
+    "reasoning",
+    "supports_reasoning",
+    "reasoning_supported",
+}
+_ENV_REF_RE = re.compile(r"^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$")
+_HEADER_NAME_RE = re.compile(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$")
+
+
+def _provider_field(data: Mapping[str, Any], camel: str, snake: str, default: Any = None) -> Any:
+    if camel in data:
+        return data[camel]
+    if snake in data:
+        return data[snake]
+    return default
+
+
+def _parse_model_config(raw: Any, provider_name: str) -> ModelOption:
+    if isinstance(raw, str):
+        model_id = raw.strip()
+        if not model_id:
+            raise ConfigError(f"Provider {provider_name!r} contains an empty model ID.")
+        return ModelOption(model_id, model_id, 128_000, 16_384)
+    if not isinstance(raw, Mapping):
+        raise ConfigError(
+            f"Provider {provider_name!r} models entries must be strings or objects."
+        )
+    unknown = sorted(set(raw) - _MODEL_CONFIG_FIELDS)
+    if unknown:
+        raise ConfigError(
+            f"Unknown model field(s) for provider {provider_name!r}: {', '.join(unknown)}"
+        )
+    model_id = raw.get("id", raw.get("model"))
+    if not isinstance(model_id, str) or not model_id.strip():
+        raise ConfigError(f"Provider {provider_name!r} model requires a non-empty id.")
+    label = raw.get("name", raw.get("label", model_id.strip()))
+    if not isinstance(label, str) or not label.strip():
+        label = model_id.strip()
+    context_window = _provider_field(raw, "contextWindow", "context_window", 128_000)
+    max_output = _provider_field(raw, "maxOutputTokens", "max_output_tokens", 16_384)
+    if not _is_int(context_window) or context_window < 1:
+        raise ConfigError(
+            f"Provider {provider_name!r} model {model_id!r} contextWindow must be a positive integer."
+        )
+    if not _is_int(max_output) or max_output < 1:
+        raise ConfigError(
+            f"Provider {provider_name!r} model {model_id!r} maxOutputTokens must be a positive integer."
+        )
+    reasoning = raw.get(
+        "reasoning",
+        raw.get("supports_reasoning", raw.get("reasoning_supported", False)),
+    )
+    if not isinstance(reasoning, bool):
+        raise ConfigError(
+            f"Provider {provider_name!r} model {model_id!r} reasoning must be true or false."
+        )
+    return ModelOption(
+        id=model_id.strip(),
+        label=label.strip(),
+        context_window=context_window,
+        max_output_tokens=max_output,
+        reasoning=reasoning,
+    )
+
+
+def parse_provider_presets(raw: Any) -> dict[str, ProviderPreset]:
+    """Parse configured ``providers`` JSON/YAML-like mappings into presets."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, Mapping):
+        raise ConfigError("providers must be a mapping of provider names to configuration objects.")
+    result: dict[str, ProviderPreset] = {}
+    for raw_name, entry in raw.items():
+        if isinstance(entry, ProviderPreset):
+            name = normalize_provider(str(raw_name))
+            result[name] = entry
+            continue
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            raise ConfigError("Provider names must be non-empty strings.")
+        name = normalize_provider(raw_name)
+        if not name:
+            raise ConfigError("Provider names must be non-empty strings.")
+        if not isinstance(entry, Mapping):
+            raise ConfigError(f"Provider {raw_name!r} configuration must be an object.")
+        unknown = sorted(set(entry) - _PROVIDER_CONFIG_FIELDS)
+        if unknown:
+            raise ConfigError(
+                f"Unknown field(s) for provider {raw_name!r}: {', '.join(unknown)}"
+            )
+        builtin = PROVIDER_PRESETS.get(name)
+        default_base_url = builtin.base_url if builtin is not None else ""
+        base_url = _provider_field(entry, "baseUrl", "base_url", default_base_url)
+        if not isinstance(base_url, str) or not base_url.strip():
+            raise ConfigError(f"Provider {raw_name!r} requires a non-empty baseUrl.")
+        base_url = base_url.strip().rstrip("/")
+        parsed_url = urlparse(base_url)
+        if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+            raise ConfigError(f"Provider {raw_name!r} baseUrl must be an http(s) URL.")
+        default_env_name = builtin.api_key_env if builtin is not None else ""
+        env_name = _provider_field(entry, "apiKeyEnv", "api_key_env", default_env_name)
+        if env_name is None:
+            env_name = ""
+        if not isinstance(env_name, str):
+            raise ConfigError(f"Provider {raw_name!r} apiKeyEnv must be a string.")
+        env_name = env_name.strip()
+        api_key_value = _provider_field(entry, "apiKey", "api_key", None)
+        api_key: str | None = None
+        if api_key_value is not None:
+            if not isinstance(api_key_value, str):
+                raise ConfigError(f"Provider {raw_name!r} apiKey must be a string.")
+            key_text = api_key_value.strip()
+            ref_match = _ENV_REF_RE.fullmatch(key_text)
+            if ref_match:
+                ref_name = ref_match.group(1)
+                if env_name and env_name != ref_name:
+                    raise ConfigError(
+                        f"Provider {raw_name!r} apiKey references {ref_name!r} but apiKeyEnv is {env_name!r}."
+                    )
+                env_name = ref_name
+                key_text = ""
+            if key_text and not ref_match:
+                api_key = key_text
+        if env_name and not _ENV_KEY_RE.fullmatch(env_name):
+            raise ConfigError(
+                f"Provider {raw_name!r} apiKeyEnv must be a valid environment variable name."
+            )
+        if "models" in entry and entry.get("models") is not None:
+            raw_models = entry.get("models")
+            if not isinstance(raw_models, (list, tuple)):
+                raise ConfigError(f"Provider {raw_name!r} models must be a list.")
+            models: list[ModelOption] = []
+            seen_models: set[str] = set()
+            for item in raw_models:
+                option = _parse_model_config(item, raw_name)
+                if option.id in seen_models:
+                    raise ConfigError(
+                        f"Provider {raw_name!r} has duplicate model id {option.id!r}."
+                    )
+                seen_models.add(option.id)
+                models.append(option)
+        elif builtin is not None:
+            models = list(builtin.models)
+            seen_models = {option.id for option in models}
+        else:
+            models = []
+            seen_models = set()
+        default_default_model = builtin.default_model if builtin is not None and not builtin.default_model_id else ""
+        default_model = _provider_field(entry, "defaultModel", "default_model", default_default_model)
+        if default_model is None:
+            default_model = ""
+        if not isinstance(default_model, str):
+            raise ConfigError(f"Provider {raw_name!r} defaultModel must be a string.")
+        default_model = default_model.strip()
+        if default_model and models and default_model not in seen_models:
+            raise ConfigError(
+                f"Provider {raw_name!r} defaultModel {default_model!r} is not in its models list."
+            )
+        headers_raw = entry.get("headers", {})
+        if headers_raw is None:
+            headers_raw = {}
+        if not isinstance(headers_raw, Mapping):
+            raise ConfigError(f"Provider {raw_name!r} headers must be an object.")
+        headers: dict[str, str] = {}
+        for header_name, header_value in headers_raw.items():
+            if not isinstance(header_name, str) or not _HEADER_NAME_RE.fullmatch(header_name.strip()):
+                raise ConfigError(f"Provider {raw_name!r} has an invalid header name.")
+            if not isinstance(header_value, str) or any(ch in header_value for ch in "\r\n"):
+                raise ConfigError(
+                    f"Provider {raw_name!r} header {header_name!r} value must be a single-line string."
+                )
+            headers[header_name.strip()] = header_value.strip()
+        default_include_usage = builtin.include_usage if builtin is not None else True
+        include_usage = _provider_field(entry, "includeUsage", "include_usage", default_include_usage)
+        if not isinstance(include_usage, bool):
+            raise ConfigError(f"Provider {raw_name!r} includeUsage must be true or false.")
+        label = entry.get("label", entry.get("name", builtin.label if builtin is not None else raw_name.strip()))
+        if not isinstance(label, str) or not label.strip():
+            label = raw_name.strip()
+        result[name] = ProviderPreset(
+            name=name,
+            label=label.strip(),
+            base_url=base_url,
+            api_key_env=env_name,
+            models=tuple(models),
+            api_key=api_key,
+            headers=tuple(headers.items()),
+            include_usage=include_usage,
+            configured=True,
+            default_model_id=default_model,
+        )
+    return result
+
+
+def effective_provider_presets(config: "Config | None" = None) -> dict[str, ProviderPreset]:
+    """Return built-in providers plus configured providers (configured override)."""
+    presets: dict[str, ProviderPreset] = dict(PROVIDER_PRESETS)
+    if config is not None and config.providers:
+        configured = config.providers
+        if not isinstance(configured, Mapping) or any(
+            not isinstance(value, ProviderPreset) for value in configured.values()
+        ):
+            configured = parse_provider_presets(configured)
+        for name, preset in configured.items():
+            if isinstance(preset, ProviderPreset):
+                presets[normalize_provider(name)] = preset
+    return presets
+
+
+def provider_preset(provider: str, config: "Config | None" = None) -> ProviderPreset:
     name = normalize_provider(provider)
-    preset = PROVIDER_PRESETS.get(name)
+    presets = effective_provider_presets(config)
+    preset = presets.get(name)
     if preset is None:
         raise ConfigError(
-            f"Unsupported provider {provider!r}. Use one of: {', '.join(SUPPORTED_PROVIDERS)}."
+            f"Unsupported provider {provider!r}. Use one of: {', '.join(presets)}."
         )
     return preset
 
@@ -118,24 +370,36 @@ def apply_provider_preset(
     config: "Config", provider: str, *, model: str | None = None
 ) -> ProviderPreset:
     """Switch config to a provider preset and its default/base model."""
-    preset = provider_preset(provider)
+    preset = provider_preset(provider, config=config)
     config.provider = preset.name
     config.base_url = preset.base_url
-    config.api_key_env = preset.api_key_env
+    config.api_key_env = preset.api_key_env or _default_key_env(preset.name)
     if model is None:
         config.model = preset.default_model
     else:
-        option = model_option(model, preset.name)
-        config.model = option.id if option is not None else model
+        option = model_option(model, preset.name, config=config)
+        if preset.configured and preset.models and option is None:
+            raise ConfigError(
+                f"Model {model!r} is not available for provider {preset.name!r}. "
+                f"Available: {', '.join(item.id for item in preset.models)}."
+            )
+        config.model = option.id if option is not None else model.strip()
     config.api_key = None
+    try:
+        setattr(config, "_api_key_explicit", False)
+    except Exception:
+        pass
     return preset
 
 
-def model_option(model_id: str, provider: str | None = None) -> ModelOption | None:
+def model_option(
+    model_id: str, provider: str | None = None, *, config: "Config | None" = None
+) -> ModelOption | None:
     """Find a catalog model by ID, optionally restricted to one provider."""
-    providers = (provider,) if provider else tuple(PROVIDER_PRESETS)
-    for name in providers:
-        preset = PROVIDER_PRESETS.get(normalize_provider(name))
+    presets = effective_provider_presets(config)
+    names = (normalize_provider(provider),) if provider else tuple(presets)
+    for name in names:
+        preset = presets.get(name)
         if preset is None:
             continue
         for option in preset.models:
@@ -144,8 +408,8 @@ def model_option(model_id: str, provider: str | None = None) -> ModelOption | No
     return None
 
 
-def find_model_provider(model_id: str) -> str | None:
-    for provider, preset in PROVIDER_PRESETS.items():
+def find_model_provider(model_id: str, *, config: "Config | None" = None) -> str | None:
+    for provider, preset in effective_provider_presets(config).items():
         if any(option.id == model_id for option in preset.models):
             return provider
     return None
@@ -158,12 +422,14 @@ class Config:
     provider: str = DEFAULT_PROVIDER
     model: str = DEFAULT_MODEL
     base_url: str = DEFAULT_BASE_URL
+    # Extra OpenAI-compatible provider definitions from config. Credentials
+    # never belong here; reference an env var (``${VAR}``) or use auth.json.
+    providers: dict[str, ProviderPreset] = field(default_factory=dict)
 
-    # Credentials: explicit config ``api_key`` wins, then the environment
-    # variable, then workspace/user .env files. Prefer env or .env; the config
-    # field is a fallback and should not be committed.
+    # Legacy credential fallback. Prefer the environment variable or
+    # .pico/auth.json; inline values remain supported for compatibility.
     api_key_env: str = DEFAULT_API_KEY_ENV
-    api_key: str | None = None
+    api_key: str | None = field(default=None, repr=False)
 
     # Generation
     reasoning_effort: str | None = None
@@ -228,16 +494,59 @@ class Config:
         return key or None
 
     def public_dict(self) -> dict[str, Any]:
-        """Serializable view that never exposes the API key."""
+        """Serializable view that never exposes API keys or auth headers."""
         data: dict[str, Any] = {}
         for field_info in fields(self):
             value = getattr(self, field_info.name)
             if field_info.name == "api_key":
                 value = "***" if value else None
+            elif field_info.name == "providers":
+                raw_providers = getattr(self, "providers", {}) or {}
+                if isinstance(raw_providers, Mapping) and any(
+                    not isinstance(item, ProviderPreset) for item in raw_providers.values()
+                ):
+                    raw_providers = parse_provider_presets(raw_providers)
+                value = {
+                    name: _provider_public_dict(preset)
+                    for name, preset in raw_providers.items()
+                }
             elif isinstance(value, tuple):
                 value = list(value)
             data[field_info.name] = value
         return data
+
+
+def _provider_public_dict(preset: ProviderPreset) -> dict[str, Any]:
+    headers: dict[str, str] = {}
+    for name, value in preset.headers:
+        lowered = name.lower()
+        if lowered in {"authorization", "proxy-authorization", "x-api-key", "api-key"} or any(
+            marker in lowered for marker in ("token", "secret", "key", "auth")
+        ):
+            headers[name] = "***"
+        else:
+            headers[name] = value
+    return {
+        "name": preset.name,
+        "label": preset.label,
+        "baseUrl": preset.base_url,
+        "apiKeyEnv": preset.api_key_env,
+        "apiKey": "***" if preset.api_key else None,
+        "models": [
+            {
+                "id": option.id,
+                "label": option.label,
+                "contextWindow": option.context_window,
+                "maxOutputTokens": option.max_output_tokens,
+                "reasoning": option.reasoning,
+            }
+            for option in preset.models
+        ],
+        "defaultModel": preset.default_model,
+        "headers": headers,
+        "includeUsage": preset.include_usage,
+        "configured": preset.configured,
+    }
 
 
 _CONFIG_FIELDS = {field_info.name for field_info in fields(Config)}
@@ -421,9 +730,16 @@ def validate_config(config: Config) -> Config:
 
     if not isinstance(config.provider, str) or not config.provider.strip():
         fail("provider must be a non-empty string.")
+    if config.providers is None:
+        config.providers = {}
+    if not isinstance(config.providers, Mapping):
+        fail("providers must be a mapping of provider names to configuration objects.")
+    if any(not isinstance(value, ProviderPreset) for value in config.providers.values()):
+        config.providers = parse_provider_presets(config.providers)
     config.provider = normalize_provider(config.provider)
-    if config.provider not in SUPPORTED_PROVIDERS:
-        fail(f"Unsupported provider {config.provider!r}. Use one of: {', '.join(SUPPORTED_PROVIDERS)}.")
+    available = effective_provider_presets(config)
+    if config.provider not in available:
+        fail(f"Unsupported provider {config.provider!r}. Use one of: {', '.join(available)}.")
 
     if not isinstance(config.model, str) or not config.model.strip():
         fail("model must be a non-empty string.")
@@ -709,21 +1025,36 @@ def load_config(
             raise ConfigError(f"Unknown configuration override(s): {', '.join(unknown_overrides)}")
         merged.update({key: value for key, value in override_map.items() if value is not None})
 
+    raw_providers = merged.get("providers", {})
+    configured = parse_provider_presets(raw_providers)
+    merged["providers"] = configured
+    effective = dict(PROVIDER_PRESETS)
+    effective.update(configured)
+
     raw_provider = merged.get("provider", DEFAULT_PROVIDER)
     if not isinstance(raw_provider, str) or not raw_provider.strip():
         raise ConfigError("provider must be a non-empty string.")
     provider = normalize_provider(raw_provider)
-    preset = provider_preset(provider)
+    preset = effective.get(provider)
+    if preset is None:
+        raise ConfigError(
+            f"Unsupported provider {provider!r}. Use one of: {', '.join(effective)}."
+        )
     merged["provider"] = provider
     merged.setdefault("model", preset.default_model)
     merged.setdefault("base_url", preset.base_url)
-    merged.setdefault("api_key_env", preset.api_key_env)
+    if preset.api_key_env:
+        merged.setdefault("api_key_env", preset.api_key_env)
+    elif not merged.get("api_key_env"):
+        merged["api_key_env"] = _default_key_env(preset.name)
+    explicit_inline_key = isinstance(merged.get("api_key"), str) and bool(merged["api_key"].strip())
 
     try:
         config = Config(**merged)
     except TypeError as exc:
         raise ConfigError(str(exc)) from exc
     validate_config(config)
+    setattr(config, "_api_key_explicit", explicit_inline_key)
 
     if config.api_key is None:
         config.api_key = resolve_api_key(config, Path(workspace), env_map)

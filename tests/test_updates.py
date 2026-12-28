@@ -1392,6 +1392,11 @@ def make_uninstall_fixture(tmp_path: Path) -> dict[str, Any]:
     project_memory = workspace / ".pico" / "memory" / "memo.md"
     project_memory.parent.mkdir(parents=True)
     project_memory.write_text("project notes\n", encoding="utf-8")
+    project_auth = workspace / ".pico" / "auth.json"
+    project_auth.write_text(
+        '{"openrouter": {"type": "api_key", "key": "project-stored-key"}}\n',
+        encoding="utf-8",
+    )
     installation = detect_installation(
         app_root=installation.app_root,
         env={"PICO_INSTALL_ROOT": str(root)},
@@ -1414,6 +1419,7 @@ def make_uninstall_fixture(tmp_path: Path) -> dict[str, Any]:
         "memory": memory,
         "workspace": workspace,
         "project_memory": project_memory,
+        "project_auth": project_auth,
     }
 
 
@@ -1451,6 +1457,10 @@ def test_uninstall_removes_only_application_and_preserves_all_user_data(tmp_path
     assert fx["skills"].read_text(encoding="utf-8") == "# Custom\n"
     assert fx["memory"].read_text(encoding="utf-8") == "remember this\n"
     assert fx["project_memory"].read_text(encoding="utf-8") == "project notes\n"
+    assert (
+        fx["project_auth"].read_text(encoding="utf-8")
+        == '{"openrouter": {"type": "api_key", "key": "project-stored-key"}}\n'
+    )
     preserved = " ".join(result.preserved_paths)
     assert str(fx["home"] / ".config" / "pico") in preserved
     assert str(fx["home"] / ".pico") in preserved

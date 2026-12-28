@@ -55,6 +55,7 @@ from .hooks import (
     HookRegistry,
 )
 from ..providers.llm import LLMProvider
+from ..providers.runtime import ModelRuntime
 from ..workspace.memory import MemoryManager
 from ..permissions import PermissionManager
 from ..planner import Plan
@@ -950,9 +951,12 @@ class AgentSession:
         self.context.history[:] = canonical
         system_prompt = self.context.system_prompt(omitted_turns=0)
         declarations = self.session_manager.effective_tools()
-        request = self.provider_adapter.build_request(
-            canonical, system_prompt, declarations
-        )
+        if isinstance(self._provider, ModelRuntime):
+            request = self._provider.build_request(canonical, system_prompt, declarations)
+        else:
+            request = self.provider_adapter.build_request(
+                canonical, system_prompt, declarations
+            )
         messages = self._inject_external_context(request.messages)
         if self.compactor is not None:
             estimate = self.compactor.estimate(messages, request.tools)

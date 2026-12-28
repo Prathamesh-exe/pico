@@ -13,17 +13,17 @@ from prompt_toolkit.styles import Style
 
 from ..agent import Agent
 from ..config import (
-    PROVIDER_PRESETS,
     apply_provider_preset,
+    effective_provider_presets,
     find_model_provider,
     model_option,
     normalize_provider,
     provider_preset,
-    resolve_api_key,
 )
+from ..credentials import CredentialStoreError, resolve_config_credential
 from ..sessions.compaction import CompactionError
 from ..errors import ConfigError, LLMError, SkillError
-from ..providers.llm import create_provider
+from ..providers.runtime import ModelRuntime
 from ..workspace.memory import DurableMemoryError
 from ..sessions.manager import SessionError
 from ..workspace.skills import format_skill_invocation
@@ -70,11 +70,23 @@ def default_history_path() -> Path:
 
 
 def _run_turn(agent: Agent, ui: RichUI, text: str) -> None:
-    if agent.config.resolved_api_key() is None:
-        preset = provider_preset(agent.config.provider)
+    try:
+        credential = resolve_config_credential(agent.config, agent.workspace)
+    except CredentialStoreError as exc:
+        env_name = agent.config.api_key_env
+        ui.error(
+            f"Could not read stored credentials: {exc}",
+            hint=f"Fix or remove .pico/auth.json, or set {env_name}.",
+        )
+        return
+    if not credential.found:
+        preset = provider_preset(agent.config.provider, config=agent.config)
+        env_name = agent.config.api_key_env
         ui.warn(
             f"No API key for {preset.label} ({agent.config.provider}). "
-            "Use /apikey <key> to set it or /providers to switch."
+            f"{preset.label} API key is not configured. "
+            f"Set {env_name} or run `pico auth set {agent.config.provider}`; "
+            "use /apikey <key> to set it for this session or /providers to switch."
         )
         return
     try:
@@ -95,7 +107,7 @@ def _run_turn(agent: Agent, ui: RichUI, text: str) -> None:
 
 def _show_providers(agent: Agent, ui: RichUI) -> None:
     rows: list[tuple[str, str]] = []
-    for index, (name, preset) in enumerate(PROVIDER_PRESETS.items(), 1):
+    for index, (name, preset) in enumerate(effective_provider_presets(agent.config).items(), 1):
         current = "  ·  current" if name == agent.config.provider else ""
         rows.append(
             (
@@ -141,17 +153,18 @@ def _ask_choice(ui: RichUI, prompt: str, count: int) -> int | None:
 
 
 def _choose_provider(agent: Agent, ui: RichUI) -> None:
+    presets = effective_provider_presets(agent.config)
     index = _ask_choice(
         ui,
-        f"Choose provider [1-{len(PROVIDER_PRESETS)}, Enter to cancel]: ",
-        len(PROVIDER_PRESETS),
+        f"Choose provider [1-{len(presets)}, Enter to cancel]: ",
+        len(presets),
     )
     if index is not None:
         _switch_provider(agent, ui, str(index))
 
 
 def _choose_model(agent: Agent, ui: RichUI) -> None:
-    preset = provider_preset(agent.config.provider)
+    preset = provider_preset(agent.config.provider, config=agent.config)
     index = _ask_choice(
         ui,
         f"Choose model [1-{len(preset.models)}, Enter to cancel]: ",
@@ -163,7 +176,7 @@ def _choose_model(agent: Agent, ui: RichUI) -> None:
 
 def _show_models(agent: Agent, ui: RichUI, provider: str | None = None) -> None:
     try:
-        preset = provider_preset(provider or agent.config.provider)
+        preset = provider_preset(provider or agent.config.provider, config=agent.config)
     except ConfigError as exc:
         ui.warn(str(exc))
         return
@@ -192,8 +205,9 @@ def _switch_provider(
     if not raw:
         _show_providers(agent, ui)
         return None
+    presets = effective_provider_presets(agent.config)
     if raw.isdigit():
-        names = list(PROVIDER_PRESETS)
+        names = list(presets)
         index = int(raw)
         if not 1 <= index <= len(names):
             ui.warn(f"Unknown provider number {raw}. Use /providers to see options.")
@@ -201,16 +215,15 @@ def _switch_provider(
         name = names[index - 1]
     else:
         name = normalize_provider(raw)
-    if name not in PROVIDER_PRESETS:
+    if name not in presets:
         ui.warn(
             f"Unknown provider {selection!r}. Use /providers to see options: "
-            f"{', '.join(PROVIDER_PRESETS)}."
+            f"{', '.join(presets)}."
         )
         return None
-    preset = apply_provider_preset(agent.config, name, model=model)
-    agent.config.api_key = resolve_api_key(agent.config, agent.workspace)
     try:
-        new_provider = create_provider(agent.config)
+        preset = apply_provider_preset(agent.config, name, model=model)
+        new_provider = ModelRuntime(agent.config, agent.workspace)
     except ConfigError as exc:
         ui.warn(str(exc))
         return None
@@ -224,17 +237,27 @@ def _switch_provider(
         f"Provider set to {preset.name} ({preset.label}). Model: {agent.config.model}."
     )
     agent.mark_session_state_dirty()
-    if agent.config.resolved_api_key() is None:
+    try:
+        credential = resolve_config_credential(agent.config, agent.workspace)
+        missing = not credential.found
+        credential_error = None
+    except CredentialStoreError as exc:
+        missing = False
+        credential_error = str(exc)
+    if credential_error is not None:
+        ui.warn(f"Could not read stored credentials: {credential_error}")
+    elif missing:
         ui.warn(
             f"No API key for {preset.label} ({preset.name}). "
-            "Use /apikey <key> to set it for this session."
+            f"Set {agent.config.api_key_env} or run `pico auth set {preset.name}`; "
+            "use /apikey <key> to set it for this session."
         )
     return preset.name
 
 
 def _select_model(agent: Agent, ui: RichUI, selector: str) -> None:
     value = selector.strip()
-    preset = provider_preset(agent.config.provider)
+    preset = provider_preset(agent.config.provider, config=agent.config)
     option = None
     if value.isdigit():
         index = int(value)
@@ -247,9 +270,9 @@ def _select_model(agent: Agent, ui: RichUI, selector: str) -> None:
             )
             return
     else:
-        option = model_option(value, preset.name)
+        option = model_option(value, preset.name, config=agent.config)
         if option is None:
-            other_provider = find_model_provider(value)
+            other_provider = find_model_provider(value, config=agent.config)
             if other_provider is not None:
                 _switch_provider(agent, ui, other_provider, model=value)
                 return
@@ -570,14 +593,24 @@ def _handle_command(
 
     if command in {"/apikey", "/key"}:
         if not argument:
-            preset = provider_preset(agent.config.provider)
-            status = "set" if agent.config.resolved_api_key() else "not set"
+            preset = provider_preset(agent.config.provider, config=agent.config)
+            try:
+                credential = resolve_config_credential(agent.config, agent.workspace)
+                status = (
+                    f"set ({credential.source})" if credential.found else "not set"
+                )
+            except CredentialStoreError as exc:
+                status = f"error ({exc})"
             ui.info(
-                f"API key for {preset.name} ({preset.label}): {status}  ·  "
-                f"env: {agent.config.api_key_env}  ·  endpoint: {agent.config.base_url}"
+                f"API key for {preset.name} ({preset.label}): {status}  \u00b7  "
+                f"env: {agent.config.api_key_env}  \u00b7  endpoint: {agent.config.base_url}"
             )
         elif argument.strip().lower() in {"clear", "unset", "none"}:
             agent.config.api_key = None
+            try:
+                setattr(agent.config, "_api_key_explicit", False)
+            except Exception:
+                pass
             ui.info(f"API key cleared for {agent.config.provider}.")
         else:
             value = argument.strip()
@@ -587,6 +620,10 @@ def _handle_command(
                 ui.warn("API key cannot be empty. Use /apikey <key> or /apikey clear.")
             else:
                 agent.config.api_key = value
+                try:
+                    setattr(agent.config, "_api_key_explicit", True)
+                except Exception:
+                    pass
                 ui.info(
                     f"API key updated for {agent.config.provider} "
                     "(session only, not saved to disk)."
@@ -601,7 +638,7 @@ def _handle_command(
         tokens = argument.split()
         first = tokens[0]
         provider_name = normalize_provider(first)
-        if not first.isdigit() and provider_name in PROVIDER_PRESETS:
+        if not first.isdigit() and provider_name in effective_provider_presets(agent.config):
             _switch_provider(agent, ui, provider_name)
             if len(tokens) > 1:
                 _select_model(agent, ui, tokens[1])
@@ -648,7 +685,14 @@ def _handle_command(
 
     if command == "/status":
         grants = ", ".join(sorted(agent.permissions.session_allowed)) or "none"
-        api_key_status = "set" if agent.config.resolved_api_key() else "missing"
+        try:
+            api_key_status = (
+                "set"
+                if resolve_config_credential(agent.config, agent.workspace).found
+                else "missing"
+            )
+        except CredentialStoreError:
+            api_key_status = "error"
         rows = [
             ("model", agent.config.model),
             ("provider", agent.config.provider),

@@ -8,6 +8,7 @@ repository root, or ``uv run pico`` during development.
 from __future__ import annotations
 
 import argparse
+import getpass
 import os
 import sys
 from pathlib import Path
@@ -21,9 +22,25 @@ from rich.text import Text
 from pico_core import __version__
 from pico_core.agent import Agent
 from pico_core.workspace.codebase import CodebaseInfo, scan_workspace
-from pico_core.config import PROVIDER_PRESETS, Config, load_config, provider_preset
+from pico_core.config import (
+    PROVIDER_PRESETS,
+    Config,
+    effective_provider_presets,
+    load_config,
+    normalize_provider,
+    provider_preset,
+)
+from pico_core.credentials import (
+    CredentialStoreError,
+    ResolvedCredential,
+    remove_provider_key,
+    resolve_config_credential,
+    resolve_provider_credential,
+    store_provider_key,
+    stored_provider_names,
+)
 from pico_core.errors import ConfigError, LLMError
-from pico_core.providers.llm import create_provider
+from pico_core.providers.runtime import ModelRuntime
 from pico_core.permissions import InteractiveApprover, PermissionManager
 from pico_core.tui.repl import run_repl
 from pico_core.repository_intelligence import RepositoryIntelligenceManager
@@ -44,6 +61,21 @@ from pico_core.updates import (
 )
 
 PROVIDER_LABELS = {name: preset.label for name, preset in PROVIDER_PRESETS.items()}
+_STDLIB_GETPASS = getpass.getpass
+
+
+def _prompt_secret(prompt: str) -> str:
+    """Read a secret with hidden terminal input; support non-TTY pipes/tests."""
+    original = _STDLIB_GETPASS
+    if getpass.getpass is not original:
+        return getpass.getpass(prompt)
+    is_tty = bool(getattr(sys.stdin, "isatty", lambda: False)())
+    if is_tty:
+        return getpass.getpass(prompt)
+    line = sys.stdin.readline() if sys.stdin is not None else ""
+    if line == "":
+        raise EOFError
+    return line.rstrip("\r\n")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -55,7 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
         ),
         epilog=(
             "Management commands: pico update | pico update check | "
-            "pico uninstall [--purge]"
+            "pico uninstall [--purge] | pico auth set|list|remove|status ..."
         ),
     )
     parser.add_argument(
@@ -115,6 +147,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Validate configuration and credentials, print the resolved setup, then exit.",
     )
     parser.add_argument("--version", action="version", version=f"pico {__version__}")
+    parser.add_argument("--api-key", "--apikey", "--key", dest="api_key_arg", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--purge", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
     return parser
@@ -263,17 +296,271 @@ def _pretty_path(path: Path) -> str:
     return "~" if rel.as_posix() == "." else f"~/{rel.as_posix()}"
 
 
+_AUTH_USAGE = (
+    "Usage: pico auth set <provider> | pico auth list | "
+    "pico auth remove <provider> | pico auth status [provider]"
+)
+
+
+def _credential_source_label(source: str) -> str:
+    return {
+        "env": "environment",
+        "dotenv": ".env",
+        "auth_file": ".pico/auth.json",
+        "explicit_config": "inline config",
+        "config": "inline config",
+    }.get(source, source)
+
+
+def _credential_summary(config: Config, workspace: Path) -> str:
+    try:
+        credential = resolve_config_credential(config, workspace)
+    except CredentialStoreError as exc:
+        return f"credentials error: {exc}"
+    if credential.found:
+        return f"{config.api_key_env} is set ({_credential_source_label(credential.source)})"
+    return f"{config.api_key_env} is missing"
+
+
+def _auth_ui():
+    return RichUI(show_reasoning=False)
+
+
+def _auth_provider_name(raw: str, ui: RichUI) -> str | None:
+    name = normalize_provider(raw)
+    if not name or name == "telemetry":
+        ui.warn("Provider name must be a non-empty provider name (not 'telemetry').")
+        return None
+    return name
+
+
+def _run_auth_command(args: argparse.Namespace, tokens: list[str]) -> int:
+    """Handle ``pico auth ...`` without touching config/provider requests."""
+    ui = _auth_ui()
+    if not tokens:
+        ui.warn(_AUTH_USAGE)
+        return 2
+    subcommand = tokens[0].lower()
+    rest = tokens[1:]
+    if subcommand in {"-h", "--help", "help"}:
+        ui.info(_AUTH_USAGE)
+        return 0
+    if subcommand not in {"set", "list", "remove", "status"}:
+        ui.warn(_AUTH_USAGE)
+        return 2
+    try:
+        workspace = _resolve_workspace(args.cwd)
+    except ConfigError as exc:
+        ui.error(str(exc))
+        return 2
+
+    if subcommand == "set":
+        if len(rest) != 1:
+            ui.warn("Usage: pico auth set <provider>")
+            return 2
+        provider = _auth_provider_name(rest[0], ui)
+        if provider is None:
+            return 2
+        try:
+            label = provider_preset(provider).label
+        except ConfigError:
+            label = provider
+        try:
+            key = _prompt_secret(f"API key for {label} ({provider}): ")
+        except (KeyboardInterrupt, EOFError):
+            ui.warn("Cancelled.")
+            return 130
+        if not isinstance(key, str) or not key.strip():
+            ui.warn("API key cannot be empty.")
+            return 2
+        try:
+            stored = store_provider_key(workspace, provider, key)
+        except CredentialStoreError as exc:
+            ui.error(f"Could not save credential: {exc}")
+            return 1
+        finally:
+            key = ""
+        ui.info(f"Saved credential for {stored} in .pico/auth.json.")
+        return 0
+
+    if subcommand == "remove":
+        if len(rest) != 1:
+            ui.warn("Usage: pico auth remove <provider>")
+            return 2
+        provider = _auth_provider_name(rest[0], ui)
+        if provider is None:
+            return 2
+        try:
+            removed = remove_provider_key(workspace, provider)
+        except CredentialStoreError as exc:
+            ui.error(f"Could not remove credential: {exc}")
+            return 1
+        if removed:
+            ui.info(f"Removed stored credential for {provider}.")
+        else:
+            ui.info(f"No stored credential for {provider}.")
+        return 0
+
+    if subcommand == "list":
+        if rest:
+            ui.warn("Usage: pico auth list")
+            return 2
+        try:
+            stored_names = stored_provider_names(workspace)
+        except CredentialStoreError as exc:
+            ui.error(f"Could not read stored credentials: {exc}")
+            return 1
+        config: Config | None = None
+        try:
+            config = load_config(
+                workspace,
+                explicit_path=args.config,
+                overrides=_cli_overrides(args),
+            )
+        except ConfigError:
+            config = None
+        presets = effective_provider_presets(config) if config is not None else dict(PROVIDER_PRESETS)
+        names: set[str] = {normalize_provider(name) for name in stored_names}
+        if (
+            config is not None
+            and getattr(config, "_api_key_explicit", False)
+            and isinstance(config.api_key, str)
+            and config.api_key.strip()
+        ):
+            names.add(normalize_provider(config.provider))
+        for name, preset in presets.items():
+            if name in names:
+                continue
+            if preset.api_key_env and os.environ.get(preset.api_key_env, "").strip():
+                names.add(name)
+                continue
+            if isinstance(preset.api_key, str) and preset.api_key.strip():
+                names.add(name)
+                continue
+            try:
+                probe = resolve_provider_credential(
+                    provider=name,
+                    provider_label=preset.label,
+                    api_key_env=preset.api_key_env,
+                    workspace=workspace,
+                    env=os.environ,
+                )
+            except CredentialStoreError:
+                probe = None
+            if probe is not None and probe.found:
+                names.add(name)
+        if not names:
+            ui.info("No provider credentials configured.")
+            return 0
+        stored_lookup = {normalize_provider(name) for name in stored_names}
+        for name in sorted(names):
+            preset = presets.get(name)
+            label = preset.label if preset is not None else name
+            env_name = preset.api_key_env if preset is not None else ""
+            try:
+                if (
+                    config is not None
+                    and normalize_provider(config.provider) == name
+                    and getattr(config, "_api_key_explicit", False)
+                    and isinstance(config.api_key, str)
+                    and config.api_key.strip()
+                ):
+                    credential = ResolvedCredential(config.api_key.strip(), "explicit_config")
+                elif preset is not None and isinstance(preset.api_key, str) and preset.api_key.strip():
+                    credential = ResolvedCredential(preset.api_key.strip(), "explicit_config")
+                else:
+                    credential = resolve_provider_credential(
+                        provider=name,
+                        provider_label=label,
+                        api_key_env=env_name,
+                        workspace=workspace,
+                        env=os.environ,
+                    )
+            except CredentialStoreError as exc:
+                ui.warn(f"{name} ({label}): error ({exc})")
+                continue
+            if credential.found:
+                detail = _credential_source_label(credential.source)
+                if name in stored_lookup and credential.source != "auth_file":
+                    detail += "; stored fallback present"
+                ui.info(f"{name} ({label}): configured ({detail})")
+            else:
+                ui.info(f"{name} ({label}): not configured")
+        return 0
+
+    # status
+    if len(rest) > 1:
+        ui.warn("Usage: pico auth status [provider]")
+        return 2
+    config = None
+    try:
+        config = load_config(
+            workspace,
+            explicit_path=args.config,
+            overrides=_cli_overrides(args),
+        )
+    except ConfigError as exc:
+        if not rest:
+            ui.error(str(exc))
+            return 2
+    provider = normalize_provider(rest[0]) if rest else config.provider  # type: ignore[union-attr]
+    try:
+        preset = provider_preset(provider, config=config)
+    except ConfigError as exc:
+        ui.error(str(exc))
+        return 2
+    env_name = preset.api_key_env
+    explicit = False
+    inline_key = None
+    if config is not None and normalize_provider(config.provider) == provider:
+        env_name = config.api_key_env or preset.api_key_env
+        explicit = bool(getattr(config, "_api_key_explicit", config.api_key is not None if config.api_key else False))
+        if explicit:
+            inline_key = config.api_key
+    if inline_key is None and isinstance(preset.api_key, str) and preset.api_key.strip():
+        credential = ResolvedCredential(preset.api_key.strip(), "explicit_config")
+    else:
+        try:
+            credential = resolve_provider_credential(
+                provider=provider,
+                provider_label=preset.label,
+                api_key_env=env_name,
+                workspace=workspace,
+                config_api_key=inline_key,
+                explicit_config_key=explicit,
+                env=os.environ,
+            )
+        except CredentialStoreError as exc:
+            ui.error(f"Could not read stored credentials: {exc}")
+            return 1
+    if credential.found:
+        ui.info(
+            f"{preset.label} ({provider}) credential is configured "
+            f"({_credential_source_label(credential.source)})."
+        )
+        return 0
+    env_hint = env_name or "the provider environment variable"
+    ui.warn(
+        f"{preset.label} API key is not configured.\n\n"
+        f"Set {env_hint} or run:\npico auth set {provider}"
+    )
+    return 1
+
+
 def _missing_key_notice(config: Config) -> str:
-    preset = provider_preset(config.provider)
+    preset = provider_preset(config.provider, config=config)
+    env_name = config.api_key_env or preset.api_key_env
     return (
-        f"No API key for {preset.label} ({config.provider}). "
-        f"Set {config.api_key_env} in .env/environment or switch with --provider."
+        f"No API key for {preset.label} ({config.provider}).\n"
+        f"{preset.label} API key is not configured.\n\n"
+        f"Set {env_name} or run:\npico auth set {config.provider}"
     )
 
 
-def _print_model_options() -> None:
+def _print_model_options(config: Config | None = None) -> None:
     console = Console(highlight=False)
-    for name, preset in PROVIDER_PRESETS.items():
+    presets = effective_provider_presets(config) if config is not None else PROVIDER_PRESETS
+    for name, preset in presets.items():
         console.print()
         console.print(
             Text.assemble(
@@ -319,7 +606,10 @@ def _print_banner(
     effort = config.reasoning_effort or "default"
     if not ui.show_reasoning:
         effort = f"{effort} (hidden)"
-    provider_label = PROVIDER_LABELS.get(config.provider, config.provider)
+    try:
+        provider_label = provider_preset(config.provider, config=config).label
+    except ConfigError:
+        provider_label = PROVIDER_LABELS.get(config.provider, config.provider)
     model_value = f"{config.model}  ({provider_label})"
     rows = [
         ("model", model_value),
@@ -346,7 +636,7 @@ def _print_check(
     plan_mode: bool,
     telemetry: Telemetry | None = None,
 ) -> None:
-    key_status = f"{config.api_key_env} is set" if config.resolved_api_key() else f"{config.api_key_env} is missing"
+    key_status = _credential_summary(config, workspace)
     rows: list[tuple[str, str]] = [
         ("model", f"{config.model} ({config.provider})"),
         ("base_url", config.base_url),
@@ -380,8 +670,28 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if getattr(args, "api_key_arg", None) is not None:
+        _auth_ui().warn(
+            "API keys are not accepted as command-line arguments. "
+            "Use `pico auth set <provider>` (hidden prompt) or set the provider "
+            "API key environment variable."
+        )
+        return 2
+
+    if args.prompt and str(args.prompt[0]).lower() == "auth":
+        return _run_auth_command(args, [str(item) for item in args.prompt[1:]])
+
     if args.list_models:
-        _print_model_options()
+        config = None
+        try:
+            config = load_config(
+                _resolve_workspace(args.cwd),
+                explicit_path=args.config,
+                overrides=_cli_overrides(args),
+            )
+        except Exception:
+            config = None
+        _print_model_options(config)
         return 0
     if not args.check:
         management = _management_command(args)
@@ -415,9 +725,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     prompt_text = " ".join(args.prompt).strip()
-    if prompt_text and config.resolved_api_key() is None:
-        ui.warn(_missing_key_notice(config))
-        return 2
+    if prompt_text:
+        try:
+            credential = resolve_config_credential(config, workspace)
+        except CredentialStoreError as exc:
+            env_name = config.api_key_env
+            ui.error(
+                f"Could not read stored credentials: {exc}",
+                hint=f"Fix or remove .pico/auth.json, or set {env_name}.",
+            )
+            return 2
+        selected_preset = provider_preset(config.provider, config=config)
+        if not credential.found and selected_preset.requires_api_key:
+            ui.warn(_missing_key_notice(config))
+            return 2
     if not prompt_text and not sys.stdin.isatty():
         _startup_error(
             "No prompt was provided and stdin is not an interactive terminal.",
@@ -431,7 +752,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         approver = InteractiveApprover(ui)
         permissions = PermissionManager(config.approval, approver)
-        provider = create_provider(config)
+        provider = ModelRuntime(config, workspace)
         session_manager = SessionManager.create(
             workspace,
             metadata={

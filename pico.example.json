@@ -2,6 +2,7 @@
   "provider": "opencode-go",
   "model": "deepseek-v4.1-flash",
   "base_url": "https://opencode.ai/inference/go/openai/v1",
+  "providers": {},
   "api_key_env": "OPENCODE_API_KEY",
   "reasoning_effort": null,
   "max_tokens": 16384,
