@@ -35,5 +35,11 @@
   "updates_channel": "stable",
   "updates_check_on_startup": true,
   "updates_check_interval_hours": 24,
-  "updates_notify_on_new_release": true
+  "updates_notify_on_new_release": true,
+  "telemetry_enabled": true,
+  "telemetry_provider": "langfuse",
+  "telemetry_environment": "development",
+  "telemetry_capture_input": true,
+  "telemetry_capture_output": true,
+  "telemetry_flush_at_exit": true
 }

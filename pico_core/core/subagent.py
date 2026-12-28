@@ -17,6 +17,11 @@ from .hooks import BeforeToolCallResult, BeforeTurnResult
 from ..providers.llm import LLMProvider
 from ..permissions import DenyApprover, PermissionManager
 from ..planner import Plan
+from ..telemetry import (
+    copy_telemetry_context,
+    get_telemetry,
+    run_in_telemetry_context,
+)
 from ..tools.base import ToolContext, ToolRegistry
 from ..tools.files import FIND_FILES_TOOL, LIST_DIR_TOOL, READ_FILE_TOOL, SEARCH_FILES_TOOL
 from ..tui.ui import NullUI
@@ -127,6 +132,54 @@ class SubagentManager:
         )
 
     def _run_one(self, task: SubagentTask, cancel_event: threading.Event) -> SubagentResult:
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._run_one_inner(task, cancel_event)
+        metadata = {
+            "task_id": task.id,
+            "title": task.title,
+            "max_steps": task.max_steps,
+            "provider": getattr(self.config, "provider", None),
+            "model": getattr(self.config, "model", None),
+            "tool_catalog": self.tools.names(),
+            "tools": list(self.tools.names()),
+        }
+        for key, value in task.metadata.items():
+            if isinstance(key, str):
+                metadata[f"task_{key}"] = value
+        with telemetry.observation(
+            "discovery.subagent",
+            as_type="agent",
+            input={"task_id": task.id, "title": task.title, "prompt": task.prompt},
+            metadata=metadata,
+        ) as observation:
+            result = self._run_one_inner(task, cancel_event)
+            output = result.to_dict()
+            level = "WARNING" if result.cancelled else ("ERROR" if not result.ok else None)
+            observation.update(
+                output=output,
+                metadata={
+                    "ok": result.ok,
+                    "error": result.error,
+                    "cancelled": result.cancelled,
+                    "steps": result.steps,
+                    "tool_calls": result.tool_calls,
+                    "files_read": len(result.files_read),
+                    "prompt_tokens": result.prompt_tokens,
+                    "completion_tokens": result.completion_tokens,
+                    "elapsed_ms": round(result.elapsed_seconds * 1000, 2),
+                },
+                level=level,
+                status_message=(result.error or None) if not result.ok else None,
+                usage_details={
+                    "input": result.prompt_tokens,
+                    "output": result.completion_tokens,
+                    "total": result.prompt_tokens + result.completion_tokens,
+                },
+            )
+            return result
+
+    def _run_one_inner(self, task: SubagentTask, cancel_event: threading.Event) -> SubagentResult:
         started = time.monotonic()
         if cancel_event.is_set():
             return SubagentResult(task_id=task.id, ok=False, error="cancelled", cancelled=True)
@@ -265,8 +318,17 @@ class SubagentManager:
         futures: dict[Future[SubagentResult], SubagentTask] = {}
         executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="pico-subagent")
         try:
-            for task in task_list:
-                futures[executor.submit(self._run_one, task, cancel_event)] = task
+            contexts = [copy_telemetry_context() for _ in task_list]
+            for task, context in zip(task_list, contexts):
+                futures[
+                    executor.submit(
+                        run_in_telemetry_context,
+                        context,
+                        self._run_one,
+                        task,
+                        cancel_event,
+                    )
+                ] = task
             for future in as_completed(futures):
                 task = futures[future]
                 try:

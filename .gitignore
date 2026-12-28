@@ -12,6 +12,7 @@ build/
 
 # Local state and secrets
 .pico/
+.pico/auth.json
 .env
 .env.*
 !.env.example

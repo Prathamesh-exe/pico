@@ -12,6 +12,7 @@ from typing import Any, Mapping, Sequence
 from ..config import Config
 from ..providers.llm import LLMProvider
 from ..core.subagent import SubagentManager, SubagentResult, SubagentTask
+from ..telemetry import get_telemetry
 from .documentation_generator import DocumentationGenerator
 from .freshness_detector import FreshnessReport
 from .index_manager import RepositoryIndexManager
@@ -349,6 +350,72 @@ class RepositoryMapper:
             )[:MAX_MODULE_REFERENCES]
 
     def _explore(
+        self,
+        modules: Sequence[ModuleRecord],
+        *,
+        module_files: Mapping[str, Sequence[str]],
+        valid_module_ids: set[str],
+        use_agents: bool,
+    ) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, int]]:
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._explore_inner(
+                modules,
+                module_files=module_files,
+                valid_module_ids=valid_module_ids,
+                use_agents=use_agents,
+            )
+        module_ids = [module.id for module in modules]
+        with telemetry.observation(
+            "discovery.repository",
+            as_type="span",
+            input={
+                "modules": module_ids,
+                "module_count": len(module_ids),
+                "use_agents": bool(use_agents),
+            },
+            metadata={
+                "provider": getattr(self.config, "provider", None),
+                "model": getattr(self.config, "model", None),
+                "use_agents": bool(use_agents),
+                "agents_available": bool(use_agents and self.provider is not None),
+                "tool_catalog": [
+                    "read_file",
+                    "list_dir",
+                    "search_files",
+                    "find_files",
+                ],
+                "file_counts": {
+                    module_id: len(module_files.get(module_id, ()))
+                    for module_id in module_ids
+                },
+            },
+        ) as observation:
+            findings, warnings, metrics = self._explore_inner(
+                modules,
+                module_files=module_files,
+                valid_module_ids=valid_module_ids,
+                use_agents=use_agents,
+            )
+            observation.update(
+                output={
+                    "modules": list(findings.keys()),
+                    "warnings": warnings,
+                    "metrics": metrics,
+                },
+                metadata={
+                    "result_modules": len(findings),
+                    "warnings": len(warnings),
+                    "llm_calls": metrics.get("llm_calls", 0),
+                    "files_read": metrics.get("files_read", 0),
+                    "tool_calls": metrics.get("tool_calls", 0),
+                },
+                level="WARNING" if warnings else None,
+                status_message=(warnings[0] if warnings else None),
+            )
+            return findings, warnings, metrics
+
+    def _explore_inner(
         self,
         modules: Sequence[ModuleRecord],
         *,

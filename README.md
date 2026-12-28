@@ -22,6 +22,7 @@ Provider presets, model IDs, endpoints, and API keys are configuration, so the s
 - Optional repository map under `.pico/`, Markdown skills, and durable project notes in `.pico/memory/`.
 - Per-user installation, background update checks, self-update, and clean uninstall.
 - API keys stay in env/config and are stripped from shell commands the agent runs.
+- Optional Langfuse tracing for requests, model generations, tools, subagents, sessions, and compaction.
 
 ## Install
 
@@ -134,5 +135,6 @@ Settings layer as: defaults → `~/.config/pico/config.json` → `<workspace>/.p
 | `memory_enabled` | `true` |
 | `updates_enabled` | `true` |
 | `updates_channel` | `stable` |
+| `telemetry_enabled` | `true` (Langfuse via `.pico/auth.json`) |
 
-See `pico.example.json` for every setting with defaults. API keys are never written to project files; use env vars or `.env`.
+See `pico.example.json` for every setting with defaults. API keys are never written to project files; use env vars or `.env`. Telemetry credentials belong in `.pico/auth.json` (gitignored) or environment; disable tracing with `telemetry_enabled: false`.

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Callable, Mapping
 from urllib.parse import urlparse
@@ -194,6 +194,14 @@ class Config:
     repository_intelligence_context_tokens: int = 1600
     repository_intelligence_use_agents: bool = True
 
+    # End-to-end telemetry (Langfuse credentials live in .pico/auth.json)
+    telemetry_enabled: bool = True
+    telemetry_provider: str = "langfuse"
+    telemetry_environment: str = "development"
+    telemetry_capture_input: bool = True
+    telemetry_capture_output: bool = True
+    telemetry_flush_at_exit: bool = True
+
     # Markdown skills (discovered from .pico/skills and ~/.pico/skills)
     skills_enabled: bool = True
     extra_skill_dirs: tuple[str, ...] = ()
@@ -330,6 +338,12 @@ _ENV_SPECS: tuple[tuple[str, str, Callable[[str, str], Any]], ...] = (
     ("PICO_UPDATES_CHECK_ON_STARTUP", "updates_check_on_startup", _parse_bool),
     ("PICO_UPDATES_CHECK_INTERVAL_HOURS", "updates_check_interval_hours", _parse_int),
     ("PICO_UPDATES_NOTIFY_ON_NEW_RELEASE", "updates_notify_on_new_release", _parse_bool),
+    ("PICO_TELEMETRY_ENABLED", "telemetry_enabled", _parse_bool),
+    ("PICO_TELEMETRY_PROVIDER", "telemetry_provider", _parse_text),
+    ("PICO_TELEMETRY_ENVIRONMENT", "telemetry_environment", _parse_text),
+    ("PICO_TELEMETRY_CAPTURE_INPUT", "telemetry_capture_input", _parse_bool),
+    ("PICO_TELEMETRY_CAPTURE_OUTPUT", "telemetry_capture_output", _parse_bool),
+    ("PICO_TELEMETRY_FLUSH_AT_EXIT", "telemetry_flush_at_exit", _parse_bool),
 )
 
 
@@ -339,6 +353,36 @@ def _env_overrides(env: Mapping[str, str]) -> dict[str, Any]:
         if env_name in env and env[env_name] != "":
             overrides[field_name] = parser(env_name, env[env_name])
     return overrides
+
+
+_TELEMETRY_BLOCK_ALIASES = {
+    "enabled": "telemetry_enabled",
+    "provider": "telemetry_provider",
+    "environment": "telemetry_environment",
+    "capture_input": "telemetry_capture_input",
+    "captureInput": "telemetry_capture_input",
+    "capture_output": "telemetry_capture_output",
+    "captureOutput": "telemetry_capture_output",
+    "flush_at_exit": "telemetry_flush_at_exit",
+    "flushAtExit": "telemetry_flush_at_exit",
+}
+
+
+def _normalize_telemetry_block(data: dict[str, Any], source: str) -> dict[str, Any]:
+    if "telemetry" not in data:
+        return data
+    normalized = dict(data)
+    raw = normalized.pop("telemetry")
+    if not isinstance(raw, dict):
+        raise ConfigError(f"telemetry in {source} must be an object.")
+    unknown = sorted(set(raw) - set(_TELEMETRY_BLOCK_ALIASES))
+    if unknown:
+        raise ConfigError(f"Unknown telemetry setting(s) in {source}: {', '.join(unknown)}")
+    for key, value in raw.items():
+        target = _TELEMETRY_BLOCK_ALIASES[key]
+        if target not in normalized:
+            normalized[target] = value
+    return normalized
 
 
 def _merge_file(target: dict[str, Any], path: Path, *, required: bool) -> None:
@@ -362,6 +406,7 @@ def _merge_file(target: dict[str, Any], path: Path, *, required: bool) -> None:
         ) from exc
     if not isinstance(data, dict):
         raise ConfigError(f"Config file {path} must contain a JSON object.")
+    data = _normalize_telemetry_block(data, str(path))
     unknown = sorted(set(data) - _CONFIG_FIELDS)
     if unknown:
         raise ConfigError(f"Unknown config key(s) in {path}: {', '.join(unknown)}")
@@ -537,6 +582,23 @@ def validate_config(config: Config) -> Config:
     ):
         fail("updates_check_interval_hours must be an integer between 1 and 720.")
 
+    for field_name in (
+        "telemetry_enabled",
+        "telemetry_capture_input",
+        "telemetry_capture_output",
+        "telemetry_flush_at_exit",
+    ):
+        if not isinstance(getattr(config, field_name), bool):
+            fail(f"{field_name} must be true or false.")
+    if not isinstance(config.telemetry_provider, str) or not config.telemetry_provider.strip():
+        fail("telemetry_provider must be a non-empty string.")
+    config.telemetry_provider = config.telemetry_provider.strip().lower()
+    if config.telemetry_provider != "langfuse":
+        fail("telemetry_provider must be 'langfuse'.")
+    if not isinstance(config.telemetry_environment, str) or not config.telemetry_environment.strip():
+        fail("telemetry_environment must be a non-empty string.")
+    config.telemetry_environment = config.telemetry_environment.strip()
+
     return config
 
 
@@ -639,10 +701,13 @@ def load_config(
 
     merged.update(_env_overrides(env_map))
     if overrides:
-        unknown_overrides = sorted(set(overrides) - _CONFIG_FIELDS)
+        override_map = dict(overrides)
+        if "telemetry" in override_map:
+            override_map = _normalize_telemetry_block(override_map, "overrides")
+        unknown_overrides = sorted(set(override_map) - _CONFIG_FIELDS)
         if unknown_overrides:
             raise ConfigError(f"Unknown configuration override(s): {', '.join(unknown_overrides)}")
-        merged.update({key: value for key, value in overrides.items() if value is not None})
+        merged.update({key: value for key, value in override_map.items() if value is not None})
 
     raw_provider = merged.get("provider", DEFAULT_PROVIDER)
     if not isinstance(raw_provider, str) or not raw_provider.strip():

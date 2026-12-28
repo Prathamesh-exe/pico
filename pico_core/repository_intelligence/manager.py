@@ -11,6 +11,7 @@ from typing import Any, Mapping, Sequence
 from ..config import Config
 from ..providers.llm import LLMProvider
 from ..core.subagent import SubagentManager
+from ..telemetry import get_telemetry
 from .documentation_generator import DocumentationGenerator
 from .freshness_detector import FreshnessDetector
 from .index_manager import RepositoryIndexManager
@@ -174,6 +175,45 @@ class RepositoryIntelligenceManager:
         allow_auto_init: bool = True,
     ) -> StartupStatus:
         """Load small router/index files, check cheap freshness, never call an LLM."""
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._startup_inner(
+                existing_files=existing_files, allow_auto_init=allow_auto_init
+            )
+        with telemetry.observation(
+            "repository.startup",
+            as_type="span",
+            metadata={
+                "workspace": str(self.workspace),
+                "enabled": bool(self.enabled),
+                "allow_auto_init": bool(allow_auto_init),
+                "existing_files": len(existing_files or ()),
+            },
+        ) as observation:
+            status = self._startup_inner(
+                existing_files=existing_files, allow_auto_init=allow_auto_init
+            )
+            observation.update(
+                output=status.to_dict(),
+                metadata={
+                    "available": status.available,
+                    "initialized": status.initialized,
+                    "auto_initialized": status.auto_initialized,
+                    "modules_count": status.modules_count,
+                    "files_count": status.files_count,
+                    "stale_modules": len(status.stale_modules),
+                    "needs_remap": status.needs_remap,
+                },
+                level="WARNING" if status.warnings else None,
+            )
+            return status
+
+    def _startup_inner(
+        self,
+        *,
+        existing_files: Sequence[str] | None = None,
+        allow_auto_init: bool = True,
+    ) -> StartupStatus:
         started = time.monotonic()
         self.started = True
         warnings: list[str] = []
@@ -317,6 +357,32 @@ class RepositoryIntelligenceManager:
 
     def map(self) -> MappingResult:
         """Generate or fully regenerate the repository map."""
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._map_inner()
+        with telemetry.observation(
+            "repository.map",
+            as_type="span",
+            metadata={"workspace": str(self.workspace), "enabled": bool(self.enabled)},
+        ) as observation:
+            result = self._map_inner()
+            observation.update(
+                output=result.to_dict(),
+                metadata={
+                    "ok": result.ok,
+                    "action": result.action,
+                    "modules": len(result.modules),
+                    "llm_calls": result.llm_calls,
+                    "files_scanned": result.files_scanned,
+                    "tool_calls": result.tool_calls,
+                    "warnings": len(result.warnings),
+                },
+                level=None if result.ok else "ERROR",
+                status_message=None if result.ok else (result.warnings[0] if result.warnings else result.action),
+            )
+            return result
+
+    def _map_inner(self) -> MappingResult:
         if not self.enabled:
             return MappingResult(
                 ok=False,
@@ -342,6 +408,31 @@ class RepositoryIntelligenceManager:
 
     def refresh(self) -> MappingResult:
         """Refresh only modules affected by structural or file changes."""
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._refresh_inner()
+        with telemetry.observation(
+            "repository.refresh",
+            as_type="span",
+            metadata={"workspace": str(self.workspace), "enabled": bool(self.enabled)},
+        ) as observation:
+            result = self._refresh_inner()
+            observation.update(
+                output=result.to_dict(),
+                metadata={
+                    "ok": result.ok,
+                    "action": result.action,
+                    "refreshed_modules": result.refreshed_modules,
+                    "llm_calls": result.llm_calls,
+                    "files_scanned": result.files_scanned,
+                    "warnings": len(result.warnings),
+                },
+                level=None if result.ok else "ERROR",
+                status_message=None if result.ok else (result.warnings[0] if result.warnings else result.action),
+            )
+            return result
+
+    def _refresh_inner(self) -> MappingResult:
         if not self.enabled:
             return MappingResult(
                 ok=False,
@@ -812,6 +903,33 @@ class RepositoryIntelligenceManager:
         return "\n".join(lines)
 
     def context_for(self, task: str) -> str | None:
+        """Build a bounded, clearly-labeled repository context block for one request."""
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._context_for_inner(task)
+        with telemetry.observation(
+            "context.repository",
+            as_type="span",
+            input={"task": task},
+            metadata={"workspace": str(self.workspace), "enabled": bool(self.enabled)},
+        ) as observation:
+            block = self._context_for_inner(task)
+            observation.update(
+                output=block,
+                metadata={
+                    "included": bool(block),
+                    "available": bool(self.available),
+                    "initialized": bool(self.initialized),
+                    "module_ids": list(self.last_context_modules),
+                    "modules": len(self.last_context_modules),
+                    "references": list(self.last_context_references),
+                    "context_tokens": int(self.last_context_tokens),
+                    "block_chars": len(block or ""),
+                },
+            )
+            return block
+
+    def _context_for_inner(self, task: str) -> str | None:
         """Build a bounded, clearly-labeled repository context block for one request.
 
         Only the router plus up to three relevant module documents are read; all

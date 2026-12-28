@@ -16,6 +16,7 @@ import httpx
 from .. import __version__
 from ..config import SUPPORTED_PROVIDERS, Config, normalize_provider, provider_preset
 from ..errors import ConfigError, LLMError
+from ..telemetry import get_telemetry, normalize_usage
 
 MAX_RETRY_DELAY = 30.0
 TextCallback = Callable[[str], None]
@@ -87,15 +88,19 @@ class _ResponseAccumulator:
         on_text: TextCallback | None,
         on_reasoning: TextCallback | None,
         state: _EmissionState,
+        on_first_delta: Callable[[], None] | None = None,
     ) -> None:
         self.on_text = on_text
         self.on_reasoning = on_reasoning
         self.state = state
+        self.on_first_delta = on_first_delta
         self.content_parts: list[str] = []
         self.reasoning_parts: list[str] = []
         self._tool_builders: dict[int, _ToolCallBuilder] = {}
 
     def add_delta(self, delta: Mapping[str, Any]) -> None:
+        if self.on_first_delta is not None:
+            self.on_first_delta()
         reasoning = delta.get("reasoning_content")
         if not isinstance(reasoning, str):
             alt = delta.get("reasoning")
@@ -233,6 +238,7 @@ class _BaseHTTPProvider(LLMProvider):
         on_retry: RetryCallback | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        telemetry: Any | None = None,
     ) -> None:
         if config.provider not in SUPPORTED_PROVIDERS:
             raise ConfigError(f"Unsupported provider: {config.provider!r}")
@@ -240,7 +246,11 @@ class _BaseHTTPProvider(LLMProvider):
         self.provider_label = provider_preset(config.provider).label
         self.on_retry = on_retry
         self._sleep = sleep
+        self._telemetry = telemetry
         self._client = httpx.Client(transport=transport, follow_redirects=False)
+
+    def _get_telemetry(self) -> Any:
+        return self._telemetry if self._telemetry is not None else get_telemetry()
 
     def new_session(self) -> None:
         """Stateless providers need no per-session routing identifier."""
@@ -288,8 +298,38 @@ class _BaseHTTPProvider(LLMProvider):
         on_text: TextCallback | None,
         on_reasoning: TextCallback | None,
         state: _EmissionState,
+        on_first_delta: Callable[[], None] | None = None,
     ) -> LLMResponse:
         raise NotImplementedError
+
+    def _request_model_parameters(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        params: dict[str, Any] = {}
+        for key in ("max_tokens", "temperature", "reasoning_effort", "tool_choice", "stream"):
+            value = payload.get(key)
+            if isinstance(value, (str, int, float, bool)):
+                params[key] = value
+        if isinstance(payload.get("stream_options"), Mapping):
+            try:
+                params["include_usage"] = bool(payload["stream_options"].get("include_usage"))
+            except Exception:
+                pass
+        return params
+
+    @staticmethod
+    def _generation_output(response: LLMResponse) -> dict[str, Any]:
+        return {
+            "content": response.content,
+            "tool_calls": [
+                {
+                    "id": call.id,
+                    "name": call.name,
+                    "arguments": call.raw_arguments,
+                    "parse_error": call.parse_error,
+                }
+                for call in response.tool_calls
+            ],
+            "finish_reason": response.finish_reason,
+        }
 
     def stream_chat(
         self,
@@ -302,11 +342,106 @@ class _BaseHTTPProvider(LLMProvider):
         payload = self._payload(messages, tools)
         headers = self._headers()
         attempts = self.config.max_retries + 1
+        telemetry = self._get_telemetry()
+        telemetry_active = bool(getattr(telemetry, "active", False))
+        model_name = str(payload.get("model") or self.config.model)
+        provider_name = str(getattr(self.config, "provider", "") or "")
+        model_params = self._request_model_parameters(payload)
+        base_metadata = {
+            "provider": provider_name,
+            "base_url": str(getattr(self.config, "base_url", "") or ""),
+            "tool_count": len(tools or []),
+            "message_count": len(messages or []),
+            "max_retries": max(0, int(self.config.max_retries)),
+        }
 
         for attempt in range(1, attempts + 1):
             state = _EmissionState()
+            if not telemetry_active:
+                try:
+                    return self._stream_once(payload, headers, on_text, on_reasoning, state)
+                except LLMError as exc:
+                    if not exc.retryable or state.emitted or attempt >= attempts:
+                        raise
+                    delay = self._retry_delay(attempt, exc.retry_after)
+                    if self.on_retry is not None:
+                        self.on_retry(attempt, attempts - 1, delay, exc.message)
+                    self._sleep(delay)
+                except httpx.HTTPError as exc:
+                    error = LLMError(
+                        f"Network error talking to {self.config.base_url}: {exc.__class__.__name__}: {exc}",
+                        hint="Check your network connection, proxy, or base_url.",
+                        retryable=True,
+                    )
+                    if state.emitted or attempt >= attempts:
+                        raise error from exc
+                    delay = self._retry_delay(attempt, None)
+                    if self.on_retry is not None:
+                        self.on_retry(attempt, attempts - 1, delay, error.message)
+                    self._sleep(delay)
+                continue
+
+            attempt_started = time.monotonic()
+            first_token_mono: float | None = None
+            first_token_wall: datetime | None = None
+
+            def mark_first_delta() -> None:
+                nonlocal first_token_mono, first_token_wall
+                if first_token_mono is None:
+                    first_token_mono = time.monotonic()
+                    first_token_wall = datetime.now(timezone.utc)
+
+            def traced_text(delta: str) -> None:
+                mark_first_delta()
+                if on_text is not None:
+                    on_text(delta)
+
+            def traced_reasoning(delta: str) -> None:
+                mark_first_delta()
+                if on_reasoning is not None:
+                    on_reasoning(delta)
+
+            attempt_metadata = {
+                **base_metadata,
+                "attempt": attempt,
+                "max_attempts": attempts,
+            }
             try:
-                return self._stream_once(payload, headers, on_text, on_reasoning, state)
+                with telemetry.observation(
+                    "llm.generation",
+                    as_type="generation",
+                    input={"messages": messages, "tools": tools},
+                    metadata=attempt_metadata,
+                    model=model_name,
+                    model_parameters=model_params,
+                ) as observation:
+                    response = self._stream_once(
+                        payload,
+                        headers,
+                        traced_text,
+                        traced_reasoning,
+                        state,
+                        on_first_delta=mark_first_delta,
+                    )
+                    elapsed = time.monotonic() - attempt_started
+                    metadata_update: dict[str, Any] = {
+                        "finish_reason": response.finish_reason,
+                        "response_model": response.model or model_name,
+                        "duration_ms": round(elapsed * 1000, 2),
+                        "reasoning_chars": len(response.reasoning or ""),
+                    }
+                    if first_token_mono is not None:
+                        metadata_update["time_to_first_token_ms"] = round(
+                            max(0.0, (first_token_mono - attempt_started)) * 1000, 2
+                        )
+                    observation.update(
+                        output=self._generation_output(response),
+                        metadata=metadata_update,
+                        model=response.model or model_name,
+                        usage_details=normalize_usage(response.usage),
+                        completion_start_time=first_token_wall,
+                    )
+                    return response
             except LLMError as exc:
                 if not exc.retryable or state.emitted or attempt >= attempts:
                     raise
@@ -342,8 +477,15 @@ class OpenAICompatibleProvider(_BaseHTTPProvider):
         on_retry: RetryCallback | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        telemetry: Any | None = None,
     ) -> None:
-        super().__init__(config, on_retry=on_retry, transport=transport, sleep=sleep)
+        super().__init__(
+            config,
+            on_retry=on_retry,
+            transport=transport,
+            sleep=sleep,
+            telemetry=telemetry,
+        )
         self.session_id = self._new_session_id()
 
     @staticmethod
@@ -403,8 +545,14 @@ class OpenAICompatibleProvider(_BaseHTTPProvider):
         on_text: TextCallback | None,
         on_reasoning: TextCallback | None,
         state: _EmissionState,
+        on_first_delta: Callable[[], None] | None = None,
     ) -> LLMResponse:
-        accumulator = _ResponseAccumulator(on_text=on_text, on_reasoning=on_reasoning, state=state)
+        accumulator = _ResponseAccumulator(
+            on_text=on_text,
+            on_reasoning=on_reasoning,
+            state=state,
+            on_first_delta=on_first_delta,
+        )
         model_name = self.config.model
         finish_reason: str | None = None
         usage: dict[str, Any] = {}
@@ -548,6 +696,7 @@ def create_provider(
     on_retry: RetryCallback | None = None,
     transport: httpx.BaseTransport | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    telemetry: Any | None = None,
 ) -> LLMProvider:
     """Factory for the configured provider preset."""
     provider = normalize_provider(config.provider)
@@ -555,4 +704,10 @@ def create_provider(
         raise ConfigError(
             f"Unsupported provider {config.provider!r}. Use one of: {', '.join(SUPPORTED_PROVIDERS)}."
         )
-    return OpenAICompatibleProvider(config, on_retry=on_retry, transport=transport, sleep=sleep)
+    return OpenAICompatibleProvider(
+        config,
+        on_retry=on_retry,
+        transport=transport,
+        sleep=sleep,
+        telemetry=telemetry,
+    )

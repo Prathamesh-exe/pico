@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Sequence
 
 from ..config import Config
+from ..telemetry import get_telemetry
 from ..errors import LLMError, PicoError
 from ..providers.llm import LLMProvider
 from .manager import (
@@ -597,6 +598,39 @@ class CompactionManager:
     def _summarize(self, plan: CompactionPlan) -> tuple[str, dict[str, Any]]:
         if self.provider is None:
             raise CompactionError("No LLM provider is available for compaction summarization.")
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._summarize_inner(plan)
+        with telemetry.observation(
+            "compaction.summarize",
+            as_type="span",
+            input={
+                "covered_messages": len(plan.covered_messages),
+                "has_previous_summary": bool(plan.previous_summary),
+            },
+            metadata={
+                "model": getattr(self.config, "model", None),
+                "provider": getattr(self.config, "provider", None),
+            },
+        ) as observation:
+            try:
+                summary, usage_dict = self._summarize_inner(plan)
+            except BaseException as exc:
+                observation.set_error(exc)
+                raise
+            observation.update(
+                output={
+                    "summary": summary,
+                    "usage": usage_dict,
+                },
+                metadata={
+                    "summary_chars": len(summary),
+                    "usage": usage_dict,
+                },
+            )
+            return summary, usage_dict
+
+    def _summarize_inner(self, plan: CompactionPlan) -> tuple[str, dict[str, Any]]:
         request = build_summary_request(plan.previous_summary, plan.covered_messages)
         try:
             response = self.provider.stream_chat(request, [])
@@ -613,6 +647,73 @@ class CompactionManager:
         return summary, usage_dict
 
     def compact(
+        self,
+        *,
+        trigger: str = "manual",
+        keep_recent_messages: int | None = None,
+        keep_recent_tokens: int | None = None,
+        summarizer: Callable[[list[dict[str, Any]]], str] | None = None,
+        tokens_before: int | None = None,
+    ) -> SessionEntry | None:
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._compact_inner(
+                trigger=trigger,
+                keep_recent_messages=keep_recent_messages,
+                keep_recent_tokens=keep_recent_tokens,
+                summarizer=summarizer,
+                tokens_before=tokens_before,
+            )
+        with telemetry.observation(
+            "compaction.compact",
+            as_type="span",
+            input={
+                "trigger": trigger,
+                "keep_recent_messages": keep_recent_messages,
+                "keep_recent_tokens": keep_recent_tokens,
+                "tokens_before": tokens_before,
+                "custom_summarizer": summarizer is not None,
+            },
+            metadata={
+                "session_id": getattr(self.session_manager, "session_id", None),
+                "workspace": str(self.workspace),
+                "trigger": trigger,
+            },
+        ) as observation:
+            result = self._compact_inner(
+                trigger=trigger,
+                keep_recent_messages=keep_recent_messages,
+                keep_recent_tokens=keep_recent_tokens,
+                summarizer=summarizer,
+                tokens_before=tokens_before,
+            )
+            if result is None:
+                observation.update(
+                    output={"compacted": False},
+                    metadata={"compacted": False, "trigger": trigger},
+                )
+                return None
+            fields = result.fields if isinstance(result.fields, Mapping) else {}
+            observation.update(
+                output={
+                    "compacted": True,
+                    "entry_id": result.id,
+                    "summary": fields.get("summary"),
+                    "usage": fields.get("usage", {}),
+                },
+                metadata={
+                    "compacted": True,
+                    "entry_id": result.id,
+                    "trigger": trigger,
+                    "tokens_before": fields.get("tokensBefore"),
+                    "tokens_after": fields.get("tokensAfter"),
+                    "message_count": fields.get("messageCount"),
+                    "summary_chars": len(str(fields.get("summary") or "")),
+                },
+            )
+            return result
+
+    def _compact_inner(
         self,
         *,
         trigger: str = "manual",

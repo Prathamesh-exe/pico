@@ -28,6 +28,12 @@ from pico_core.permissions import InteractiveApprover, PermissionManager
 from pico_core.tui.repl import run_repl
 from pico_core.repository_intelligence import RepositoryIntelligenceManager
 from pico_core.sessions.manager import SessionManager, SessionError
+from pico_core.telemetry import (
+    Telemetry,
+    initialize_telemetry,
+    sanitize_value,
+    shutdown_telemetry,
+)
 from pico_core.tools import build_default_registry
 from pico_core.tui.ui import RichUI, can_encode, safe_text
 from pico_core.updates import (
@@ -338,6 +344,7 @@ def _print_check(
     workspace: Path,
     codebase: CodebaseInfo,
     plan_mode: bool,
+    telemetry: Telemetry | None = None,
 ) -> None:
     key_status = f"{config.api_key_env} is set" if config.resolved_api_key() else f"{config.api_key_env} is missing"
     rows: list[tuple[str, str]] = [
@@ -350,6 +357,12 @@ def _print_check(
         ("files", f"{len(codebase.files)}{'+' if codebase.truncated else ''} discovered"),
         ("PICO.md", codebase.pico_md_path or "not found (optional)"),
     ]
+    if telemetry is not None:
+        if telemetry.active:
+            telemetry_status = f"{telemetry.settings.provider} ({telemetry.settings.environment})"
+        else:
+            telemetry_status = telemetry.diagnostic or "disabled"
+        rows.append(("telemetry", str(sanitize_value(telemetry_status))))
     ui.print_kv(rows, title=f"pico {__version__} is ready")
 
 
@@ -384,15 +397,21 @@ def main(argv: list[str] | None = None) -> int:
 
     ui = RichUI(show_reasoning=config.show_reasoning)
     try:
+        telemetry = initialize_telemetry(config, workspace)
+    except Exception:
+        telemetry = None
+    try:
         codebase = scan_workspace(workspace, ignore_dirs=config.extra_ignore_dirs)
     except Exception as exc:  # discovery should be resilient, but fail clearly if not
+        shutdown_telemetry()
         _startup_error(f"Could not scan workspace {workspace}: {exc}", title="Workspace error")
         return 2
 
     plan_mode = bool(args.plan)
 
     if args.check:
-        _print_check(ui, config, workspace, codebase, plan_mode)
+        _print_check(ui, config, workspace, codebase, plan_mode, telemetry)
+        shutdown_telemetry()
         return 0
 
     prompt_text = " ".join(args.prompt).strip()
@@ -485,6 +504,7 @@ def main(argv: list[str] | None = None) -> int:
             update_service.close()
         if provider is not None:
             provider.close()
+        shutdown_telemetry()
 
 
 if __name__ == "__main__":

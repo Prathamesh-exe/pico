@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from .. import __version__
+from ..telemetry import get_telemetry
 from .prompt_builder import (
     PromptBuilder,
     PromptSection,
@@ -655,13 +656,45 @@ class SessionManager:
         session_id: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> "SessionManager":
-        return cls(
-            workspace,
-            base_dir=base_dir,
-            session_id=session_id,
-            create=True,
-            metadata=metadata,
-        )
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return cls(
+                workspace,
+                base_dir=base_dir,
+                session_id=session_id,
+                create=True,
+                metadata=metadata,
+            )
+        with telemetry.observation(
+            "session.create",
+            as_type="span",
+            input={
+                "workspace": str(workspace),
+                "metadata": dict(metadata or {}),
+            },
+            metadata={"requested_session_id": session_id, "base_dir": str(base_dir) if base_dir else None},
+        ) as observation:
+            manager = cls(
+                workspace,
+                base_dir=base_dir,
+                session_id=session_id,
+                create=True,
+                metadata=metadata,
+            )
+            observation.update(
+                output={
+                    "session_id": manager.session_id,
+                    "path": str(manager.session_file),
+                    "entry_count": manager.entry_count,
+                    "warnings": list(manager.warnings),
+                },
+                metadata={
+                    "session_id": manager.session_id,
+                    "workspace": str(manager.workspace),
+                    "is_new": manager.is_new,
+                },
+            )
+            return manager
 
     @classmethod
     def load(
@@ -672,13 +705,44 @@ class SessionManager:
         base_dir: Path | str | None = None,
         auto_repair: bool = True,
     ) -> "SessionManager":
-        return cls(
-            workspace,
-            base_dir=base_dir,
-            session_id=session_id,
-            create=False,
-            auto_repair=auto_repair,
-        )
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return cls(
+                workspace,
+                base_dir=base_dir,
+                session_id=session_id,
+                create=False,
+                auto_repair=auto_repair,
+            )
+        with telemetry.observation(
+            "session.load",
+            as_type="span",
+            input={"session_id": session_id, "workspace": str(workspace)},
+            metadata={"base_dir": str(base_dir) if base_dir else None, "auto_repair": auto_repair},
+        ) as observation:
+            manager = cls(
+                workspace,
+                base_dir=base_dir,
+                session_id=session_id,
+                create=False,
+                auto_repair=auto_repair,
+            )
+            observation.update(
+                output={
+                    "session_id": manager.session_id,
+                    "path": str(manager.session_file),
+                    "entry_count": manager.entry_count,
+                    "leaf_id": manager.leaf_id,
+                    "warnings": list(manager.warnings),
+                },
+                metadata={
+                    "session_id": manager.session_id,
+                    "workspace": str(manager.workspace),
+                    "branch_length": len(manager.get_branch()),
+                    "warnings": len(manager.warnings),
+                },
+            )
+            return manager
 
     @classmethod
     def open(
@@ -1162,6 +1226,29 @@ class SessionManager:
         return self.get_branch(leaf_id)
 
     def set_leaf(self, entry_id: str) -> str:
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._set_leaf_inner(entry_id)
+        previous_leaf = self.index.leaf_id
+        with telemetry.observation(
+            "session.navigate",
+            as_type="span",
+            input={"target_entry_id": entry_id, "current_leaf_id": previous_leaf},
+            metadata={"session_id": self.session_id},
+        ) as observation:
+            leaf = self._set_leaf_inner(entry_id)
+            observation.update(
+                output={"leaf_id": leaf, "previous_leaf_id": previous_leaf},
+                metadata={
+                    "session_id": self.session_id,
+                    "target_entry_id": entry_id,
+                    "leaf_id": leaf,
+                    "changed": previous_leaf != leaf,
+                },
+            )
+            return leaf
+
+    def _set_leaf_inner(self, entry_id: str) -> str:
         if not isinstance(entry_id, str) or entry_id not in self.index.entries:
             raise SessionError(f"Unknown session entry: {entry_id!r}")
         target = self.index.entries[entry_id]
@@ -1430,7 +1517,29 @@ class SessionManager:
     # ------------------------------------------------------- context compaction
     def build_conversation_context(self, leaf_id: str | None = None) -> list[dict[str, Any]]:
         """Reconstruct the linear canonical conversation for the active branch."""
-        return canonical_messages_from_entries(self.get_branch(leaf_id))
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return canonical_messages_from_entries(self.get_branch(leaf_id))
+        with telemetry.observation(
+            "session.context_rebuild",
+            as_type="span",
+            input={"leaf_id": leaf_id or self.leaf_id},
+            metadata={"session_id": self.session_id},
+        ) as observation:
+            messages = canonical_messages_from_entries(self.get_branch(leaf_id))
+            roles: dict[str, int] = {}
+            for message in messages:
+                role = str(message.get("role") or "unknown")
+                roles[role] = roles.get(role, 0) + 1
+            observation.update(
+                output={"message_count": len(messages), "roles": roles},
+                metadata={
+                    "message_count": len(messages),
+                    "roles": roles,
+                    "tool_messages": roles.get("tool", 0),
+                },
+            )
+            return messages
 
     def repair_interrupted_tools(self) -> list[SessionEntry]:
         """Append synthetic tool results for a trailing interrupted tool execution."""
@@ -1619,6 +1728,31 @@ class SessionManager:
         )
 
     def fork(self, *, session_id: str | None = None) -> "SessionManager":
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._fork_inner(session_id=session_id)
+        with telemetry.observation(
+            "session.fork",
+            as_type="span",
+            input={"source_session_id": self.session_id, "leaf_id": self.leaf_id, "requested_session_id": session_id},
+            metadata={"workspace": str(self.workspace)},
+        ) as observation:
+            manager = self._fork_inner(session_id=session_id)
+            observation.update(
+                output={
+                    "session_id": manager.session_id,
+                    "path": str(manager.session_file),
+                    "entry_count": manager.entry_count,
+                },
+                metadata={
+                    "session_id": manager.session_id,
+                    "forked_from": self.session_id,
+                    "entry_count": manager.entry_count,
+                },
+            )
+            return manager
+
+    def _fork_inner(self, *, session_id: str | None = None) -> "SessionManager":
         branch = self.get_branch()
         new_id = session_id or None
         metadata = dict(self.metadata)

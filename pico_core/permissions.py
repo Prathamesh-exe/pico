@@ -72,20 +72,53 @@ class PermissionManager:
             self.policy = policy
 
     def require(self, request: ApprovalRequest) -> bool:
-        if self.policy == "auto":
-            self.approved_count += 1
-            return True
-        if request.tool in self.session_allowed:
-            self.approved_count += 1
-            return True
+        from .telemetry import get_telemetry
 
-        decision = self.approver.ask(request)
-        if decision == ApprovalDecision.ALLOW:
-            self.approved_count += 1
-            return True
-        if decision == ApprovalDecision.ALLOW_SESSION:
-            self.session_allowed.add(request.tool)
-            self.approved_count += 1
-            return True
-        self.denied_count += 1
-        return False
+        telemetry = get_telemetry()
+        with telemetry.observation(
+            "permission.check",
+            as_type="span",
+            input={
+                "tool": request.tool,
+                "action": request.action,
+                "target": request.target,
+                "preview": request.preview,
+            },
+            metadata={"policy": self.policy, "tool": request.tool},
+        ) as observation:
+            allowed = False
+            decision_name = "denied"
+            if self.policy == "auto":
+                self.approved_count += 1
+                allowed = True
+                decision_name = "auto"
+            elif request.tool in self.session_allowed:
+                self.approved_count += 1
+                allowed = True
+                decision_name = "session"
+            else:
+                decision = self.approver.ask(request)
+                if decision == ApprovalDecision.ALLOW:
+                    self.approved_count += 1
+                    allowed = True
+                    decision_name = "allow"
+                elif decision == ApprovalDecision.ALLOW_SESSION:
+                    self.session_allowed.add(request.tool)
+                    self.approved_count += 1
+                    allowed = True
+                    decision_name = "allow_session"
+                else:
+                    self.denied_count += 1
+                    allowed = False
+                    decision_name = "deny"
+            observation.update(
+                output={"allowed": allowed, "decision": decision_name},
+                metadata={
+                    "allowed": allowed,
+                    "decision": decision_name,
+                    "approved_count": self.approved_count,
+                    "denied_count": self.denied_count,
+                },
+                level=None if allowed else "WARNING",
+            )
+            return allowed

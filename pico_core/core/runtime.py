@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -59,6 +61,7 @@ from ..planner import Plan
 from ..providers.adapter import OpenAICompatibleAdapter
 from ..repository_intelligence import RepositoryIntelligenceManager
 from ..sessions.manager import SessionManager, SessionError, TreeNavigationPlan
+from ..telemetry import ensure_telemetry, get_telemetry, set_active_telemetry
 from .sinks import EventSink, UISink
 from ..workspace.skills import SkillRegistry
 from .state import AgentState
@@ -225,6 +228,7 @@ class AgentSession:
         skill_registry: SkillRegistry | None = None,
         memory_manager: MemoryManager | None = None,
         compaction_manager: CompactionManager | None = None,
+        telemetry: Any | None = None,
     ) -> None:
         if ui is None:
             from ..tui.ui import NullUI
@@ -233,6 +237,18 @@ class AgentSession:
 
         self.config = config
         self.workspace = Path(workspace).resolve()
+        if telemetry is not None:
+            set_active_telemetry(telemetry)
+            self.telemetry = telemetry
+        else:
+            active_telemetry = get_telemetry()
+            if getattr(active_telemetry, "active", False):
+                self.telemetry = active_telemetry
+            else:
+                self.telemetry = ensure_telemetry(config, self.workspace)
+        self._active_request_trace: Any | None = None
+        self._trace_metrics: dict[str, Any] = {}
+        self.last_trace_id: str | None = None
         self._provider = provider
         self.tools = tools
         self.permissions = permissions
@@ -366,14 +382,47 @@ class AgentSession:
         registry = getattr(self, "skills", None)
         if registry is None:
             return False
-        try:
-            changed = registry.refresh(force=force)
-        except Exception:
-            return False
-        self._sync_skill_read_roots()
-        if changed:
-            self.mark_session_state_dirty()
-        return changed
+        telemetry = self.telemetry or get_telemetry()
+        if not getattr(telemetry, "active", False):
+            try:
+                changed = registry.refresh(force=force)
+            except Exception:
+                return False
+            self._sync_skill_read_roots()
+            if changed:
+                self.mark_session_state_dirty()
+            return changed
+        with telemetry.observation(
+            "skills.refresh",
+            as_type="span",
+            input={"force": bool(force)},
+            metadata={"workspace": str(self.workspace)},
+        ) as observation:
+            try:
+                changed = registry.refresh(force=force)
+            except Exception as exc:
+                observation.set_error(exc)
+                return False
+            self._sync_skill_read_roots()
+            if changed:
+                self.mark_session_state_dirty()
+            try:
+                skills = registry.model_visible_skills()
+                names = [skill.name for skill in skills]
+                diagnostics = list(getattr(registry, "diagnostics", ()))
+            except Exception:
+                names = []
+                diagnostics = []
+            observation.update(
+                output={"changed": changed, "skills": names, "diagnostics": [str(item) for item in diagnostics[:20]]},
+                metadata={
+                    "changed": changed,
+                    "skill_count": len(names),
+                    "diagnostic_count": len(diagnostics),
+                    "parsed_count": int(getattr(registry, "parsed_count", 0) or 0),
+                },
+            )
+            return changed
 
     def _attach_retry_callback(self, provider: LLMProvider) -> None:
         """Route provider retry notifications through session events."""
@@ -413,7 +462,24 @@ class AgentSession:
         role = event.role
         if role not in {"user", "assistant", "tool"}:
             return
-        self.session_store.append(dict(event.message))
+        telemetry = self.telemetry or get_telemetry()
+        if not getattr(telemetry, "active", False):
+            self.session_store.append(dict(event.message))
+            return
+        content = event.message.get("content")
+        with telemetry.observation(
+            "session.persist",
+            as_type="span",
+            input={
+                "legacy_store": True,
+                "role": role,
+                "tool_call_id": event.message.get("tool_call_id"),
+                "content_chars": len(content) if isinstance(content, str) else 0,
+            },
+            metadata={"role": role},
+        ) as observation:
+            self.session_store.append(dict(event.message))
+            observation.update(output={"persisted": True})
 
     def restore_session(self) -> list[dict[str, Any]]:
         """Replace in-memory history with messages loaded from the store."""
@@ -438,7 +504,30 @@ class AgentSession:
             return
         if event.role not in {"user", "assistant", "tool"}:
             return
-        self.session_manager.append_message(dict(event.message))
+        telemetry = self.telemetry or get_telemetry()
+        if not getattr(telemetry, "active", False):
+            self.session_manager.append_message(dict(event.message))
+            return
+        content = event.message.get("content")
+        with telemetry.observation(
+            "session.persist",
+            as_type="span",
+            input={
+                "role": event.role,
+                "tool_call_id": event.message.get("tool_call_id"),
+                "content_chars": len(content) if isinstance(content, str) else 0,
+                "has_tool_calls": bool(event.message.get("tool_calls")),
+            },
+            metadata={
+                "session_id": self.session_manager.session_id,
+                "role": event.role,
+            },
+        ) as observation:
+            entry = self.session_manager.append_message(dict(event.message))
+            observation.update(
+                output={"entry_id": entry.id, "persisted": True},
+                metadata={"entry_id": entry.id, "entry_count": self.session_manager.entry_count},
+            )
 
     def _on_tool_execution_update(self, event: AgentEvent) -> None:
         if (
@@ -480,21 +569,64 @@ class AgentSession:
 
     def set_tool_exposure(self, name: str, exposure: str) -> Tool:
         """Dynamically change a tool's exposure without rebuilding the registry."""
-        tool = self.tools.set_exposure(name, exposure)
-        self.mark_session_state_dirty()
-        return tool
+        telemetry = self.telemetry or get_telemetry()
+        if not getattr(telemetry, "active", False):
+            tool = self.tools.set_exposure(name, exposure)
+            self.mark_session_state_dirty()
+            return tool
+        with telemetry.observation(
+            "tool.loadout",
+            as_type="span",
+            input={"action": "set_exposure", "tool": name, "exposure": exposure},
+            metadata={"tool_name": name, "action": "set_exposure"},
+        ) as observation:
+            tool = self.tools.set_exposure(name, exposure)
+            self.mark_session_state_dirty()
+            observation.update(
+                output={"tool": name, "exposure": tool.exposure, "registered": True},
+                metadata={"registered": True, "exposure": tool.exposure},
+            )
+            return tool
 
     def activate_deferred_tool(self, name: str) -> bool:
         """Activate a deferred tool for the next request/step."""
-        activated = self.tools.activate_deferred(name)
-        if activated:
-            self.mark_session_state_dirty()
-        return activated
+        telemetry = self.telemetry or get_telemetry()
+        if not getattr(telemetry, "active", False):
+            activated = self.tools.activate_deferred(name)
+            if activated:
+                self.mark_session_state_dirty()
+            return activated
+        with telemetry.observation(
+            "tool.loadout",
+            as_type="span",
+            input={"action": "activate_deferred", "tool": name},
+            metadata={"tool_name": name, "action": "activate_deferred"},
+        ) as observation:
+            activated = self.tools.activate_deferred(name)
+            if activated:
+                self.mark_session_state_dirty()
+            observation.update(
+                output={"tool": name, "activated": activated},
+                metadata={"activated": activated},
+            )
+            return activated
 
     def deactivate_deferred_tool(self, name: str) -> None:
         """Remove a deferred tool from the active model loadout."""
-        self.tools.deactivate_deferred(name)
-        self.mark_session_state_dirty()
+        telemetry = self.telemetry or get_telemetry()
+        if not getattr(telemetry, "active", False):
+            self.tools.deactivate_deferred(name)
+            self.mark_session_state_dirty()
+            return
+        with telemetry.observation(
+            "tool.loadout",
+            as_type="span",
+            input={"action": "deactivate_deferred", "tool": name},
+            metadata={"tool_name": name, "action": "deactivate_deferred"},
+        ) as observation:
+            self.tools.deactivate_deferred(name)
+            self.mark_session_state_dirty()
+            observation.update(output={"tool": name, "deactivated": True})
 
     def _initialize_session_system(self) -> None:
         if self.session_manager is None:
@@ -508,6 +640,29 @@ class AgentSession:
         )
 
     def _reload_context_history(self) -> None:
+        if self.session_manager is None:
+            return
+        telemetry = self.telemetry or get_telemetry()
+        if not getattr(telemetry, "active", False):
+            self._reload_context_history_inner()
+            return
+        with telemetry.observation(
+            "session.reload_context",
+            as_type="span",
+            metadata={
+                "session_id": self.session_manager.session_id,
+                "leaf_id": self.session_manager.leaf_id,
+            },
+        ) as observation:
+            self._reload_context_history_inner()
+            observation.update(
+                output={
+                    "message_count": len(self.context.history),
+                    "estimated_tokens": int(self.context.last_estimated_tokens),
+                }
+            )
+
+    def _reload_context_history_inner(self) -> None:
         if self.session_manager is None:
             return
         messages = self.session_manager.build_conversation_context()
@@ -718,17 +873,45 @@ class AgentSession:
         task = self._latest_user_task(messages)
         if task is None:
             return messages
-        try:
-            block = manager.context_for(
-                task, max_tokens=getattr(self.config, "memory_context_tokens", 800)
+        telemetry = self.telemetry or get_telemetry()
+        if not getattr(telemetry, "active", False):
+            try:
+                block = manager.context_for(
+                    task, max_tokens=getattr(self.config, "memory_context_tokens", 800)
+                )
+            except Exception:
+                return messages
+            if not block:
+                return messages
+            return self._insert_context_message(
+                messages, {"role": "user", "content": block}
             )
-        except Exception:
-            return messages
-        if not block:
-            return messages
-        return self._insert_context_message(
-            messages, {"role": "user", "content": block}
-        )
+        with telemetry.observation(
+            "context.memory",
+            as_type="span",
+            input={"task": task},
+            metadata={"max_tokens": getattr(self.config, "memory_context_tokens", 800)},
+        ) as observation:
+            try:
+                block = manager.context_for(
+                    task, max_tokens=getattr(self.config, "memory_context_tokens", 800)
+                )
+            except Exception as exc:
+                observation.set_error(exc)
+                return messages
+            observation.update(
+                output=block,
+                metadata={
+                    "included": bool(block),
+                    "block_chars": len(block or ""),
+                    "files": list(getattr(manager, "last_context_files", []) or []),
+                },
+            )
+            if not block:
+                return messages
+            return self._insert_context_message(
+                messages, {"role": "user", "content": block}
+            )
 
     def _inject_external_context(
         self, messages: list[dict[str, Any]]
@@ -777,7 +960,152 @@ class AgentSession:
             estimate = estimate_messages_tokens(messages)
         return messages, request.tools, estimate
 
+    def _context_trace_payload(
+        self,
+        messages: list[dict[str, Any]],
+        tool_specs: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        system_prompt = ""
+        message_summaries: list[dict[str, Any]] = []
+        repository_loaded = False
+        memory_loaded = False
+        for index, message in enumerate(messages):
+            role = str(message.get("role") or "")
+            content = message.get("content")
+            content_text = content if isinstance(content, str) else ""
+            if index == 0 and role == "system":
+                system_prompt = content_text
+            if role == "user" and content_text.startswith("<repository_context"):
+                repository_loaded = True
+            if role == "user" and content_text.startswith("<memory_context"):
+                memory_loaded = True
+            summary: dict[str, Any] = {
+                "role": role,
+                "chars": len(content_text),
+            }
+            if isinstance(message.get("tool_call_id"), str):
+                summary["tool_call_id"] = message["tool_call_id"]
+            if message.get("tool_calls"):
+                summary["tool_call_count"] = len(message.get("tool_calls") or [])
+            message_summaries.append(summary)
+        tool_names = [
+            str(tool.get("function", {}).get("name"))
+            for tool in tool_specs
+            if isinstance(tool, dict)
+        ]
+        registry = self.tools
+        direct_tools: list[str] = []
+        discovered_tools: list[str] = []
+        try:
+            for name in registry.all_names():
+                tool = registry.get(name)
+                if tool is None or not registry.is_exposed(name, plan_mode=self.plan_mode):
+                    continue
+                if tool.exposure == "direct":
+                    direct_tools.append(name)
+                else:
+                    discovered_tools.append(name)
+        except Exception:
+            pass
+        repo_manager = getattr(self, "repository_intelligence", None)
+        repo_modules = list(getattr(repo_manager, "last_context_modules", []) or [])
+        repo_references = list(getattr(repo_manager, "last_context_references", []) or [])
+        repo_tokens = int(getattr(repo_manager, "last_context_tokens", 0) or 0)
+        memory_manager = getattr(self, "memory", None)
+        memory_files = list(getattr(memory_manager, "last_context_files", []) or [])
+        skill_names: list[str] = []
+        skills = getattr(self, "skills", None)
+        if skills is not None:
+            try:
+                skill_names = [skill.name for skill in skills.model_visible_skills()]
+            except Exception:
+                skill_names = []
+        compaction_entries: list[Any] = []
+        try:
+            if self.session_manager is not None:
+                compaction_entries = [
+                    entry
+                    for entry in self.session_manager.get_branch()
+                    if entry.type == "compaction"
+                ]
+        except Exception:
+            compaction_entries = []
+        last_summary = None
+        if compaction_entries:
+            summary_field = compaction_entries[-1].fields.get("summary")
+            last_summary = summary_field if isinstance(summary_field, str) else None
+        capture_output = {
+            "system_prompt": system_prompt,
+            "messages": message_summaries,
+            "tools": {
+                "available": tool_names,
+                "direct": direct_tools,
+                "discovered": discovered_tools,
+            },
+            "repository_context": {
+                "included": repository_loaded,
+                "modules": repo_modules,
+                "references": repo_references,
+                "tokens": repo_tokens,
+            },
+            "memory_context": {
+                "included": memory_loaded,
+                "files": memory_files,
+            },
+            "skills": skill_names,
+            "compaction": {
+                "entries": len(compaction_entries),
+                "latest_summary_chars": len(last_summary) if last_summary else 0,
+            },
+            "estimated_tokens": int(getattr(self.context, "last_estimated_tokens", 0) or 0),
+            "omitted_turns": int(getattr(self.context, "last_omitted_turns", 0) or 0),
+        }
+        metadata = {
+            "system_prompt_chars": len(system_prompt),
+            "message_count": len(messages),
+            "history_messages": max(0, len(messages) - 1),
+            "tool_count": len(tool_names),
+            "direct_tools": direct_tools,
+            "discovered_tools": discovered_tools,
+            "repository_context": repository_loaded,
+            "repository_modules": repo_modules,
+            "repository_references": repo_references,
+            "repository_tokens": repo_tokens,
+            "memory_context": memory_loaded,
+            "memory_files": memory_files,
+            "skills": skill_names,
+            "compaction_entries": len(compaction_entries),
+            "compaction_summary_chars": len(last_summary) if last_summary else 0,
+            "estimated_tokens": int(getattr(self.context, "last_estimated_tokens", 0) or 0),
+            "omitted_turns": int(getattr(self.context, "last_omitted_turns", 0) or 0),
+        }
+        return {"capture": capture_output, "metadata": metadata}
+
     def _build_provider_request(
+        self, turn: int, step: int
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        telemetry = self.telemetry or get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._build_provider_request_inner(turn, step)
+        with telemetry.observation(
+            "context.build",
+            as_type="span",
+            input={"turn": turn, "step": step, "plan_mode": bool(self.plan_mode)},
+            metadata={
+                "provider": self.config.provider,
+                "model": self.config.model,
+                "session_id": self.session_manager.session_id if self.session_manager is not None else None,
+            },
+        ) as observation:
+            messages, tool_specs = self._build_provider_request_inner(turn, step)
+            payload = self._context_trace_payload(messages, tool_specs)
+            observation.update(
+                output=payload["capture"],
+                metadata=payload["metadata"],
+            )
+            return messages, tool_specs
+
+    def _build_provider_request_inner(
         self, turn: int, step: int
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         self.refresh_skills()
@@ -1285,7 +1613,26 @@ class AgentSession:
             return {"sessionId": None, "workspace": str(self.workspace)}
         return self.session_manager.session_info()
 
+    def _observe_trace_event(self, event: AgentEvent) -> None:
+        trace = self._active_request_trace
+        if trace is None or not getattr(trace, "active", False):
+            return
+        event_type = getattr(event, "type", None)
+        if event_type == "retry":
+            self._trace_metrics["retries"] = int(self._trace_metrics.get("retries", 0)) + 1
+        elif event_type == "tool_execution_start":
+            calls = self._trace_metrics.setdefault("tool_calls", set())
+            if isinstance(calls, set):
+                calls.add(getattr(event, "tool_call_id", ""))
+        elif event_type == "turn_start":
+            step = getattr(event, "step", 0)
+            if isinstance(step, int):
+                self._trace_metrics["iterations"] = max(
+                    int(self._trace_metrics.get("iterations", 0)), step
+                )
+
     def _publish(self, event: AgentEvent) -> None:
+        self._observe_trace_event(event)
         self.state.apply_event(event)
         self.events.emit(event)
 
@@ -1343,6 +1690,91 @@ class AgentSession:
         )
 
     def run_turn(self, user_input: str) -> TurnResult:
+        """Run one prompt through the minimal loop under one root telemetry trace."""
+        if self.state.is_running:
+            raise RuntimeError("Agent session is already running a turn.")
+        telemetry = self.telemetry or get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._run_turn_untraced(user_input)
+        session_id = (
+            self.session_manager.session_id if self.session_manager is not None else None
+        )
+        turn_id = f"turn_{uuid.uuid4().hex[:12]}"
+        started_wall = datetime.now(timezone.utc).isoformat()
+        self._trace_metrics = {"iterations": 0, "tool_calls": set(), "retries": 0}
+        root_metadata = {
+            "session_id": session_id,
+            "turn_id": turn_id,
+            "workspace": str(self.workspace),
+            "provider": self.config.provider,
+            "model": self.config.model,
+            "plan_mode": bool(self.plan_mode),
+            "started_at": started_wall,
+        }
+        with telemetry.request_trace(
+            "pico.request",
+            input={
+                "user_request": user_input,
+                "workspace": str(self.workspace),
+                "session_id": session_id,
+                "turn_id": turn_id,
+            },
+            metadata=root_metadata,
+            session_id=session_id,
+            trace_name="pico.request",
+        ) as trace:
+            self._active_request_trace = trace
+            self.last_trace_id = trace.trace_id or self.last_trace_id
+            try:
+                result = self._run_turn_untraced(user_input)
+            except BaseException as exc:
+                trace.set_error(
+                    exc,
+                    metadata={
+                        "session_id": session_id,
+                        "turn_id": turn_id,
+                        "finished_at": datetime.now(timezone.utc).isoformat(),
+                    },
+                )
+                raise
+            else:
+                tool_call_ids = self._trace_metrics.get("tool_calls", set())
+                tool_call_count = len(tool_call_ids) if isinstance(tool_call_ids, set) else 0
+                status_level = (
+                    "WARNING"
+                    if result.stop_reason in {"cancelled", "max_steps", "blocked"}
+                    else None
+                )
+                trace.update(
+                    output={
+                        "final_response": result.content,
+                        "stop_reason": result.stop_reason,
+                    },
+                    metadata={
+                        "session_id": session_id,
+                        "turn_id": turn_id,
+                        "trace_id": self.last_trace_id,
+                        "finished_at": datetime.now(timezone.utc).isoformat(),
+                        "status": result.stop_reason,
+                        "stop_reason": result.stop_reason,
+                        "duration_ms": round(result.elapsed * 1000, 2),
+                        "iterations": int(self._trace_metrics.get("iterations", 0)),
+                        "llm_requests": result.steps,
+                        "tool_call_count": tool_call_count,
+                        "retries": int(self._trace_metrics.get("retries", 0)),
+                        "prompt_tokens": result.prompt_tokens,
+                        "completion_tokens": result.completion_tokens,
+                        "total_tokens": result.prompt_tokens + result.completion_tokens,
+                        "cancelled": result.stop_reason == "cancelled",
+                    },
+                    level=status_level,
+                    status_message=result.stop_reason if status_level else None,
+                )
+                return result
+            finally:
+                self._active_request_trace = None
+
+    def _run_turn_untraced(self, user_input: str) -> TurnResult:
         """Run one prompt through the minimal loop and return its outcome."""
         if self.state.is_running:
             raise RuntimeError("Agent session is already running a turn.")

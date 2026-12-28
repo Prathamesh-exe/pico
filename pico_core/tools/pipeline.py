@@ -24,6 +24,11 @@ from ..core.events import (
 )
 from ..errors import ToolError
 from ..providers.llm import ToolCall
+from ..telemetry import (
+    copy_telemetry_context,
+    get_telemetry,
+    run_in_telemetry_context,
+)
 from .base import ToolContext, ToolRegistry, ToolResult
 from .validation import ToolValidationError, validate_tool_arguments
 
@@ -279,13 +284,61 @@ class ToolPipeline:
         step: int = 0,
         plan_mode: bool = False,
     ) -> list[ToolResult]:
-        """Execute a batch preserving input order and safe scheduling.
+        """Execute a batch preserving input order and safe scheduling."""
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._execute_many_inner(tool_calls, step=step, plan_mode=plan_mode)
+        calls = list(tool_calls)
+        with telemetry.observation(
+            "tool.batch",
+            as_type="span",
+            input={
+                "calls": [
+                    {
+                        "id": self._call_id(call),
+                        "name": self._tool_name(call),
+                        "arguments": _tool_call_arguments(call),
+                    }
+                    for call in calls
+                ]
+            },
+            metadata={
+                "step": step,
+                "plan_mode": bool(plan_mode),
+                "call_count": len(calls),
+            },
+        ) as observation:
+            results = self._execute_many_inner(calls, step=step, plan_mode=plan_mode)
+            observation.update(
+                output={
+                    "results": [
+                        {
+                            "id": self._call_id(call),
+                            "name": self._tool_name(call),
+                            "ok": result.ok,
+                            "is_error": result.is_error,
+                            "cancelled": result.cancelled,
+                            "summary": result.summary[:200],
+                        }
+                        for call, result in zip(calls, results)
+                    ]
+                },
+                metadata={
+                    "tool_calls": len(calls),
+                    "error_count": sum(1 for result in results if result.is_error),
+                    "cancelled": any(result.cancelled for result in results),
+                },
+            )
+            return results
 
-        Contiguous runs of parallel-safe calls execute concurrently; calls whose
-        tool requires sequential execution split the batch. Results are always
-        returned in the original tool-call order. If a call is cancelled, the
-        remaining calls receive explicit cancelled results without execution.
-        """
+    def _execute_many_inner(
+        self,
+        tool_calls: Sequence[ToolCall],
+        *,
+        step: int,
+        plan_mode: bool,
+    ) -> list[ToolResult]:
+        """Execute a batch preserving input order and safe scheduling."""
         calls = list(tool_calls)
         if not calls:
             return []
@@ -324,7 +377,145 @@ class ToolPipeline:
         return [result if result is not None else _cancelled_result() for result in results]
 
     # ------------------------------------------------------------------ lifecycle
+    def _tool_category(self, tool_name: str, *, depth: int) -> str:
+        tool = self.registry.get(tool_name)
+        if depth > 0 or (tool is not None and tool.exposure == "internal"):
+            return "internal"
+        if tool is None:
+            return "unknown"
+        if tool.exposure == "direct":
+            return "direct"
+        return "discovered"
+
+    def _finish_tool_observation(
+        self,
+        observation: Any,
+        tool_call: ToolCall,
+        result: ToolResult,
+        *,
+        skipped: bool = False,
+    ) -> None:
+        if not getattr(observation, "active", False):
+            return
+        name = self._tool_name(tool_call)
+        content = result.content if isinstance(result.content, str) else str(result.content or "")
+        details = result.details if isinstance(result.details, Mapping) else {}
+        error_type = details.get("error_type")
+        permission_denied = content.startswith("Permission denied") or bool(
+            details.get("permission_denied")
+        )
+        exit_code: int | None = None
+        for key in ("exit_code", "exitCode", "returncode"):
+            value = details.get(key)
+            if isinstance(value, int) and not isinstance(value, bool):
+                exit_code = value
+                break
+        metadata: dict[str, Any] = {
+            "tool_name": name,
+            "tool_call_id": self._call_id(tool_call),
+            "ok": result.ok,
+            "is_error": result.is_error,
+            "cancelled": result.cancelled,
+            "skipped": skipped,
+            "summary": result.summary[:300],
+            "duration_ms": round(float(result.duration) * 1000, 2),
+            "validation_error": bool(details.get("validation_error")) or error_type == "invalid_arguments",
+            "permission_denied": permission_denied,
+            "progress_updates": len(result.progress),
+        }
+        if error_type is not None:
+            metadata["error_type"] = str(error_type)
+        if exit_code is not None:
+            metadata["exit_code"] = exit_code
+        if isinstance(result.structured, Mapping):
+            for key in ("exit_code", "exitCode", "returncode"):
+                value = result.structured.get(key)
+                if isinstance(value, int) and not isinstance(value, bool):
+                    metadata.setdefault("exit_code", value)
+        if isinstance(details.get("nested_calls"), list):
+            metadata["nested_calls"] = len(details["nested_calls"])
+        output = {
+            "content": content,
+            "summary": result.summary,
+            "structured": result.structured,
+            "details": details,
+        }
+        level: str | None = None
+        status_message: str | None = None
+        if result.cancelled:
+            level = "WARNING"
+            status_message = result.summary or "cancelled"
+        elif result.is_error:
+            level = "ERROR"
+            status_message = (content or result.summary or "tool error")[:1200]
+        try:
+            observation.update(
+                output=output,
+                metadata=metadata,
+                level=level,
+                status_message=status_message,
+            )
+        except Exception:
+            pass
+
     def _run_started_call(
+        self,
+        tool_call: ToolCall,
+        *,
+        step: int,
+        plan_mode: bool,
+        parent_call_id: str | None,
+        depth: int,
+        internal: bool,
+        started_at: float,
+    ) -> ToolResult:
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._run_started_call_inner(
+                tool_call,
+                step=step,
+                plan_mode=plan_mode,
+                parent_call_id=parent_call_id,
+                depth=depth,
+                internal=internal,
+                started_at=started_at,
+            )
+        name = self._tool_name(tool_call)
+        tool = self.registry.get(name)
+        metadata = {
+            "tool_call_id": self._call_id(tool_call),
+            "tool_name": name,
+            "category": self._tool_category(name, depth=depth),
+            "exposure": tool.exposure if tool is not None else None,
+            "execution_mode": self._execution_mode(name),
+            "step": step,
+            "depth": depth,
+            "parent_call_id": parent_call_id,
+            "internal": bool(internal),
+        }
+        with telemetry.observation(
+            "tool.call",
+            as_type="tool",
+            input={
+                "tool_name": name,
+                "tool_call_id": self._call_id(tool_call),
+                "arguments": _tool_call_arguments(tool_call),
+            },
+            metadata=metadata,
+        ) as observation:
+            result = self._run_started_call_inner(
+                tool_call,
+                step=step,
+                plan_mode=plan_mode,
+                parent_call_id=parent_call_id,
+                depth=depth,
+                internal=internal,
+                started_at=started_at,
+            )
+            self._finish_tool_observation(observation, tool_call, result)
+            return result
+
+    def _run_started_call_inner(
         self,
         tool_call: ToolCall,
         *,
@@ -718,37 +909,73 @@ class ToolPipeline:
 
     # ------------------------------------------------------------------ parallel/cancel
     def _execute_cancelled_skipped(self, tool_call: ToolCall, *, step: int) -> ToolResult:
-        started_at = time.monotonic()
-        execution_mode = self._execution_mode(self._tool_name(tool_call))
-        self._emit_start(
-            tool_call,
-            step=step,
-            parent_call_id=None,
-            depth=0,
-            execution_mode=execution_mode,
-        )
-        result = self._finalize_result(
-            _cancelled_result(skipped=True),
-            duration=time.monotonic() - started_at,
-            parent_call_id=None,
-            depth=0,
-            progress=[],
-        )
-        self._emit_end(tool_call, result, step=step, parent_call_id=None, depth=0)
-        return result
+        telemetry = get_telemetry()
+        with telemetry.observation(
+            "tool.call",
+            as_type="tool",
+            input={
+                "tool_name": self._tool_name(tool_call),
+                "tool_call_id": self._call_id(tool_call),
+                "arguments": _tool_call_arguments(tool_call),
+            },
+            metadata={
+                "tool_name": self._tool_name(tool_call),
+                "tool_call_id": self._call_id(tool_call),
+                "category": self._tool_category(self._tool_name(tool_call), depth=0),
+                "step": step,
+                "skipped": True,
+            },
+        ) as observation:
+            started_at = time.monotonic()
+            execution_mode = self._execution_mode(self._tool_name(tool_call))
+            self._emit_start(
+                tool_call,
+                step=step,
+                parent_call_id=None,
+                depth=0,
+                execution_mode=execution_mode,
+            )
+            result = self._finalize_result(
+                _cancelled_result(skipped=True),
+                duration=time.monotonic() - started_at,
+                parent_call_id=None,
+                depth=0,
+                progress=[],
+            )
+            self._emit_end(tool_call, result, step=step, parent_call_id=None, depth=0)
+            self._finish_tool_observation(observation, tool_call, result, skipped=True)
+            return result
 
     def _emit_cancelled_end(
         self, tool_call: ToolCall, *, step: int, skipped: bool = True
     ) -> ToolResult:
-        result = self._finalize_result(
-            _cancelled_result(skipped=skipped),
-            duration=0.0,
-            parent_call_id=None,
-            depth=0,
-            progress=[],
-        )
-        self._emit_end(tool_call, result, step=step, parent_call_id=None, depth=0)
-        return result
+        telemetry = get_telemetry()
+        with telemetry.observation(
+            "tool.call",
+            as_type="tool",
+            input={
+                "tool_name": self._tool_name(tool_call),
+                "tool_call_id": self._call_id(tool_call),
+                "arguments": _tool_call_arguments(tool_call),
+            },
+            metadata={
+                "tool_name": self._tool_name(tool_call),
+                "tool_call_id": self._call_id(tool_call),
+                "category": self._tool_category(self._tool_name(tool_call), depth=0),
+                "step": step,
+                "skipped": skipped,
+            },
+        ) as observation:
+            result = self._finalize_result(
+                _cancelled_result(skipped=skipped),
+                duration=0.0,
+                parent_call_id=None,
+                depth=0,
+                progress=[],
+            )
+            self._emit_end(tool_call, result, step=step, parent_call_id=None, depth=0)
+            self._finish_tool_observation(observation, tool_call, result, skipped=skipped)
+            return result
 
     def _future_result(
         self, future: Future[ToolResult], tool_call: ToolCall, *, step: int
@@ -796,8 +1023,11 @@ class ToolPipeline:
         interrupted: KeyboardInterrupt | None = None
         try:
             for index, tool_call in enumerate(batch):
+                context = copy_telemetry_context()
                 futures[
                     executor.submit(
+                        run_in_telemetry_context,
+                        context,
                         self._run_started_call,
                         tool_call,
                         step=step,

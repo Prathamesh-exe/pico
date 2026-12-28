@@ -8,6 +8,7 @@ from typing import Any, Callable, cast
 
 from ..config import Config
 from ..sessions.context import ContextManager
+from ..telemetry import get_telemetry
 from .events import (
     AgentEndEvent,
     AgentEvent,
@@ -145,6 +146,43 @@ class AgentLoop:
 
     def run(self, prompt: str, provider: LLMProvider) -> TurnResult:
         """Run one prompt to completion, including any tool-calling turns."""
+        telemetry = get_telemetry()
+        if not getattr(telemetry, "active", False):
+            return self._run_inner(prompt, provider)
+        with telemetry.observation(
+            "agent.loop",
+            as_type="agent",
+            input={"prompt": prompt},
+            metadata={
+                "plan_mode": self.plan_mode,
+                "max_steps": self.config.max_steps,
+                "provider": getattr(self.config, "provider", None),
+                "model": getattr(self.config, "model", None),
+            },
+        ) as observation:
+            result = self._run_inner(prompt, provider)
+            warning = result.stop_reason in {"cancelled", "blocked", "max_steps"}
+            observation.update(
+                output={
+                    "content": result.content,
+                    "stop_reason": result.stop_reason,
+                },
+                metadata={
+                    "steps": result.steps,
+                    "iterations": result.steps,
+                    "llm_requests": result.steps,
+                    "stop_reason": result.stop_reason,
+                    "elapsed_ms": round(result.elapsed * 1000, 2),
+                    "prompt_tokens": result.prompt_tokens,
+                    "completion_tokens": result.completion_tokens,
+                    "cancelled": result.stop_reason == "cancelled",
+                },
+                level="WARNING" if warning else None,
+                status_message=result.stop_reason if warning else None,
+            )
+            return result
+
+    def _run_inner(self, prompt: str, provider: LLMProvider) -> TurnResult:
         started = time.monotonic()
         prompt_tokens = 0
         completion_tokens = 0
