@@ -22,11 +22,13 @@ from .models import (
     StartupStatus,
 )
 from .module_detector import DetectionResult, ModuleDetector
+from .navigation import ExplorationState
 from .scanner import RepositoryScanner
 
 __all__ = [
     "DetectionResult",
     "DocWriteResult",
+    "ExplorationState",
     "FileSignature",
     "FreshnessDetector",
     "FreshnessReport",

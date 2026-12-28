@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from .models import GENERATED_MARKER, ModuleRecord, utc_now
 
@@ -91,14 +91,47 @@ class DocumentationGenerator:
                     doc=doc_link,
                 )
             )
+        module_by_id = {module.id: module for module in modules}
+        relationships: list[str] = []
+        for module in modules:
+            targets = list(dict.fromkeys([*module.depends_on, *module.references]))
+            rendered: list[str] = []
+            for ref in targets:
+                if ref in {module.id, module.path}:
+                    continue
+                target = module_by_id.get(ref)
+                if target is not None:
+                    rendered.append(f"`{ref}` (module at `{target.path}`)")
+                else:
+                    rendered.append(f"`{ref}`")
+                if len(rendered) >= 8:
+                    break
+            if rendered:
+                relationships.append(f"- `{module.id}` -> " + ", ".join(rendered))
+            if module.referenced_by:
+                inbound = ", ".join(f"`{item}`" for item in module.referenced_by[:8])
+                relationships.append(f"- `{module.id}` <- referenced by {inbound}")
+        if len(relationships) > 80:
+            relationships = relationships[:80] + [
+                "- ... (more relationships in module documents and `.pico/index.json`)"
+            ]
+        if not relationships:
+            relationships = [
+                "- (none recorded; follow module documents and filesystem tools to discover relationships)"
+            ]
         lines.extend(
             [
                 "",
+                "## Module relationships",
+                "",
+                *relationships,
+                "",
                 "## Router guidance",
                 "",
-                "- Use module ids/paths and entry points to choose a module, then read its module document.",
-                "- Read and search actual source files with `read_file`, `list_dir`, and `search_files` before acting.",
-                "- Documentation can be stale after repository changes; source code is authoritative.",
+                "- Start here: use module ids/paths, summaries, and entry points to choose the first module, then read its module document.",
+                "- Module documents include Related locations and Referenced by. Follow relevant references across folders and modules when the task requires it; a module boundary is a navigation hint, not an architectural boundary.",
+                "- Read and search actual source files with `read_file`, `list_dir`, `search_files` (grep), and `find_files` (glob) before acting. Prefer documented paths/references over broad scans; avoid repeatedly searching already inspected directories and loading unrelated modules.",
+                "- Documentation can be stale after repository changes; source code is authoritative. If exploration reveals missing relationships or locations, report them and refresh with `/map refresh` or `/map`.",
                 "",
             ]
         )
@@ -111,6 +144,7 @@ class DocumentationGenerator:
         *,
         generated_at: str | None = None,
         git: dict[str, Any] | None = None,
+        module_lookup: Mapping[str, ModuleRecord] | None = None,
     ) -> str:
         timestamp = generated_at or utc_now()
         module_files = sorted((str(rel) for rel in files), key=str.lower)
@@ -155,6 +189,39 @@ class DocumentationGenerator:
             "## Depends on",
             "",
             *_bullets(f"`{item}`" for item in module.depends_on[:20]),
+            "",
+            "## Related locations",
+            "",
+            *_bullets(
+                [
+                    (
+                        f"`{ref}` - module at `{module_lookup[ref].path}` (doc `{module_lookup[ref].doc or '(none)'}`)"
+                        if module_lookup and ref in module_lookup
+                        else f"`{ref}` - referenced file or directory"
+                    )
+                    for ref in module.references[:24]
+                ],
+                empty="- (none recorded; expand exploration with `list_dir`, `search_files`, or `find_files`)",
+            ),
+            "",
+            "## Referenced by",
+            "",
+            *_bullets(
+                [
+                    (
+                        f"`{ref}` - module at `{module_lookup[ref].path}` (doc `{module_lookup[ref].doc or '(none)'}`)"
+                        if module_lookup and ref in module_lookup
+                        else f"`{ref}`"
+                    )
+                    for ref in module.referenced_by[:20]
+                ],
+                empty="- (none recorded yet)",
+            ),
+            "",
+            "## Navigation",
+            "",
+            "- Use Related locations and Referenced by to continue into other folders when this module does not contain enough context; verify findings in source.",
+            "- If documentation is insufficient or missing a relationship, explore progressively with `list_dir`, `search_files`, and `find_files`, and refresh with `/map refresh` or `/map`.",
             "",
             "## Files",
             "",

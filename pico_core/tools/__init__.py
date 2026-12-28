@@ -14,6 +14,7 @@ from .base import (
 )
 from .files import (
     EDIT_FILE_TOOL,
+    FIND_FILES_TOOL,
     LIST_DIR_TOOL,
     READ_FILE_TOOL,
     SEARCH_FILES_TOOL,
@@ -39,6 +40,7 @@ def build_default_registry(*, search_provider: SearchProvider | None = None) -> 
             EDIT_FILE_TOOL,
             LIST_DIR_TOOL,
             SEARCH_FILES_TOOL,
+            FIND_FILES_TOOL,
             make_web_search_tool(search_provider),
             RUN_SHELL_TOOL,
             UPDATE_PLAN_TOOL,

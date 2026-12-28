@@ -97,6 +97,29 @@ class FreshnessDetector:
                 continue
             stale.setdefault(module.id, [])
 
+        # A documented reference that no longer exists makes its owning module
+        # documentation stale too, so selective refresh updates Related locations.
+        current_dirs: set[str] = set()
+        for rel in current_files:
+            parts = rel.split("/")
+            for index in range(1, len(parts)):
+                current_dirs.add("/".join(parts[:index]))
+        module_ids = {module.id for module in modules}
+        for module in modules:
+            for ref in module.references:
+                if not ref or ref in {module.id, module.path}:
+                    continue
+                if ref in module_ids:
+                    target_exists = any(
+                        rel in current_set
+                        for rel, signature in old_files.items()
+                        if signature.module_id == ref
+                    )
+                else:
+                    target_exists = ref in current_set or ref in current_dirs
+                if not target_exists:
+                    mark(module.id, ref)
+
         for values in stale.values():
             values.sort(key=str.lower)
         # Empty stale entries can come from removed modules; retain them so refresh

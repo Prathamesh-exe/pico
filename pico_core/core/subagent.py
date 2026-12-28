@@ -18,7 +18,7 @@ from ..providers.llm import LLMProvider
 from ..permissions import DenyApprover, PermissionManager
 from ..planner import Plan
 from ..tools.base import ToolContext, ToolRegistry
-from ..tools.files import LIST_DIR_TOOL, READ_FILE_TOOL, SEARCH_FILES_TOOL
+from ..tools.files import FIND_FILES_TOOL, LIST_DIR_TOOL, READ_FILE_TOOL, SEARCH_FILES_TOOL
 from ..tui.ui import NullUI
 
 
@@ -67,7 +67,9 @@ class SubagentResult:
 
 def build_readonly_registry() -> ToolRegistry:
     """Filesystem inspection tools only; no write, edit, shell, or web tools."""
-    return ToolRegistry([READ_FILE_TOOL, LIST_DIR_TOOL, SEARCH_FILES_TOOL])
+    return ToolRegistry(
+        [READ_FILE_TOOL, LIST_DIR_TOOL, SEARCH_FILES_TOOL, FIND_FILES_TOOL]
+    )
 
 
 class SubagentManager:

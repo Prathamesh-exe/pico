@@ -116,7 +116,7 @@ def test_system_prompt_contains_project_awareness_and_todos(tmp_path: Path) -> N
     plan_mode_system = context.build_messages()[0]["content"]
     assert "Plan mode (ACTIVE)" in plan_mode_system
     assert "Mode: PLAN (read-only)" in plan_mode_system
-    assert "Only read_file, list_dir, search_files, web_search, and update_plan are available" in plan_mode_system
+    assert "Only read_file, list_dir, search_files, find_files, web_search, and update_plan are available" in plan_mode_system
 
 
 def test_system_prompt_without_pico_md_or_files(tmp_path: Path) -> None:

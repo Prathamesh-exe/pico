@@ -6,7 +6,7 @@ import pytest
 
 from pico_core.errors import ToolError
 from pico_core.permissions import ApprovalDecision
-from pico_core.tools.files import edit_file, list_dir, read_file, search_files, write_file
+from pico_core.tools.files import edit_file, find_files, list_dir, read_file, search_files, write_file
 from tests.helpers import RecordingApprover, make_ctx
 
 
@@ -302,6 +302,61 @@ def test_search_files_regex_include_ignore_and_limits(tmp_path: Path) -> None:
 
     single = search_files({"pattern": "World", "path": "src/app.py"}, ctx)
     assert "src/app.py:2:" in single.content
+
+
+def test_find_files_globs_scoping_ignore_and_limits(tmp_path: Path) -> None:
+    (tmp_path / "src" / "nested").mkdir(parents=True)
+    (tmp_path / "src" / "app.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "src" / "util.py").write_text("y = 2\n", encoding="utf-8")
+    (tmp_path / "src" / "nested" / "deep.py").write_text("z = 3\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# Readme\n", encoding="utf-8")
+    (tmp_path / "ignored.py").write_text("ignored\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("ignored.py\n", encoding="utf-8")
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "hidden.py").write_text("hidden\n", encoding="utf-8")
+    ctx = make_ctx(tmp_path)
+
+    py_files = find_files({"pattern": "*.py"}, ctx)
+    assert py_files.ok is True
+    assert "src/app.py" in py_files.content
+    assert "src/util.py" in py_files.content
+    assert "src/nested/deep.py" in py_files.content
+    assert "ignored.py" not in py_files.content
+    assert ".git/hidden.py" not in py_files.content
+    assert "Found 3 files" in py_files.content
+
+    nested = find_files({"pattern": "src/**/*.py"}, ctx)
+    assert "src/app.py" in nested.content
+    assert "src/util.py" in nested.content
+    assert "src/nested/deep.py" in nested.content
+    assert "README.md" not in nested.content
+
+    scoped = find_files({"pattern": "*.py", "path": "src"}, ctx)
+    assert "src/app.py" in scoped.content
+    assert "README.md" not in scoped.content and "docs" not in scoped.content
+
+    single = find_files({"pattern": "README.md"}, ctx)
+    assert "Found 1 file" in single.content and "README.md" in single.content
+
+    limited = find_files({"pattern": "*.py", "max_results": 1}, ctx)
+    assert "limit 1 reached" in limited.content
+    assert limited.summary == "1 file"
+
+    no_match = find_files({"pattern": "*.rs"}, ctx)
+    assert no_match.ok is True
+    assert "No files matching" in no_match.content
+    assert no_match.summary == "0 files"
+
+    with pytest.raises(ToolError, match="required"):
+        find_files({}, ctx)
+    with pytest.raises(ToolError, match="Unknown argument"):
+        find_files({"pattern": "*.py", "glob": "*.py"}, ctx)
+    with pytest.raises(ToolError, match="must be >= 1"):
+        find_files({"pattern": "*.py", "max_results": 0}, ctx)
+    with pytest.raises(ToolError, match="must be <= 500"):
+        find_files({"pattern": "*.py", "max_results": 501}, ctx)
+    with pytest.raises(ToolError, match="does not exist"):
+        find_files({"pattern": "*.py", "path": "missing"}, ctx)
 
 
 def test_search_files_errors(tmp_path: Path) -> None:

@@ -30,7 +30,7 @@ def _shell_label() -> str:
 def _plan_mode_block() -> str:
     return (
         "## Plan mode (ACTIVE)\n"
-        "You are in read-only Plan mode. Only read_file, list_dir, search_files, web_search, and update_plan are available. "
+        "You are in read-only Plan mode. Only read_file, list_dir, search_files, find_files, web_search, and update_plan are available. "
         "Do not claim to have changed files or run commands.\n"
         "Investigate enough to make the plan concrete: which files matter, what you will change, the main risks, "
         "and how to verify the result. Record the plan with update_plan, then present it briefly and tell the user "
@@ -124,14 +124,14 @@ def _project_context_block(codebase: CodebaseInfo) -> str:
         file_lines = "\n".join(f"- {path}" for path in shown)
         if total > len(shown) or codebase.truncated:
             file_lines += (
-                f"\n- ... ({total_label} files discovered in total; use list_dir or search_files for the rest)"
+                f"\n- ... ({total_label} files discovered in total; use list_dir, search_files, or find_files for the rest)"
             )
     else:
         file_lines = "- (no files discovered)"
     parts.append(
         "## Project snapshot (startup)\n"
         f"Files ({len(shown)} shown of {total_label}):\n{file_lines}\n"
-        "This snapshot was taken at startup. Use list_dir or search_files to see the current state or files "
+        "This snapshot was taken at startup. Use list_dir, search_files, or find_files to see the current state or files "
         "created since then."
     )
     return "\n\n".join(parts)
@@ -162,7 +162,11 @@ def build_system_prompt_sections(
         "## Operating rules\n"
         "- Work only inside the workspace and use relative paths with the file tools.\n"
         "- Inspect before you change: read the relevant files, search the codebase, and check assumptions. "
-        "Never invent file contents, paths, or command output.\n"
+        "When repository documentation/router context is available, start there, read referenced source files, "
+        "and follow relevant references across folders/modules; treat module boundaries as navigation hints, "
+        "not limits. Use list_dir, search_files, and find_files progressively, prefer documented/referenced "
+        "locations over broad scans, avoid rescanning already-inspected paths or loading unrelated modules, "
+        "and verify important findings in source. Never invent file contents, paths, or command output.\n"
         "- Prefer focused changes. Use edit_file for targeted edits and write_file for new files or full "
         "rewrites. Read a file before editing it when unsure.\n"
         "- After changing code, verify with the most relevant tests or checks using run_shell when useful. "

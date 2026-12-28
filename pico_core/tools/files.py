@@ -275,6 +275,70 @@ def _matches_include(rel: str, include: str) -> bool:
     return fnmatch.fnmatch(rel, include) or fnmatch.fnmatch(PurePosixPath(rel).name, include)
 
 
+def _matches_glob(rel: str, pattern: str) -> bool:
+    cleaned = pattern.replace("\\", "/").strip()
+    if not cleaned:
+        return False
+    try:
+        path = PurePosixPath(rel)
+        patterns = [cleaned]
+        if "**/" in cleaned:
+            patterns.append(cleaned.replace("**/", ""))
+        if cleaned.startswith("**/"):
+            patterns.append(cleaned[3:])
+        for candidate in patterns:
+            if candidate and path.match(candidate):
+                return True
+    except ValueError:
+        pass
+    if "/" not in cleaned and fnmatch.fnmatch(PurePosixPath(rel).name, cleaned):
+        return True
+    return False
+
+
+def find_files(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    check_keys(args, {"pattern", "path", "max_results"})
+    pattern = require_str(args, "pattern")
+    raw_path = optional_str(args, "path", ".", allow_empty=False) or "."
+    max_results = optional_int(args, "max_results", 100, minimum=1, maximum=500) or 100
+
+    target = resolve_workspace_path(ctx, raw_path, must_exist=True, allow_root=True)
+    target_rel = relative_display(ctx, target)
+    if target.is_file():
+        candidates: Any = [target_rel]
+    elif target.is_dir():
+        candidates = iter_project_files(ctx.workspace, ignore_dirs=ctx.config.extra_ignore_dirs)
+        if target_rel != ".":
+            prefix = target_rel + "/"
+            candidates = (rel for rel in candidates if rel.startswith(prefix))
+    else:
+        raise ToolError(f"Not a file or directory: {target_rel}")
+
+    matches: list[str] = []
+    limit_reached = False
+    for rel in candidates:
+        if not _matches_glob(rel, pattern):
+            continue
+        matches.append(rel)
+        if len(matches) >= max_results:
+            limit_reached = True
+            break
+    if not matches:
+        location = f" in {target_rel}" if target_rel != "." else ""
+        return ToolResult(
+            content=f"No files matching {pattern!r}{location}.",
+            ok=True,
+            summary="0 files",
+        )
+    qualifier = f" (limit {max_results} reached)" if limit_reached else ""
+    header = f"Found {len(matches)} file{'s' if len(matches) != 1 else ''} matching {pattern!r}{qualifier}:"
+    return ToolResult(
+        content=header + "\n" + "\n".join(matches),
+        ok=True,
+        summary=f"{len(matches)} file{'s' if len(matches) != 1 else ''}",
+    )
+
+
 def search_files(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     check_keys(args, {"pattern", "path", "include", "max_results", "case_sensitive"})
     pattern = require_str(args, "pattern")
@@ -437,7 +501,8 @@ SEARCH_FILES_TOOL = Tool(
     description=(
         "Search file contents inside the workspace with a Python regular expression. Respects .gitignore, "
         "skips binary and large files, and returns matches as path:line: text. Use include (for example '*.py' "
-        "or 'src/*.ts') to narrow the search."
+        "or 'src/*.ts') to narrow the search. Prefer scoping path and include to referenced modules or folders "
+        "instead of repeatedly searching the whole repository."
     ),
     parameters={
         "type": "object",
@@ -452,6 +517,28 @@ SEARCH_FILES_TOOL = Tool(
         "additionalProperties": False,
     },
     handler=search_files,
+    mutating=False,
+    plan_allowed=True,
+)
+
+FIND_FILES_TOOL = Tool(
+    name="find_files",
+    description=(
+        "Find workspace files matching a shell-style glob pattern (for example '*.py', 'src/**/*.ts', "
+        "'pyproject.toml'). Respects .gitignore and returns workspace-relative paths. Use it to narrow "
+        "progressive exploration to a referenced folder or symbol instead of scanning unrelated directories."
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "pattern": {"type": "string", "description": "Shell-style glob for workspace-relative paths or file names, e.g. '*.py' or 'src/**/*.ts'."},
+            "path": {"type": "string", "description": "Optional file or directory to scope the search, relative to the workspace root. Defaults to '.'."},
+            "max_results": {"type": "integer", "description": "Maximum matching paths to return (1-500). Defaults to 100.", "minimum": 1, "maximum": 500},
+        },
+        "required": ["pattern"],
+        "additionalProperties": False,
+    },
+    handler=find_files,
     mutating=False,
     plan_allowed=True,
 )

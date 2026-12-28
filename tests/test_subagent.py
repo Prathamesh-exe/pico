@@ -53,6 +53,7 @@ def test_subagent_reuses_readonly_tools_and_reports_structured_metrics(tmp_path:
         "read_file",
         "list_dir",
         "search_files",
+        "find_files",
     ]
     tool_result_message = provider.calls[1]["messages"][-1]
     assert tool_result_message["role"] == "tool" and tool_result_message["tool_call_id"] == "read_1"

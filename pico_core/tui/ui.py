@@ -392,7 +392,7 @@ class RichUI:
             return ""
         if name in {"read_file", "write_file", "edit_file", "list_dir"}:
             return self._clip(args.get("path", ""), 100)
-        if name == "search_files":
+        if name in {"search_files", "find_files"}:
             detail = self._clip(args.get("pattern", ""), 70)
             if args.get("path"):
                 detail += f" in {self._clip(args['path'], 40)}"

@@ -24,6 +24,12 @@ from .models import (
     utc_now,
 )
 from .module_detector import DetectionResult, ModuleDetector, fallback_findings
+from .references import (
+    MAX_MODULE_REFERENCES,
+    build_known_dirs,
+    normalize_reference,
+    resolve_target_module,
+)
 from .scanner import RepositoryScanner
 
 MAX_PROMPT_FILES = 80
@@ -158,8 +164,9 @@ class RepositoryMapper:
         prompt = (
             "You are a temporary repository exploration agent. Analyze exactly one logical module "
             "and return concise repository documentation findings.\n"
-            "You may only use read_file, list_dir, and search_files. Do not modify anything. "
-            "Do not read every file: inspect only the evidence needed for a useful summary.\n\n"
+            "You may only use read_file, list_dir, search_files, and find_files. Do not modify anything. "
+            "Do not read every file: start with entry/key files and follow only relevant references "
+            "into other folders or modules; never scan the entire repository or repeat identical searches.\n\n"
             f"Module id: {module.id}\n"
             f"Module name: {module.name}\n"
             f"Module path: {module.path}\n"
@@ -174,6 +181,7 @@ class RepositoryMapper:
             '"key_files": ["repository-relative/path", "..."], '
             '"entry_points": ["repository-relative/path", "..."], '
             '"dependencies": ["module-id", "..."], '
+            '"references": ["verified repository-relative file/directory path or module id referenced from this module"], '
             '"notes": "optional caveats"}'
         )
         return SubagentTask(
@@ -266,12 +274,33 @@ class RepositoryMapper:
                     target = item.strip()
                     if target != module.id:
                         dependencies.add(target)
+        known_dirs = build_known_dirs(files)
+        references = [
+            ref
+            for ref in module.references
+            if ref not in {module.id, module.path}
+        ]
+        raw_references = raw.get("references")
+        if isinstance(raw_references, list):
+            for item in raw_references:
+                ref = normalize_reference(
+                    item,
+                    module_path=module.path,
+                    files=files,
+                    known_dirs=known_dirs,
+                    module_ids=valid_module_ids,
+                )
+                if ref is None or ref in {module.id, module.path}:
+                    continue
+                if ref not in references:
+                    references.append(ref)
         return {
             "summary": summary,
             "responsibilities": responsibilities,
             "key_files": key_files,
             "entry_points": entry_points,
             "depends_on": sorted(dependencies)[:MAX_DEPENDENCIES],
+            "references": references[:MAX_MODULE_REFERENCES],
         }
 
     def _apply_findings(
@@ -294,6 +323,30 @@ class RepositoryMapper:
             module.depends_on = [str(item) for item in findings["depends_on"] if str(item).strip()][
                 :MAX_DEPENDENCIES
             ]
+        if isinstance(findings.get("references"), list):
+            module.references = [
+                str(item) for item in findings["references"] if str(item).strip()
+            ][:MAX_MODULE_REFERENCES]
+
+    def _recompute_referenced_by(self, index: RepositoryIndex) -> None:
+        module_map = index.module_map()
+        known_dirs = build_known_dirs(index.files.keys())
+        inbound: dict[str, set[str]] = {module.id: set() for module in index.modules}
+        for module in index.modules:
+            targets = list(dict.fromkeys([*module.depends_on, *module.references]))
+            for ref in targets:
+                target_id, _kind = resolve_target_module(
+                    ref,
+                    module_map=module_map,
+                    files=index.files,
+                    known_dirs=known_dirs,
+                )
+                if target_id and target_id != module.id and target_id in inbound:
+                    inbound[target_id].add(module.id)
+        for module in index.modules:
+            module.referenced_by = sorted(
+                inbound.get(module.id, ()), key=str.lower
+            )[:MAX_MODULE_REFERENCES]
 
     def _explore(
         self,
@@ -370,6 +423,7 @@ class RepositoryMapper:
     ) -> tuple[list[str], list[str], bool, bool]:
         docs_written: list[str] = []
         docs_skipped: list[str] = []
+        module_lookup = index.module_map()
         for module in index.modules:
             existing_doc = self.index_manager.read_generated_markdown(module.doc)
             should_generate = generate_module_ids is None or module.id in generate_module_ids
@@ -380,6 +434,7 @@ class RepositoryMapper:
                 index.module_files(module.id),
                 generated_at=index.generated_at,
                 git=index.git,
+                module_lookup=module_lookup,
             )
             try:
                 outcome = self.index_manager.write_generated_markdown(module.doc, content)
@@ -464,6 +519,7 @@ class RepositoryMapper:
             if module.id in findings:
                 self._apply_findings(module, findings[module.id])
             module.mapped_at = timestamp
+        self._recompute_referenced_by(index)
         docs_written, docs_skipped, router_written, index_saved = self._write_outputs(
             index, generate_module_ids=None, warnings=warnings
         )
@@ -522,6 +578,7 @@ class RepositoryMapper:
                 detected.summary = previous.summary
                 detected.responsibilities = list(previous.responsibilities)
                 detected.key_files = list(previous.key_files)
+                detected.references = list(previous.references)
                 detected.mapped_at = previous.mapped_at
                 if previous.entry_points and not detected.entry_points:
                     detected.entry_points = list(previous.entry_points)
@@ -555,6 +612,16 @@ class RepositoryMapper:
             if module.id in findings:
                 self._apply_findings(module, findings[module.id])
             module.mapped_at = timestamp
+        old_inbound = {
+            module.id: tuple(module.referenced_by) for module in old_map.values()
+        }
+        self._recompute_referenced_by(new_index)
+        inbound_changed = {
+            module.id
+            for module in new_index.modules
+            if module.id in old_map
+            and tuple(module.referenced_by) != old_inbound.get(module.id, ())
+        }
         # Modules that disappeared are removed from the index; generated docs are cleaned up.
         removed_docs: list[str] = []
         for old_id, old_module in old_map.items():
@@ -563,7 +630,7 @@ class RepositoryMapper:
             if old_module.doc and self.index_manager.remove_generated_markdown(old_module.doc):
                 removed_docs.append(old_module.doc)
 
-        generate_ids = {module.id for module in explore_modules}
+        generate_ids = {module.id for module in explore_modules} | inbound_changed
         docs_written, docs_skipped, router_written, index_saved = self._write_outputs(
             new_index, generate_module_ids=generate_ids, warnings=warnings
         )

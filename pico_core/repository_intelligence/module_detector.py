@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from .models import ModuleRecord
+from .references import (
+    MAX_MODULE_REFERENCES,
+    build_known_dirs,
+    extract_path_references,
+)
 
 MANIFEST_NAMES = frozenset(
     {
@@ -204,6 +209,7 @@ def fallback_findings(module: ModuleRecord, files: Sequence[str]) -> dict[str, A
         "summary": summary,
         "responsibilities": responsibilities,
         "key_files": key_files[:8],
+        "references": list(module.references),
     }
 
 
@@ -400,6 +406,7 @@ class ModuleDetector:
                 if "/" in module.path:
                     alias_to_module.setdefault(module.path.replace("/", "."), module.id)
         known_files = set(all_files)
+        known_dirs = build_known_dirs(all_files)
         for module in modules:
             module_files = sorted(grouped.get(module.path, []), key=str.lower)
             code_files = [rel for rel in module_files if rel.endswith(_SOURCE_EXTS)]
@@ -408,16 +415,21 @@ class ModuleDetector:
             samples = samples[: self.max_import_files]
             imports: set[str] = set()
             dependencies: set[str] = set()
+            references: set[str] = set()
             for rel in samples:
                 text = _safe_read_text(self.workspace, rel, self.max_file_bytes)
                 if not text:
                     continue
+                references.update(
+                    extract_path_references(rel, text, known_files, known_dirs)
+                )
                 if rel.endswith(_PYTHON_EXTS):
                     for spec in _python_import_specifiers(text):
                         target = alias_to_module.get(spec)
                         if target is not None and target != module.id:
                             imports.add(spec)
                             dependencies.add(target)
+                            references.add(target)
                 if rel.endswith(_JS_EXTS):
                     for match in _JS_IMPORT_RE.finditer(text):
                         spec = match.group(1)
@@ -426,12 +438,21 @@ class ModuleDetector:
                         target_file = _resolve_js_relative(rel, spec, known_files)
                         if target_file is None:
                             continue
+                        references.add(target_file)
                         target = file_modules.get(target_file)
                         if target is not None and target != module.id:
                             imports.add(spec)
                             dependencies.add(target)
             module.imports = sorted(imports)
             module.depends_on = sorted(dependencies)
+            module.references = sorted(
+                (
+                    ref
+                    for ref in references
+                    if ref not in {module.id, module.path}
+                ),
+                key=str.lower,
+            )[:MAX_MODULE_REFERENCES]
 
 
 __all__ = [

@@ -28,11 +28,15 @@ from ..sessions.context import ContextManager, estimate_messages_tokens
 from ..errors import LLMError
 from .events import (
     MESSAGE_END,
+    TOOL_EXECUTION_END,
+    TOOL_EXECUTION_START,
     TOOL_EXECUTION_UPDATE,
     AgentEvent,
     EventEmitter,
     MessageEndEvent,
     RetryEvent,
+    ToolExecutionEndEvent,
+    ToolExecutionStartEvent,
     ToolExecutionUpdateEvent,
     TreeNavigationEndEvent,
     TreeNavigationStartEvent,
@@ -313,6 +317,9 @@ class AgentSession:
         self._session_message_unsub: Callable[[], None] | None = None
         self._session_state_dirty = False
         self.subscribe(TOOL_EXECUTION_UPDATE, self._on_tool_execution_update)
+        self._navigation_tool_args: dict[str, tuple[str, dict[str, Any]]] = {}
+        self.subscribe(TOOL_EXECUTION_START, self._on_tool_execution_start)
+        self.subscribe(TOOL_EXECUTION_END, self._on_tool_execution_end)
         if session_manager is not None:
             self._attach_session_manager(session_manager, reset_runtime=False)
 
@@ -439,6 +446,32 @@ class AgentSession:
             and event.update.get("type") == "todos_updated"
         ):
             self._session_state_dirty = True
+
+    def _on_tool_execution_start(self, event: AgentEvent) -> None:
+        if not isinstance(event, ToolExecutionStartEvent):
+            return
+        if event.tool_name not in {"read_file", "list_dir", "search_files", "find_files"}:
+            return
+        if isinstance(event.arguments, dict):
+            self._navigation_tool_args[event.tool_call_id] = (
+                event.tool_name,
+                dict(event.arguments),
+            )
+
+    def _on_tool_execution_end(self, event: AgentEvent) -> None:
+        if not isinstance(event, ToolExecutionEndEvent):
+            return
+        recorded = self._navigation_tool_args.pop(event.tool_call_id, None)
+        if recorded is None or not event.ok or event.is_error:
+            return
+        manager = getattr(self, "repository_intelligence", None)
+        if manager is None:
+            return
+        tool_name, arguments = recorded
+        try:
+            manager.record_tool_exploration(tool_name, arguments)
+        except Exception:
+            pass
 
     def mark_session_state_dirty(self) -> None:
         """Mark runtime prompt/tool state as changed for the next request."""
@@ -791,6 +824,10 @@ class AgentSession:
         self.provider.new_session()
         self.clear_all_queues()
         self.state.reset()
+        manager = getattr(self, "repository_intelligence", None)
+        if manager is not None:
+            manager.begin_navigation_task("")
+        self._navigation_tool_args.clear()
 
     # ------------------------------------------------------------- observability
     def subscribe(
@@ -1322,6 +1359,13 @@ class AgentSession:
             prompt = (
                 f"{prompt}\n\n{start.inject_context}" if prompt else start.inject_context
             )
+        manager = getattr(self, "repository_intelligence", None)
+        if manager is not None:
+            try:
+                manager.begin_navigation_task(user_input)
+            except Exception:
+                pass
+        self._navigation_tool_args.clear()
         self.refresh_skills()
         if self._skills_prompt_out_of_sync():
             self._session_state_dirty = True

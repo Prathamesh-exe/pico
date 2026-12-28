@@ -85,6 +85,18 @@ class RepositoryScan:
         }
 
 
+def _normalize_reference_entry(value: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise IndexValidationError("Module reference must be a non-empty string.")
+    normalized = value.replace("\\", "/").strip()
+    if normalized.startswith("/") or (len(normalized) > 1 and normalized[1] == ":"):
+        raise IndexValidationError(f"Module reference must be relative: {value!r}")
+    parts = PurePosixPath(normalized).parts
+    if any(part in {"", ".", ".."} for part in parts):
+        raise IndexValidationError(f"Module reference is unsafe: {value!r}")
+    return "/".join(parts)
+
+
 @dataclass
 class ModuleRecord:
     """One logical module discovered in the repository."""
@@ -101,6 +113,8 @@ class ModuleRecord:
     manifests: list[str] = field(default_factory=list)
     imports: list[str] = field(default_factory=list)
     depends_on: list[str] = field(default_factory=list)
+    references: list[str] = field(default_factory=list)
+    referenced_by: list[str] = field(default_factory=list)
     doc: str = ""
     file_count: int = 0
     mapped_at: str | None = None
@@ -119,6 +133,8 @@ class ModuleRecord:
             "manifests": list(self.manifests),
             "imports": list(self.imports),
             "dependsOn": list(self.depends_on),
+            "references": list(self.references),
+            "referencedBy": list(self.referenced_by),
             "doc": self.doc,
             "fileCount": self.file_count,
             "mappedAt": self.mapped_at,
@@ -141,6 +157,9 @@ class ModuleRecord:
             if not isinstance(raw, list) or any(not isinstance(item, str) for item in raw):
                 raise IndexValidationError(f"Module field {key!r} must be a list of strings.")
             return list(raw)
+
+        def reference_list(key: str) -> list[str]:
+            return [_normalize_reference_entry(item) for item in string_list(key)]
 
         doc = data.get("doc", "")
         if not isinstance(doc, str):
@@ -169,6 +188,8 @@ class ModuleRecord:
             manifests=string_list("manifests"),
             imports=string_list("imports"),
             depends_on=string_list("dependsOn"),
+            references=reference_list("references"),
+            referenced_by=reference_list("referencedBy"),
             doc=doc,
             file_count=file_count,
             mapped_at=mapped_at,
