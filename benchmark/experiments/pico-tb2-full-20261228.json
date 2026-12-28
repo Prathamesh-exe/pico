@@ -1,0 +1,1787 @@
+{
+  "schema_version": 1,
+  "experiment_id": "pico-tb2-full-20261228",
+  "created_at": "2026-12-28T14:13:50Z",
+  "agent": {
+    "label": "pico",
+    "name": null,
+    "import_path": "pico_agent:PicoAgent",
+    "model_name": "opencode-go/deepseek-v4.1-flash",
+    "provider": "opencode-go",
+    "model_id": "deepseek-v4.1-flash",
+    "base_url": "https://opencode.ai/inference/go/openai/v1",
+    "model_api_key_name": "OPENCODE_API_KEY",
+    "model_api_format": "openai_chat_completions",
+    "kwargs": {
+      "max_steps": 30
+    },
+    "model_free": false,
+    "observed_version": "0.1.0"
+  },
+  "dataset": {
+    "source": "terminal-bench/terminal-bench-2@latest",
+    "version": "1.0.0",
+    "digest": "sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+    "local_path": "benchmark/datasets/terminal-bench-2",
+    "total_tasks": 89,
+    "selected_tasks": [
+      "adaptive-rejection-sampler",
+      "bn-fit-modify",
+      "break-filter-js-from-html",
+      "build-cython-ext",
+      "build-pmars",
+      "build-pov-ray",
+      "caffe-cifar-10",
+      "cancel-async-tasks",
+      "chess-best-move",
+      "circuit-fibsqrt",
+      "cobol-modernization",
+      "code-from-image",
+      "compile-compcert",
+      "configure-git-webserver",
+      "constraints-scheduling",
+      "count-dataset-tokens",
+      "crack-7z-hash",
+      "custom-memory-heap-crash",
+      "db-wal-recovery",
+      "distribution-search",
+      "dna-assembly",
+      "dna-insert",
+      "extract-elf",
+      "extract-moves-from-video",
+      "feal-differential-cryptanalysis",
+      "feal-linear-cryptanalysis",
+      "filter-js-from-html",
+      "financial-document-processor",
+      "fix-code-vulnerability",
+      "fix-git",
+      "fix-ocaml-gc",
+      "gcode-to-text",
+      "git-leak-recovery",
+      "git-multibranch",
+      "gpt2-codegolf",
+      "headless-terminal",
+      "hf-model-inference",
+      "install-windows-3-11",
+      "kv-store-grpc",
+      "large-scale-text-editing",
+      "largest-eigenval",
+      "llm-inference-batching-scheduler",
+      "log-summary-date-ranges",
+      "mailman",
+      "make-doom-for-mips",
+      "make-mips-interpreter",
+      "mcmc-sampling-stan",
+      "merge-diff-arc-agi-task",
+      "model-extraction-relu-logits",
+      "modernize-scientific-stack",
+      "mteb-leaderboard",
+      "mteb-retrieve",
+      "multi-source-data-merger",
+      "nginx-request-logging",
+      "openssl-selfsigned-cert",
+      "overfull-hbox",
+      "password-recovery",
+      "path-tracing",
+      "path-tracing-reverse",
+      "polyglot-c-py",
+      "polyglot-rust-c",
+      "portfolio-optimization",
+      "protein-assembly",
+      "prove-plus-comm",
+      "pypi-server",
+      "pytorch-model-cli",
+      "pytorch-model-recovery",
+      "qemu-alpine-ssh",
+      "qemu-startup",
+      "query-optimize",
+      "raman-fitting",
+      "regex-chess",
+      "regex-log",
+      "reshard-c4-data",
+      "rstan-to-pystan",
+      "sam-cell-seg",
+      "sanitize-git-repo",
+      "schemelike-metacircular-eval",
+      "sparql-university",
+      "sqlite-db-truncate",
+      "sqlite-with-gcov",
+      "torch-pipeline-parallelism",
+      "torch-tensor-parallelism",
+      "train-fasttext",
+      "tune-mjcf",
+      "video-processing",
+      "vulnerable-secret",
+      "winning-avg-corewars",
+      "write-compressor"
+    ],
+    "n_selected_tasks": 89,
+    "selection_file": "benchmark/pilot_tasks.txt",
+    "selection_file_sha256": "db13e7b1dcf149a9af3f56ab8a07ecc9350cbad958629b339e922e02012ebfaa",
+    "selection_rule": "CPU-only tasks with agent timeout <= 1200 s and memory <= 4096 MB, sorted by name, then 10 evenly spaced indices round(i*(n-1)/9) for i=0..9",
+    "selected_task_content_sha256": "3f805216b67bf30df0599573794079c0ce2486c9756b1f34072a60891b455446"
+  },
+  "settings": {
+    "n_samples": 1,
+    "n_concurrent_trials": 2,
+    "timeout_multiplier": 1.0,
+    "agent_timeout_multiplier": null,
+    "verifier_timeout_multiplier": null,
+    "agent_setup_timeout_multiplier": null,
+    "environment_build_timeout_multiplier": null,
+    "environment": {
+      "type": "docker",
+      "delete": true
+    },
+    "attempts_per_task": 1,
+    "agent_timeouts_sec": {
+      "adaptive-rejection-sampler": 900.0,
+      "bn-fit-modify": 3600.0,
+      "break-filter-js-from-html": 1200.0,
+      "build-cython-ext": 900.0,
+      "build-pmars": 900.0,
+      "build-pov-ray": 12000.0,
+      "caffe-cifar-10": 1200.0,
+      "cancel-async-tasks": 900.0,
+      "chess-best-move": 900.0,
+      "circuit-fibsqrt": 3600.0,
+      "cobol-modernization": 900.0,
+      "code-from-image": 1200.0,
+      "compile-compcert": 2400.0,
+      "configure-git-webserver": 900.0,
+      "constraints-scheduling": 1200.0,
+      "count-dataset-tokens": 900.0,
+      "crack-7z-hash": 900.0,
+      "custom-memory-heap-crash": 1800.0,
+      "db-wal-recovery": 900.0,
+      "distribution-search": 3600.0,
+      "dna-assembly": 1800.0,
+      "dna-insert": 1800.0,
+      "extract-elf": 900.0,
+      "extract-moves-from-video": 1800.0,
+      "feal-differential-cryptanalysis": 1800.0,
+      "feal-linear-cryptanalysis": 1800.0,
+      "filter-js-from-html": 1800.0,
+      "financial-document-processor": 1200.0,
+      "fix-code-vulnerability": 900.0,
+      "fix-git": 900.0,
+      "fix-ocaml-gc": 3600.0,
+      "gcode-to-text": 900.0,
+      "git-leak-recovery": 900.0,
+      "git-multibranch": 900.0,
+      "gpt2-codegolf": 900.0,
+      "headless-terminal": 900.0,
+      "hf-model-inference": 900.0,
+      "install-windows-3-11": 3600.0,
+      "kv-store-grpc": 900.0,
+      "large-scale-text-editing": 1200.0,
+      "largest-eigenval": 900.0,
+      "llm-inference-batching-scheduler": 1800.0,
+      "log-summary-date-ranges": 900.0,
+      "mailman": 1800.0,
+      "make-doom-for-mips": 900.0,
+      "make-mips-interpreter": 1800.0,
+      "mcmc-sampling-stan": 1800.0,
+      "merge-diff-arc-agi-task": 900.0,
+      "model-extraction-relu-logits": 900.0,
+      "modernize-scientific-stack": 600.0,
+      "mteb-leaderboard": 3600.0,
+      "mteb-retrieve": 1800.0,
+      "multi-source-data-merger": 900.0,
+      "nginx-request-logging": 900.0,
+      "openssl-selfsigned-cert": 900.0,
+      "overfull-hbox": 750.0,
+      "password-recovery": 900.0,
+      "path-tracing": 1800.0,
+      "path-tracing-reverse": 1800.0,
+      "polyglot-c-py": 900.0,
+      "polyglot-rust-c": 900.0,
+      "portfolio-optimization": 3600.0,
+      "protein-assembly": 1800.0,
+      "prove-plus-comm": 900.0,
+      "pypi-server": 900.0,
+      "pytorch-model-cli": 900.0,
+      "pytorch-model-recovery": 900.0,
+      "qemu-alpine-ssh": 900.0,
+      "qemu-startup": 900.0,
+      "query-optimize": 900.0,
+      "raman-fitting": 900.0,
+      "regex-chess": 3600.0,
+      "regex-log": 900.0,
+      "reshard-c4-data": 3600.0,
+      "rstan-to-pystan": 1800.0,
+      "sam-cell-seg": 7200.0,
+      "sanitize-git-repo": 900.0,
+      "schemelike-metacircular-eval": 2400.0,
+      "sparql-university": 900.0,
+      "sqlite-db-truncate": 900.0,
+      "sqlite-with-gcov": 900.0,
+      "torch-pipeline-parallelism": 900.0,
+      "torch-tensor-parallelism": 900.0,
+      "train-fasttext": 3600.0,
+      "tune-mjcf": 900.0,
+      "video-processing": 3600.0,
+      "vulnerable-secret": 900.0,
+      "winning-avg-corewars": 3600.0,
+      "write-compressor": 900.0
+    },
+    "verifier_timeouts_sec": {
+      "adaptive-rejection-sampler": 900.0,
+      "bn-fit-modify": 3600.0,
+      "break-filter-js-from-html": 1200.0,
+      "build-cython-ext": 900.0,
+      "build-pmars": 900.0,
+      "build-pov-ray": 12000.0,
+      "caffe-cifar-10": 1200.0,
+      "cancel-async-tasks": 900.0,
+      "chess-best-move": 900.0,
+      "circuit-fibsqrt": 3600.0,
+      "cobol-modernization": 900.0,
+      "code-from-image": 1200.0,
+      "compile-compcert": 2400.0,
+      "configure-git-webserver": 900.0,
+      "constraints-scheduling": 1200.0,
+      "count-dataset-tokens": 900.0,
+      "crack-7z-hash": 900.0,
+      "custom-memory-heap-crash": 1800.0,
+      "db-wal-recovery": 900.0,
+      "distribution-search": 3600.0,
+      "dna-assembly": 1800.0,
+      "dna-insert": 1800.0,
+      "extract-elf": 900.0,
+      "extract-moves-from-video": 1800.0,
+      "feal-differential-cryptanalysis": 1800.0,
+      "feal-linear-cryptanalysis": 1800.0,
+      "filter-js-from-html": 900.0,
+      "financial-document-processor": 1200.0,
+      "fix-code-vulnerability": 900.0,
+      "fix-git": 900.0,
+      "fix-ocaml-gc": 3600.0,
+      "gcode-to-text": 900.0,
+      "git-leak-recovery": 900.0,
+      "git-multibranch": 900.0,
+      "gpt2-codegolf": 900.0,
+      "headless-terminal": 900.0,
+      "hf-model-inference": 900.0,
+      "install-windows-3-11": 3600.0,
+      "kv-store-grpc": 900.0,
+      "large-scale-text-editing": 1200.0,
+      "largest-eigenval": 900.0,
+      "llm-inference-batching-scheduler": 1800.0,
+      "log-summary-date-ranges": 900.0,
+      "mailman": 1800.0,
+      "make-doom-for-mips": 900.0,
+      "make-mips-interpreter": 1800.0,
+      "mcmc-sampling-stan": 1800.0,
+      "merge-diff-arc-agi-task": 900.0,
+      "model-extraction-relu-logits": 900.0,
+      "modernize-scientific-stack": 600.0,
+      "mteb-leaderboard": 3600.0,
+      "mteb-retrieve": 1800.0,
+      "multi-source-data-merger": 900.0,
+      "nginx-request-logging": 900.0,
+      "openssl-selfsigned-cert": 900.0,
+      "overfull-hbox": 360.0,
+      "password-recovery": 900.0,
+      "path-tracing": 1800.0,
+      "path-tracing-reverse": 1800.0,
+      "polyglot-c-py": 900.0,
+      "polyglot-rust-c": 900.0,
+      "portfolio-optimization": 3600.0,
+      "protein-assembly": 1800.0,
+      "prove-plus-comm": 900.0,
+      "pypi-server": 900.0,
+      "pytorch-model-cli": 900.0,
+      "pytorch-model-recovery": 900.0,
+      "qemu-alpine-ssh": 900.0,
+      "qemu-startup": 900.0,
+      "query-optimize": 900.0,
+      "raman-fitting": 900.0,
+      "regex-chess": 3600.0,
+      "regex-log": 900.0,
+      "reshard-c4-data": 3600.0,
+      "rstan-to-pystan": 1800.0,
+      "sam-cell-seg": 7200.0,
+      "sanitize-git-repo": 900.0,
+      "schemelike-metacircular-eval": 2400.0,
+      "sparql-university": 900.0,
+      "sqlite-db-truncate": 900.0,
+      "sqlite-with-gcov": 900.0,
+      "torch-pipeline-parallelism": 900.0,
+      "torch-tensor-parallelism": 900.0,
+      "train-fasttext": 3600.0,
+      "tune-mjcf": 900.0,
+      "video-processing": 3600.0,
+      "vulnerable-secret": 900.0,
+      "winning-avg-corewars": 3600.0,
+      "write-compressor": 900.0
+    },
+    "resources": {
+      "adaptive-rejection-sampler": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "bn-fit-modify": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "break-filter-js-from-html": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "build-cython-ext": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "build-pmars": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "build-pov-ray": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "caffe-cifar-10": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "cancel-async-tasks": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "chess-best-move": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "circuit-fibsqrt": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "cobol-modernization": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "code-from-image": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "compile-compcert": {
+        "cpus": 2,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "configure-git-webserver": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "constraints-scheduling": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "count-dataset-tokens": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "crack-7z-hash": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "custom-memory-heap-crash": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "db-wal-recovery": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "distribution-search": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "dna-assembly": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "dna-insert": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "extract-elf": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "extract-moves-from-video": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "feal-differential-cryptanalysis": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "feal-linear-cryptanalysis": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "filter-js-from-html": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "financial-document-processor": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "fix-code-vulnerability": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "fix-git": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "fix-ocaml-gc": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "gcode-to-text": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "git-leak-recovery": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "git-multibranch": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "gpt2-codegolf": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "headless-terminal": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "hf-model-inference": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "install-windows-3-11": {
+        "cpus": 2,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "kv-store-grpc": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "large-scale-text-editing": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "largest-eigenval": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "llm-inference-batching-scheduler": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "log-summary-date-ranges": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "mailman": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "make-doom-for-mips": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "make-mips-interpreter": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "mcmc-sampling-stan": {
+        "cpus": 4,
+        "memory_mb": 8192,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "merge-diff-arc-agi-task": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "model-extraction-relu-logits": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "modernize-scientific-stack": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "mteb-leaderboard": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "mteb-retrieve": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "multi-source-data-merger": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "nginx-request-logging": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "openssl-selfsigned-cert": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "overfull-hbox": {
+        "cpus": 2,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "password-recovery": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "path-tracing": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "path-tracing-reverse": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "polyglot-c-py": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "polyglot-rust-c": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "portfolio-optimization": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "protein-assembly": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "prove-plus-comm": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "pypi-server": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "pytorch-model-cli": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "pytorch-model-recovery": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "qemu-alpine-ssh": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "qemu-startup": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "query-optimize": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "raman-fitting": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "regex-chess": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "regex-log": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "reshard-c4-data": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "rstan-to-pystan": {
+        "cpus": 4,
+        "memory_mb": 8192,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "sam-cell-seg": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "sanitize-git-repo": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "schemelike-metacircular-eval": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "sparql-university": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "sqlite-db-truncate": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "sqlite-with-gcov": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "torch-pipeline-parallelism": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "torch-tensor-parallelism": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "train-fasttext": {
+        "cpus": 1,
+        "memory_mb": 4096,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "tune-mjcf": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "video-processing": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "vulnerable-secret": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "winning-avg-corewars": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      },
+      "write-compressor": {
+        "cpus": 1,
+        "memory_mb": 2048,
+        "gpus": 0,
+        "allow_internet": true
+      }
+    },
+    "task_metadata": {
+      "adaptive-rejection-sampler": {
+        "category": "scientific-computing",
+        "difficulty": "medium",
+        "tags": [
+          "applied-statistics",
+          "adaptive-rejection-sampling",
+          "Bayesian-inference",
+          "simulation"
+        ]
+      },
+      "bn-fit-modify": {
+        "category": "scientific-computing",
+        "difficulty": "hard",
+        "tags": [
+          "bayesian-network",
+          "stats"
+        ]
+      },
+      "break-filter-js-from-html": {
+        "category": "security",
+        "difficulty": "medium",
+        "tags": [
+          "security"
+        ]
+      },
+      "build-cython-ext": {
+        "category": "debugging",
+        "difficulty": "medium",
+        "tags": [
+          "coding",
+          "dependency",
+          "compilation"
+        ]
+      },
+      "build-pmars": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "build-tools",
+          "compilation",
+          "debian",
+          "gaming",
+          "pmars",
+          "corewars"
+        ]
+      },
+      "build-pov-ray": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "build-tools",
+          "compilation",
+          "graphics",
+          "ray-tracing",
+          "legacy-software",
+          "research"
+        ]
+      },
+      "caffe-cifar-10": {
+        "category": "machine-learning",
+        "difficulty": "medium",
+        "tags": [
+          "cnn",
+          "caffe"
+        ]
+      },
+      "cancel-async-tasks": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "async",
+          "concurrency",
+          "python"
+        ]
+      },
+      "chess-best-move": {
+        "category": "games",
+        "difficulty": "medium",
+        "tags": []
+      },
+      "circuit-fibsqrt": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "software-engineering"
+        ]
+      },
+      "cobol-modernization": {
+        "category": "software-engineering",
+        "difficulty": "easy",
+        "tags": [
+          "coding"
+        ]
+      },
+      "code-from-image": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "ocr"
+        ]
+      },
+      "compile-compcert": {
+        "category": "system-administration",
+        "difficulty": "medium",
+        "tags": [
+          "compilation",
+          "compilers"
+        ]
+      },
+      "configure-git-webserver": {
+        "category": "system-administration",
+        "difficulty": "hard",
+        "tags": [
+          "system",
+          "version-control",
+          "web"
+        ]
+      },
+      "constraints-scheduling": {
+        "category": "personal-assistant",
+        "difficulty": "medium",
+        "tags": [
+          "calendar",
+          "scheduling",
+          "constraint-satisfaction",
+          "ics-parsing",
+          "temporal-reasoning"
+        ]
+      },
+      "count-dataset-tokens": {
+        "category": "model-training",
+        "difficulty": "medium",
+        "tags": [
+          "machine-learning",
+          "data",
+          "datasets",
+          "tokenization",
+          "huggingface"
+        ]
+      },
+      "crack-7z-hash": {
+        "category": "security",
+        "difficulty": "medium",
+        "tags": [
+          "decrypt",
+          "security",
+          "file-operations"
+        ]
+      },
+      "custom-memory-heap-crash": {
+        "category": "debugging",
+        "difficulty": "medium",
+        "tags": [
+          "cpp",
+          "memory-management",
+          "debugging"
+        ]
+      },
+      "db-wal-recovery": {
+        "category": "file-operations",
+        "difficulty": "medium",
+        "tags": [
+          "database",
+          "encryption",
+          "recovery"
+        ]
+      },
+      "distribution-search": {
+        "category": "machine-learning",
+        "difficulty": "medium",
+        "tags": [
+          "coding",
+          "statistics",
+          "machine-learning"
+        ]
+      },
+      "dna-assembly": {
+        "category": "scientific-computing",
+        "difficulty": "hard",
+        "tags": [
+          "biology",
+          "cloning"
+        ]
+      },
+      "dna-insert": {
+        "category": "scientific-computing",
+        "difficulty": "medium",
+        "tags": [
+          "biology",
+          "cloning"
+        ]
+      },
+      "extract-elf": {
+        "category": "file-operations",
+        "difficulty": "medium",
+        "tags": []
+      },
+      "extract-moves-from-video": {
+        "category": "file-operations",
+        "difficulty": "hard",
+        "tags": [
+          "file-operations",
+          "web",
+          "video-processing"
+        ]
+      },
+      "feal-differential-cryptanalysis": {
+        "category": "mathematics",
+        "difficulty": "hard",
+        "tags": [
+          "software-engineering"
+        ]
+      },
+      "feal-linear-cryptanalysis": {
+        "category": "mathematics",
+        "difficulty": "hard",
+        "tags": [
+          "software-engineering"
+        ]
+      },
+      "filter-js-from-html": {
+        "category": "security",
+        "difficulty": "medium",
+        "tags": [
+          "security"
+        ]
+      },
+      "financial-document-processor": {
+        "category": "data-processing",
+        "difficulty": "medium",
+        "tags": [
+          "ocr",
+          "image-processing",
+          "financial",
+          "file-operations"
+        ]
+      },
+      "fix-code-vulnerability": {
+        "category": "security",
+        "difficulty": "hard",
+        "tags": [
+          "security",
+          "code-vulnerability",
+          "common-weakness-enumeration"
+        ]
+      },
+      "fix-git": {
+        "category": "software-engineering",
+        "difficulty": "easy",
+        "tags": [
+          "coding",
+          "version-control"
+        ]
+      },
+      "fix-ocaml-gc": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "troubleshooting"
+        ]
+      },
+      "gcode-to-text": {
+        "category": "file-operations",
+        "difficulty": "medium",
+        "tags": [
+          "file-operations"
+        ]
+      },
+      "git-leak-recovery": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "git",
+          "security"
+        ]
+      },
+      "git-multibranch": {
+        "category": "system-administration",
+        "difficulty": "medium",
+        "tags": [
+          "system",
+          "version-control",
+          "web"
+        ]
+      },
+      "gpt2-codegolf": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": []
+      },
+      "headless-terminal": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "bash",
+          "terminal"
+        ]
+      },
+      "hf-model-inference": {
+        "category": "data-science",
+        "difficulty": "medium",
+        "tags": [
+          "api",
+          "coding",
+          "data-processing",
+          "data-science"
+        ]
+      },
+      "install-windows-3-11": {
+        "category": "system-administration",
+        "difficulty": "hard",
+        "tags": [
+          "virtualization",
+          "qemu",
+          "windows-3.11",
+          "vnc",
+          "sys-admin",
+          "retro-computing"
+        ]
+      },
+      "kv-store-grpc": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "coding",
+          "file-operations",
+          "system"
+        ]
+      },
+      "large-scale-text-editing": {
+        "category": "file-operations",
+        "difficulty": "medium",
+        "tags": [
+          "text-editing",
+          "large-scale-text-manipulation",
+          "vim",
+          "vim-macros"
+        ]
+      },
+      "largest-eigenval": {
+        "category": "mathematics",
+        "difficulty": "medium",
+        "tags": [
+          "coding",
+          "optimization",
+          "constraint",
+          "numerical-approximation"
+        ]
+      },
+      "llm-inference-batching-scheduler": {
+        "category": "machine-learning",
+        "difficulty": "hard",
+        "tags": [
+          "batching",
+          "inference",
+          "performance-optimization",
+          "scheduling"
+        ]
+      },
+      "log-summary-date-ranges": {
+        "category": "data-processing",
+        "difficulty": "medium",
+        "tags": [
+          "log-analysis",
+          "report-generation",
+          "data-processing"
+        ]
+      },
+      "mailman": {
+        "category": "system-administration",
+        "difficulty": "medium",
+        "tags": [
+          "email-server",
+          "mailing-list"
+        ]
+      },
+      "make-doom-for-mips": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "software-engineering"
+        ]
+      },
+      "make-mips-interpreter": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "software-engineering"
+        ]
+      },
+      "mcmc-sampling-stan": {
+        "category": "data-science",
+        "difficulty": "hard",
+        "tags": [
+          "R",
+          "stan",
+          "bayesian-statistics",
+          "mcmc"
+        ]
+      },
+      "merge-diff-arc-agi-task": {
+        "category": "debugging",
+        "difficulty": "medium",
+        "tags": [
+          "git",
+          "coding"
+        ]
+      },
+      "model-extraction-relu-logits": {
+        "category": "mathematics",
+        "difficulty": "hard",
+        "tags": [
+          "security"
+        ]
+      },
+      "modernize-scientific-stack": {
+        "category": "scientific-computing",
+        "difficulty": "medium",
+        "tags": [
+          "python-migration",
+          "scientific-computing",
+          "legacy-modernization",
+          "climate-science",
+          "data-processing"
+        ]
+      },
+      "mteb-leaderboard": {
+        "category": "data-science",
+        "difficulty": "medium",
+        "tags": [
+          "retrieval",
+          "mteb"
+        ]
+      },
+      "mteb-retrieve": {
+        "category": "data-science",
+        "difficulty": "medium",
+        "tags": [
+          "data-processing",
+          "data-science",
+          "mteb"
+        ]
+      },
+      "multi-source-data-merger": {
+        "category": "data-processing",
+        "difficulty": "medium",
+        "tags": [
+          "data-processing",
+          "etl",
+          "schema-mapping",
+          "conflict-resolution",
+          "pandas",
+          "parquet"
+        ]
+      },
+      "nginx-request-logging": {
+        "category": "system-administration",
+        "difficulty": "medium",
+        "tags": [
+          "web-server"
+        ]
+      },
+      "openssl-selfsigned-cert": {
+        "category": "security",
+        "difficulty": "medium",
+        "tags": [
+          "coding",
+          "file-operations",
+          "security",
+          "system"
+        ]
+      },
+      "overfull-hbox": {
+        "category": "debugging",
+        "difficulty": "easy",
+        "tags": [
+          "latex",
+          "document-processing",
+          "combinatorial-optimization"
+        ]
+      },
+      "password-recovery": {
+        "category": "security",
+        "difficulty": "hard",
+        "tags": [
+          "system",
+          "file-operations",
+          "troubleshooting"
+        ]
+      },
+      "path-tracing": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "images"
+        ]
+      },
+      "path-tracing-reverse": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "images"
+        ]
+      },
+      "polyglot-c-py": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "coding"
+        ]
+      },
+      "polyglot-rust-c": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "coding",
+          "no-verified-solution"
+        ]
+      },
+      "portfolio-optimization": {
+        "category": "optimization",
+        "difficulty": "medium",
+        "tags": [
+          "c-programming",
+          "python-extension",
+          "optimization"
+        ]
+      },
+      "protein-assembly": {
+        "category": "scientific-computing",
+        "difficulty": "hard",
+        "tags": [
+          "biology",
+          "cloning",
+          "proteins"
+        ]
+      },
+      "prove-plus-comm": {
+        "category": "software-engineering",
+        "difficulty": "easy",
+        "tags": [
+          "coding"
+        ]
+      },
+      "pypi-server": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "coding",
+          "system"
+        ]
+      },
+      "pytorch-model-cli": {
+        "category": "model-training",
+        "difficulty": "medium",
+        "tags": [
+          "coding",
+          "C",
+          "pytorch"
+        ]
+      },
+      "pytorch-model-recovery": {
+        "category": "model-training",
+        "difficulty": "medium",
+        "tags": [
+          "coding",
+          "pytorch",
+          "machine-learning"
+        ]
+      },
+      "qemu-alpine-ssh": {
+        "category": "system-administration",
+        "difficulty": "medium",
+        "tags": [
+          "sys-admin"
+        ]
+      },
+      "qemu-startup": {
+        "category": "system-administration",
+        "difficulty": "medium",
+        "tags": [
+          "sys-admin"
+        ]
+      },
+      "query-optimize": {
+        "category": "data-science",
+        "difficulty": "medium",
+        "tags": [
+          "query-optimization",
+          "sql-query"
+        ]
+      },
+      "raman-fitting": {
+        "category": "scientific-computing",
+        "difficulty": "medium",
+        "tags": [
+          "coding",
+          "fitting",
+          "analysis",
+          "physics"
+        ]
+      },
+      "regex-chess": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "software-engineering"
+        ]
+      },
+      "regex-log": {
+        "category": "data-processing",
+        "difficulty": "medium",
+        "tags": [
+          "regex",
+          "string-parsing",
+          "log-analysis"
+        ]
+      },
+      "reshard-c4-data": {
+        "category": "data-science",
+        "difficulty": "medium",
+        "tags": [
+          "coding",
+          "data-processing",
+          "file-operations"
+        ]
+      },
+      "rstan-to-pystan": {
+        "category": "data-science",
+        "difficulty": "medium",
+        "tags": [
+          "pystan",
+          "rstan",
+          "gaussian-process"
+        ]
+      },
+      "sam-cell-seg": {
+        "category": "data-science",
+        "difficulty": "hard",
+        "tags": [
+          "image-processing",
+          "machine-learning",
+          "histopathology"
+        ]
+      },
+      "sanitize-git-repo": {
+        "category": "security",
+        "difficulty": "medium",
+        "tags": [
+          "security",
+          "system",
+          "version-control"
+        ]
+      },
+      "schemelike-metacircular-eval": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "software-engineering"
+        ]
+      },
+      "sparql-university": {
+        "category": "data-querying",
+        "difficulty": "hard",
+        "tags": [
+          "knowledge-graph",
+          "sparql-query",
+          "information-retrieval"
+        ]
+      },
+      "sqlite-db-truncate": {
+        "category": "debugging",
+        "difficulty": "medium",
+        "tags": [
+          "file-operations"
+        ]
+      },
+      "sqlite-with-gcov": {
+        "category": "system-administration",
+        "difficulty": "medium",
+        "tags": [
+          "software-installation",
+          "system"
+        ]
+      },
+      "torch-pipeline-parallelism": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "system"
+        ]
+      },
+      "torch-tensor-parallelism": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "system"
+        ]
+      },
+      "train-fasttext": {
+        "category": "model-training",
+        "difficulty": "hard",
+        "tags": [
+          "data-processing",
+          "data-science"
+        ]
+      },
+      "tune-mjcf": {
+        "category": "scientific-computing",
+        "difficulty": "medium",
+        "tags": [
+          "mujoco",
+          "physics",
+          "simulation",
+          "numerical-optimization"
+        ]
+      },
+      "video-processing": {
+        "category": "video-processing",
+        "difficulty": "hard",
+        "tags": [
+          "video-processing"
+        ]
+      },
+      "vulnerable-secret": {
+        "category": "security",
+        "difficulty": "medium",
+        "tags": [
+          "security",
+          "file-operations"
+        ]
+      },
+      "winning-avg-corewars": {
+        "category": "software-engineering",
+        "difficulty": "medium",
+        "tags": [
+          "pmars",
+          "corewars",
+          "gaming"
+        ]
+      },
+      "write-compressor": {
+        "category": "software-engineering",
+        "difficulty": "hard",
+        "tags": [
+          "coding"
+        ]
+      }
+    },
+    "n_concurrent_trials_cli_override": true
+  },
+  "config": {
+    "path": "benchmark/configs/pico-tb2-full-20261228.json",
+    "content": {
+      "schema_version": 1,
+      "job_name": "pico-tb2-full-20261228",
+      "jobs_dir": "benchmark/jobs",
+      "n_concurrent_trials": 2,
+      "datasets": [
+        {
+          "path": "benchmark/datasets/terminal-bench-2",
+          "task_names": [
+            "adaptive-rejection-sampler",
+            "bn-fit-modify",
+            "break-filter-js-from-html",
+            "build-cython-ext",
+            "build-pmars",
+            "build-pov-ray",
+            "caffe-cifar-10",
+            "cancel-async-tasks",
+            "chess-best-move",
+            "circuit-fibsqrt",
+            "cobol-modernization",
+            "code-from-image",
+            "compile-compcert",
+            "configure-git-webserver",
+            "constraints-scheduling",
+            "count-dataset-tokens",
+            "crack-7z-hash",
+            "custom-memory-heap-crash",
+            "db-wal-recovery",
+            "distribution-search",
+            "dna-assembly",
+            "dna-insert",
+            "extract-elf",
+            "extract-moves-from-video",
+            "feal-differential-cryptanalysis",
+            "feal-linear-cryptanalysis",
+            "filter-js-from-html",
+            "financial-document-processor",
+            "fix-code-vulnerability",
+            "fix-git",
+            "fix-ocaml-gc",
+            "gcode-to-text",
+            "git-leak-recovery",
+            "git-multibranch",
+            "gpt2-codegolf",
+            "headless-terminal",
+            "hf-model-inference",
+            "install-windows-3-11",
+            "kv-store-grpc",
+            "large-scale-text-editing",
+            "largest-eigenval",
+            "llm-inference-batching-scheduler",
+            "log-summary-date-ranges",
+            "mailman",
+            "make-doom-for-mips",
+            "make-mips-interpreter",
+            "mcmc-sampling-stan",
+            "merge-diff-arc-agi-task",
+            "model-extraction-relu-logits",
+            "modernize-scientific-stack",
+            "mteb-leaderboard",
+            "mteb-retrieve",
+            "multi-source-data-merger",
+            "nginx-request-logging",
+            "openssl-selfsigned-cert",
+            "overfull-hbox",
+            "password-recovery",
+            "path-tracing",
+            "path-tracing-reverse",
+            "polyglot-c-py",
+            "polyglot-rust-c",
+            "portfolio-optimization",
+            "protein-assembly",
+            "prove-plus-comm",
+            "pypi-server",
+            "pytorch-model-cli",
+            "pytorch-model-recovery",
+            "qemu-alpine-ssh",
+            "qemu-startup",
+            "query-optimize",
+            "raman-fitting",
+            "regex-chess",
+            "regex-log",
+            "reshard-c4-data",
+            "rstan-to-pystan",
+            "sam-cell-seg",
+            "sanitize-git-repo",
+            "schemelike-metacircular-eval",
+            "sparql-university",
+            "sqlite-db-truncate",
+            "sqlite-with-gcov",
+            "torch-pipeline-parallelism",
+            "torch-tensor-parallelism",
+            "train-fasttext",
+            "tune-mjcf",
+            "video-processing",
+            "vulnerable-secret",
+            "winning-avg-corewars",
+            "write-compressor"
+          ]
+        }
+      ],
+      "agents": [
+        {
+          "import_path": "pico_agent:PicoAgent",
+          "model_name": "opencode-go/deepseek-v4.1-flash",
+          "base_url": "https://opencode.ai/inference/go/openai/v1",
+          "model_api_key_name": "OPENCODE_API_KEY",
+          "model_api_format": "openai_chat_completions",
+          "kwargs": {
+            "max_steps": 30
+          }
+        }
+      ]
+    }
+  },
+  "runtime": {
+    "environment": {
+      "platform": "Windows-11-10.0.26300-SP0",
+      "python": "3.13.18",
+      "docker": "Docker version 29.9.3, build 5457199",
+      "harbor": "0.31.0"
+    },
+    "repo": {
+      "commit": "96c3364f785a3cc78afc79d47bf6cca423bb4ca8",
+      "dirty": true,
+      "pico_package_version": "0.1.0"
+    },
+    "pico_wheel": {
+      "path": "benchmark/dist/pico_agent-0.1.0-py3-none-any.whl",
+      "filename": "pico_agent-0.1.0-py3-none-any.whl",
+      "sha256": "843db94f02fab5f113b97e35c9b93c2fcd840712bd1579de1f06c28702f47884"
+    }
+  },
+  "model_verification": {
+    "allowed_model_slug": "opencode-go/deepseek-v4.1-flash",
+    "allowed_base_url": "https://opencode.ai/inference/go/openai/v1",
+    "observed_agent_versions": [
+      "0.1.0"
+    ],
+    "observed_model_info": [
+      {
+        "name": "opencode-go/deepseek-v4.1-flash",
+        "provider": null
+      }
+    ],
+    "observed_response_models": [
+      "deepseek-v4.1-flash"
+    ],
+    "observed_model_usage_keys": [],
+    "observed_trial_agent_configs": [
+      {
+        "name": null,
+        "import_path": "pico_agent:PicoAgent",
+        "model_name": "opencode-go/deepseek-v4.1-flash",
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
+        "model_api_format": "openai_chat_completions",
+        "kwargs": {
+          "max_steps": 30
+        }
+      }
+    ],
+    "trials_with_token_usage": 85,
+    "trials_with_cost_usage": 0,
+    "trials_with_model_usage": 0
+  },
+  "results": {
+    "job_dir": "benchmark/jobs/pico-tb2-full-20261228",
+    "job_result_json": "benchmark/jobs/pico-tb2-full-20261228/result.json",
+    "n_trials": 89,
+    "n_passed": 55,
+    "n_failed": 30,
+    "n_errored": 2,
+    "n_timeout": 2,
+    "finished_at": "2026-12-28T19:43:48.742538",
+    "job_started_at": "2026-12-28T15:29:05.907037",
+    "log": "benchmark/logs/pico-tb2-full-20261228.log",
+    "harbor_exit_code": 0
+  }
+}

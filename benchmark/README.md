@@ -1,9 +1,9 @@
 # Pico Terminal-Bench 2.0 benchmark
 
-Reproducible Harbor/Docker benchmark harness for Pico, an OpenCode-v2 baseline,
-and a model-free Oracle reference on a deterministic 10-task subset of
-Terminal-Bench 2.0 (`terminal-bench/terminal-bench-2@latest`, version `1.0.0`,
-dataset digest `sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b`).
+Reproducible Harbor/Docker benchmark harness for Pico on the full 89-task
+Terminal-Bench 2.0 dataset (`terminal-bench/terminal-bench-2@latest`, version
+`1.0.0`, dataset digest `sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b`).
+The fixed 10-task pilot configs remain available for quick smoke checks.
 
 ## Rules enforced by this harness
 
@@ -12,10 +12,10 @@ dataset digest `sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e
   with `OPENAI_CHAT_COMPLETIONS`. `run_experiment.py` refuses other models and
   `benchmark/agents/pico_agent.py` rejects any other model slug. Oracle is
   model-free.
-- **Fair comparison:** every experiment uses the same 10 local tasks from the
-  pinned dataset, one attempt (`n_samples: 1`), `timeout_multiplier: 1.0`,
-  task-default timeouts/resources, and the same verifier. Only the agent
-  changes.
+- **Fair runs:** full runs use all 89 local tasks from the pinned dataset;
+  pilot runs use the fixed 10-task selection. Every run uses one attempt
+  (`n_samples: 1`), `timeout_multiplier: 1.0`, task-default timeouts/resources,
+  and the same verifier.
 - **No task or verifier edits:** `benchmark/datasets/terminal-bench-2/` is the
   exported upstream dataset. Do not edit instructions, tests, or verifier
   scripts to improve scores.
@@ -29,6 +29,7 @@ dataset digest `sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e
 
 | Path | Purpose |
 | --- | --- |
+| `configs/pico-tb2-full-20261228.json` | Full 89-task Pico run config (concurrency 2) |
 | `configs/pilot-oracle.json` | Harbor JobConfig for the model-free Oracle |
 | `configs/pilot-opencode.json` | Harbor JobConfig for OpenCode-v2 `2.4.2` + DeepSeek V4.1 Flash |
 | `configs/pilot-pico.json` | Harbor JobConfig for the custom Pico adapter (`max_steps: 30`) |
@@ -43,7 +44,7 @@ dataset digest `sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e
 | `pilot_tasks.txt` | The deterministic 10-task selection |
 | `datasets/terminal-bench-2/` | Exported 89-task Terminal-Bench 2.0 dataset (gitignored) |
 | `experiments/` | Per-job metadata JSON (agent, model, dataset hash, settings, env) |
-| `results/` | Collected summaries, trial CSVs, comparison reports (baselines) |
+| `results/` | Collected summaries, trial CSVs, and reports (latest full run: `pico-tb2-full-20261228.md`) |
 | `jobs/` | Raw Harbor job/trial outputs (gitignored) |
 | `logs/` | Runner logs and scratch configs (gitignored) |
 | `dist/` | Built `pico_agent-*.whl` wheel (gitignored) |
@@ -117,7 +118,10 @@ OPENCODE_API_KEY`. Harbor prints a harmless LiteLLM warning that
 `opencode-go/deepseek-v4.1-flash` is not in its built-in registry; the explicit
 endpoint/format/key overrides make the route unambiguous.
 
-## 3. Dataset and pilot selection
+## 3. Dataset and task selection
+
+Full runs use `configs/pico-tb2-full-20261228.json` and select all 89 tasks. The
+10-task deterministic pilot selection below remains available for quick checks:
 
 The dataset is exported locally so repeated jobs and metadata hashing are
 offline-reproducible:
@@ -274,34 +278,19 @@ concurrency, timeouts, and verifier:
 - Do not change task files or verifier scripts. Use a new job name for every
   run, then collect and compare exactly as below.
 
-## 7. Collecting and comparing experiments
+## 7. Collecting results
 
 ```powershell
 uv run python benchmark\scripts\collect_results.py `
-  --job-dir benchmark\jobs\pilot-oracle-tb2-20261222 `
-  --output benchmark\results\pilot-oracle-tb2-20261222.json
-
-uv run python benchmark\scripts\collect_results.py `
-  --job-dir benchmark\jobs\pilot-opencode-tb2-20261222 `
-  --output benchmark\results\pilot-opencode-tb2-20261222.json
-
-uv run python benchmark\scripts\collect_results.py `
-  --job-dir benchmark\jobs\pilot-pico-tb2-20261222 `
-  --output benchmark\results\pilot-pico-tb2-20261222.json
-
-uv run python benchmark\scripts\compare_experiments.py `
-  benchmark\results\pilot-oracle-tb2-20261222.json `
-  benchmark\results\pilot-opencode-tb2-20261222.json `
-  benchmark\results\pilot-pico-tb2-20261222.json `
-  --output benchmark\results\pilot-comparison.md `
-  --json-output benchmark\results\pilot-comparison.json
+  --job-name pico-tb2-full-20261228 `
+  --metadata benchmark\experiments\pico-tb2-full-20261228.json
 ```
 
 Each collected result JSON contains overall metrics (`summary`) and per-trial
-rows. `compare_experiments.py` runs fairness checks (same tasks/digest/content
-hash/attempts/timeouts/model/endpoint, observed response model), renders
-overall and per-task tables, lists failed trials, and computes head-to-head
-pass sets. Metrics definitions:
+rows. The optional `compare_experiments.py` utility runs fairness checks (same
+tasks/digest/content hash/attempts/timeouts/model/endpoint, observed response
+model) and renders per-task comparison reports when multiple runs exist.
+Metrics definitions:
 
 - **Pass:** verifier reward >= 1.0. Pass rate denominator is all trials,
   including errors/timeouts/no-reward.
@@ -322,18 +311,18 @@ directory under `benchmark/jobs/<job-name>/<task>__<id>/`.
 ```powershell
 # Quick status table (+ paths to logs) for all trials or only failures
 uv run python benchmark\scripts\inspect_job.py `
-  --job-dir benchmark\jobs\pilot-pico-tb2-20261222 --failed-only
+  --job-name pico-tb2-full-20261228 --failed-only
 
 # Machine-readable per-trial details
 uv run python benchmark\scripts\inspect_job.py `
-  --job-dir benchmark\jobs\pilot-pico-tb2-20261222 --failed-only --json
+  --job-name pico-tb2-full-20261228 --failed-only --json
 
 # Failed-trial summary from the collected report
 uv run python benchmark\scripts\collect_results.py `
-  --job-dir benchmark\jobs\pilot-pico-tb2-20261222 --quiet
+  --job-name pico-tb2-full-20261228 --quiet
 @'
 import json
-d=json.load(open(r"benchmark/results/pilot-pico-tb2-20261222.json", encoding="utf-8"))
+d=json.load(open(r"benchmark/results/pico-tb2-full-20261228.json", encoding="utf-8"))
 for item in d["summary"]["failed_trials"]:
     print(item)
 '@ | uv run python -
@@ -355,134 +344,53 @@ Key files inside a trial directory:
 
 Common failure classes to look for in `exception_info` or `failed_trials`:
 `AgentTimeoutError`/timeout (agent hit task timeout), `NonZeroAgentExitCodeError`
-(install/runner/API error), verifier failures with reward 0 (agent finished but
-tests failed), and Pico `stop_reason: "max_steps"` (agent exhausted the 30-step
-budget). A failed Oracle trial should be treated as an infrastructure/task
-issue before blaming an agent.
+(install/runner/API error), environment start timeouts, verifier failures with
+reward 0 (agent finished but tests failed), and Pico
+`stop_reason: "max_steps"` (agent exhausted the 30-step budget).
 
-## Baseline results (pilot)
+## Full Terminal-Bench 2.0 results (2026-12-28)
 
-Run date: 2026-12-22 (local host time). Jobs:
+Pico `0.1.0` at commit `96c3364` was run on all 89 Terminal-Bench 2.0 tasks
+with one attempt per task, concurrency 2, `timeout_multiplier: 1.0`, default
+task timeouts/resources, and model `opencode-go/deepseek-v4.1-flash` through
+`https://opencode.ai/inference/go/openai/v1`. Job:
+`pico-tb2-full-20261228`.
 
-| Experiment | Job name | Agent / version | Model | Result |
-| --- | --- | --- | --- | --- |
-| Oracle | `pilot-oracle-tb2-20261222` | `oracle` 1.0.0 (model-free) | n/a | 9/10 passed (90.0%) |
-| OpenCode-v2 baseline | `pilot-opencode-tb2-20261222` | `opencode-v2` 2.4.2 | `opencode-go/deepseek-v4.1-flash` | 7/10 passed (70.0%) |
-| Pico baseline | `pilot-pico-tb2-20261222` | `pico` 0.1.0 (`max_steps: 30`) | `opencode-go/deepseek-v4.1-flash` | 7/10 passed (70.0%) |
+| Metric | Result |
+| --- | ---: |
+| Trials | 89 |
+| Passed (reward 1.0) | **55** |
+| Raw pass rate | **61.8%** (55/89) |
+| Failed verifier (reward 0.0) | 30 (33.7%) |
+| Agent/setup errors | 2 (2.2%) |
+| Environment timeouts | 2 (2.2%) |
+| Graded trials | 85 |
+| Pass rate on graded trials | **64.7%** (55/85) |
+| Harbor mean reward (graded) | 0.647 |
+| Wall time | 4h 14m 42s |
+| Mean / median total trial duration | 342.70s / 238.11s |
+| Mean / median agent duration | 221.55s / 142.84s |
+| Total tokens | 33,195,774 (input 31,820,604 / output 1,375,170) |
+| Mean tokens per trial with usage | 390,538.52 |
+| Total tool calls | 1,620 (mean 19.06 per trial with usage) |
+| Steps | mean 15.21, median 12, max 30 |
 
-| Metric | Oracle | OpenCode-v2 | Pico |
-| --- | --- | --- | --- |
-| Trials / passed / failed / errors / timeouts | 10 / 9 / 1 / 0 / 0 | 10 / 7 / 2 / 1 / 0 | 10 / 7 / 2 / 1 / 0 |
-| Pass rate (all 10 trials) | 90.0% | 70.0% | 70.0% |
-| Pass rate on Oracle-verified tasks (9 tasks) | 9/9 (100.0%) | 7/9 (77.8%) | 7/9 (77.8%) |
-| Mean total trial duration | 131.1 s | 314.4 s | 183.7 s |
-| Mean agent duration | 75.8 s | 169.2 s | 142.9 s |
-| Total tokens (input + output) | n/a | 3,612,097 (input 3,577,129 / output 34,968) | 2,332,978 (input 2,197,266 / output 135,712) |
-| Cache tokens reported | n/a | 3,409,663 | n/a (not reported by Pico) |
-| Mean tokens per trial with usage | n/a | 401,344.1 | 259,219.8 |
-| Total tool calls (mean/trial with usage) | n/a | 114 (12.7) | 128 (14.2) |
-| Cost USD | n/a | unavailable | unavailable |
+Exceptions (4):
 
-Per-task rewards (`PASS` = verifier reward 1.0; `FAIL` = reward 0.0):
+- `mteb-leaderboard`, `mteb-retrieve`: `EnvironmentStartTimeoutError` after
+  600 s starting the Docker environment before Pico ran (`timeout`).
+- `qemu-alpine-ssh`, `qemu-startup`: `NonZeroAgentExitCodeError` during setup
+  because Debian bullseye package URLs returned HTTP 404 (`error`).
 
-| Task | Oracle | OpenCode-v2 | Pico |
-| --- | --- | --- | --- |
-| adaptive-rejection-sampler | PASS | FAIL | FAIL |
-| chess-best-move | PASS | PASS | FAIL |
-| crack-7z-hash | PASS | PASS | PASS |
-| git-leak-recovery | PASS | PASS | PASS |
-| large-scale-text-editing | PASS | FAIL | PASS |
-| modernize-scientific-stack | PASS | PASS | PASS |
-| polyglot-c-py | PASS | PASS | PASS |
-| qemu-startup | FAIL | ERROR | ERROR |
-| sqlite-db-truncate | PASS | PASS | PASS |
-| write-compressor | PASS | PASS | PASS |
-
-Head-to-head: Pico passed `large-scale-text-editing` where OpenCode-v2 failed;
-OpenCode-v2 passed `chess-best-move` where Pico failed; both failed
-`adaptive-rejection-sampler`; both errored during setup on `qemu-startup`.
-
-Actual failures and errors:
-
-- **Oracle `qemu-startup` (reward 0.0, failed):** the bundled Oracle ran,
-  but the task verifier's `apt-get install curl expect` hit HTTP 404s for
-  Debian bullseye security packages; `curl`/`uvx` were unavailable and the
-  verifier exited without grading the task. This is an infrastructure/verifier
-  failure in the current environment, so `qemu-startup` is
-  infrastructure-inconclusive and excluded from the Oracle-verified subset.
-- **OpenCode-v2 `adaptive-rejection-sampler` (reward 0.0, failed):** verifier
-  ran 9 tests; 8 passed, `test_can_generate_standard_distribution_samples`
-  failed with R error `'l' must be a single numeric value`.
-- **OpenCode-v2 `large-scale-text-editing` (reward 0.0, failed):** verifier
-  ran 5 tests; 4 passed, `test_apply_macros_well_formed` failed because the
-  macros script was missing `:wq` or `:x`.
-- **OpenCode-v2 `qemu-startup` (error, no reward):** setup failed with
-  `NonZeroAgentExitCodeError` when `apt-get install curl nodejs npm` hit the
-  same Debian bullseye security-repository 404s; the trial never reached the
-  agent run.
-- **Pico `adaptive-rejection-sampler` (reward 0.0, failed):** Pico stopped
-  after 3 steps with `stop_reason: "complete"` and empty final text. The trace
-  shows the third model response returned `finish_reason: "length"` with
-  16,384 completion tokens and reasoning only (no content, no tool call);
-  `/app/ars.R` was never created and 9 verifier tests failed.
-- **Pico `chess-best-move` (reward 0.0, failed):** Pico hit `max_steps` at 30
-  steps/29 shell calls without producing `/app/move.txt`.
-- **Pico `qemu-startup` (error, no reward):** adapter setup failed with
-  `NonZeroAgentExitCodeError` because `apt-get install python3-pip
-  python3-venv ca-certificates` hit the same Debian bullseye 404s; Pico never
-  ran on this task.
-
-Skipped tasks: none within the pilot — all 10 selected tasks were attempted
-for all three runners. The 79 non-pilot tasks in the 89-task dataset were not
-run because this is a 10-task feasibility pilot, not a full-suite result.
-
-Model verification:
-
-- Pico's provider responses reported `response_model: "deepseek-v4.1-flash"`
-  for every completed trial, and experiment metadata records model slug
-  `opencode-go/deepseek-v4.1-flash`, endpoint
-  `https://opencode.ai/inference/go/openai/v1`, and Pico version `0.1.0`.
-- OpenCode-v2 trial logs/argv record `--model=opencode-go/deepseek-v4.1-flash`
-  and version `2.4.2`; every completed trial's `agent_result.model_usage` has
-  key `opencode-go/deepseek-v4.1-flash` with non-zero usage. Harbor's
-  `model_info` shows the same slug and the configured endpoint/API format/key
-  mapping.
-- All three experiment reports passed all 33 automated fairness checks in
-  `results/pilot-comparison.json` (same dataset digest and selected-task
-  content hash, same tasks, 1 attempt, same timeouts/settings, same model slug
-  and endpoint, non-zero observed model usage).
-
-Limitations:
-
-- 10-task deterministic subset only (57 eligible CPU-only tasks sampled to 10);
-  results are directional and not a full Terminal-Bench 2.0 score.
-- `qemu-startup` is not a valid agent comparison in this run because current
-  Debian bullseye apt mirrors return 404 for packages needed by setup/verifier
-  in this environment; raw pass rates include it, and the Oracle-verified
-  subset (9 tasks) is shown alongside.
-- No priced cost is available from the OpenCode Go endpoint result payloads
-  (`cost_usd` is null); token usage is recorded, cost is not estimated.
-- Token and tool-call instruments differ: Pico counts its dispatcher calls in
-  `pico_summary.json` and does not report cache tokens; OpenCode-v2 counts
-  trajectory tool calls and reports cache tokens separately from input/output.
-  Compare them as descriptive metrics, not identical units.
-- Run order was Oracle, Pico, then OpenCode-v2 on the same 4-CPU / ~6.2 GB host
-  with concurrency 2; durations include container setup and image pulls.
-- Pico was benchmarked unchanged at its default `max_steps: 30`; no Pico source
-  changes or task/verifier modifications were made for these baselines.
-
-Authoritative artifacts:
-
-- `results/pilot-comparison.md`, `results/pilot-comparison.json` — full
-  fairness checks, overall/per-task tables, and failure lists
-- `results/pilot-oracle-tb2-20261222.json` (+ `.trials.csv`)
-- `results/pilot-opencode-tb2-20261222.json` (+ `.trials.csv`)
-- `results/pilot-pico-tb2-20261222.json` (+ `.trials.csv`)
-- `experiments/pilot-*.json` — agent/model/dataset/settings/runtime/hash
-  metadata for each job
-- raw Harbor outputs: `jobs/pilot-oracle-tb2-20261222/`,
-  `jobs/pilot-opencode-tb2-20261222/`, `jobs/pilot-pico-tb2-20261222/`
-  (gitignored, present locally)
+All 85 trials that ran Pico reported response model `deepseek-v4.1-flash` and
+agent version `0.1.0`. Every full task was attempted; there were no skipped
+tasks. Cost is unavailable from endpoint results; Pico does not report cache
+tokens. Full per-task results and category/difficulty breakdowns are in
+`results/pico-tb2-full-20261228.md`, with machine-readable data in
+`results/pico-tb2-full-20261228.json` and
+`results/pico-tb2-full-20261228.trials.csv`, and experiment metadata in
+`experiments/pico-tb2-full-20261228.json`. Raw Harbor outputs remain under
+`jobs/pico-tb2-full-20261228/` (gitignored).
 
 ## Iterative improvement workflow
 
