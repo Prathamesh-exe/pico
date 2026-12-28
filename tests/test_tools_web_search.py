@@ -102,8 +102,8 @@ def test_web_search_metadata_registration_and_injected_provider(tmp_path: Path) 
     assert registered is not None
     assert "web_search" in registry.names()
     assert "web_search" in registry.names(plan_mode=True)
-    assert len(registry.specs()) == 9
-    assert len(registry.specs(plan_mode=True)) == 6
+    assert len(registry.specs()) == 10
+    assert len(registry.specs(plan_mode=True)) == 7
     result = registered.handler({"query": "example", "max_results": 1}, make_ctx(tmp_path))
     assert result.ok is True
     payload = _payload(result)

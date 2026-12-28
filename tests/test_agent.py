@@ -36,8 +36,9 @@ ALL_TOOL_NAMES = {
     "web_search",
     "run_shell",
     "update_plan",
+    "discover_tools",
 }
-PLAN_TOOL_NAMES = {"read_file", "list_dir", "search_files", "find_files", "web_search", "update_plan"}
+PLAN_TOOL_NAMES = {"read_file", "list_dir", "search_files", "find_files", "web_search", "update_plan", "discover_tools"}
 
 
 def make_agent(

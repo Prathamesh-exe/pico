@@ -26,6 +26,16 @@ from .pipeline import (
     ToolValidationError,
     validate_tool_arguments,
 )
+from .discovery import (
+    DISCOVER_TOOLS_NAME,
+    DISCOVER_TOOLS_TOOL,
+    DiscoveredTool,
+    ToolActivationState,
+    ToolDiscoveryManager,
+    ToolDiscoveryResult,
+    discover_tools,
+    validate_discovered_tool_definition,
+)
 from .plan_tool import UPDATE_PLAN_TOOL
 from .shell import RUN_SHELL_TOOL
 from .web_search import SearchProvider, make_web_search_tool
@@ -44,14 +54,21 @@ def build_default_registry(*, search_provider: SearchProvider | None = None) -> 
             make_web_search_tool(search_provider),
             RUN_SHELL_TOOL,
             UPDATE_PLAN_TOOL,
+            DISCOVER_TOOLS_TOOL,
         ]
     )
 
 
 __all__ = [
+    "DISCOVER_TOOLS_NAME",
+    "DISCOVER_TOOLS_TOOL",
+    "DiscoveredTool",
     "Tool",
+    "ToolActivationState",
     "ToolContext",
     "ToolDeclaration",
+    "ToolDiscoveryManager",
+    "ToolDiscoveryResult",
     "ToolError",
     "ToolPipeline",
     "ToolPipelineCallbacks",
@@ -61,5 +78,7 @@ __all__ = [
     "ToolValidationError",
     "build_default_registry",
     "diff_tool_declarations",
+    "discover_tools",
+    "validate_discovered_tool_definition",
     "validate_tool_arguments",
 ]

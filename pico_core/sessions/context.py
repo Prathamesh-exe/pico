@@ -76,6 +76,7 @@ class ContextManager:
         tools: Any | None = None,
         session_manager: Any | None = None,
         skills: Any | None = None,
+        active_tools: set[str] | None = None,
     ) -> None:
         self.workspace = Path(workspace)
         self.config = config
@@ -85,6 +86,7 @@ class ContextManager:
         self.tools = tools
         self.session_manager = session_manager
         self.skills = skills
+        self.active_tools = active_tools
         self.history: list[dict[str, Any]] = []
         self.last_estimated_tokens = 0
         self.last_omitted_turns = 0
@@ -128,7 +130,12 @@ class ContextManager:
     def current_tool_declarations(self) -> list[Any]:
         if self.tools is None:
             return []
-        return self.tools.declarations(plan_mode=self.plan_mode)
+        try:
+            return self.tools.declarations(
+                plan_mode=self.plan_mode, active_tools=self.active_tools
+            )
+        except TypeError:
+            return self.tools.declarations(plan_mode=self.plan_mode)
 
     def current_skill_metadata(self) -> list[Any]:
         if self.skills is None or not getattr(self.config, "skills_enabled", True):

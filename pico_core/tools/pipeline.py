@@ -172,10 +172,12 @@ class ToolPipeline:
         tool_ctx: ToolContext,
         *,
         callbacks: ToolPipelineCallbacks | None = None,
+        active_tools: set[str] | None = None,
     ) -> None:
         self.registry = registry
         self.tool_ctx = tool_ctx
         self.callbacks = callbacks or ToolPipelineCallbacks()
+        self.active_tools = active_tools
         self._publish_lock = threading.Lock()
 
     # ------------------------------------------------------------------ publish
@@ -597,7 +599,9 @@ class ToolPipeline:
         tool = self.registry.get(name)
 
         if tool is None:
-            allowed = ", ".join(self.registry.names(plan_mode=plan_mode))
+            allowed = ", ".join(
+                self.registry.names(plan_mode=plan_mode, active_tools=self.active_tools)
+            )
             return _error_result(
                 f"unknown tool '{name}'. Available tools: {allowed}.",
                 summary="unknown tool",
@@ -607,7 +611,9 @@ class ToolPipeline:
         # Unknown tools remain "unknown" even for nested internal calls; hidden
         # and unactivated deferred tools report "tool not exposed" below.
         if plan_mode and not tool.plan_allowed:
-            allowed = ", ".join(self.registry.names(plan_mode=True))
+            allowed = ", ".join(
+                self.registry.names(plan_mode=True, active_tools=self.active_tools)
+            )
             return _error_result(
                 f"tool '{name}' is disabled in Plan mode. Available tools: {allowed}. "
                 "Switch to Act mode (/act) before modifying files or running commands.",
@@ -615,8 +621,15 @@ class ToolPipeline:
                 error_type="plan_mode_blocked",
                 details={"tool_name": name, "call_id": call_id},
             )
-        if not self.registry.invocable(name, plan_mode=plan_mode, internal=internal):
-            allowed = ", ".join(self.registry.names(plan_mode=plan_mode))
+        if not self.registry.invocable(
+            name,
+            plan_mode=plan_mode,
+            internal=internal,
+            active_tools=self.active_tools,
+        ):
+            allowed = ", ".join(
+                self.registry.names(plan_mode=plan_mode, active_tools=self.active_tools)
+            )
             if tool.exposure == "hidden":
                 state = "hidden from the model" if not internal else "hidden and unavailable for invocation"
             elif tool.exposure == "internal":

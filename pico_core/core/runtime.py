@@ -68,6 +68,7 @@ from .sinks import EventSink, UISink
 from ..workspace.skills import SkillRegistry
 from .state import AgentState
 from ..tools import Tool, ToolContext, ToolRegistry
+from ..tools.discovery import ToolActivationState, ToolDiscoveryManager, ToolDiscoveryResult
 
 
 @dataclass
@@ -254,6 +255,15 @@ class AgentSession:
         self._provider = provider
         self.tools = tools
         self.permissions = permissions
+        self.tool_activation = ToolActivationState()
+        self.tool_discovery = ToolDiscoveryManager(
+            workspace=self.workspace,
+            config=config,
+            provider=self._provider,
+            registry=self.tools,
+            activation=self.tool_activation,
+            on_activation=self.mark_session_state_dirty,
+        )
         self.plan = plan if plan is not None else Plan()
         self.ui = ui
         self.plan_mode = bool(plan_mode)
@@ -327,6 +337,7 @@ class AgentSession:
             tools=tools,
             session_manager=session_manager,
             skills=self.skills,
+            active_tools=self.active_discovered_tools,
         )
         self.tool_ctx = ToolContext(
             workspace=self.workspace,
@@ -334,6 +345,7 @@ class AgentSession:
             permissions=permissions,
             plan=self.plan,
             ui=self.ui,
+            tool_discovery=self.tool_discovery,
         )
         self._sync_skill_read_roots()
         self.state = AgentState(messages=self.context.history)
@@ -375,6 +387,19 @@ class AgentSession:
         compactor = getattr(self, "compactor", None)
         if compactor is not None:
             compactor.set_provider(value)
+        discovery = getattr(self, "tool_discovery", None)
+        if discovery is not None:
+            discovery.set_provider(value)
+
+    @property
+    def active_discovered_tools(self) -> set[str]:
+        return self.tool_activation.active
+
+    def discover_tools(
+        self, capability: str, *, max_results: int | None = None
+    ) -> ToolDiscoveryResult:
+        """Discover and activate additional registered tools for this session."""
+        return self.tool_discovery.discover(capability, max_results=max_results)
 
     def _build_skill_registry(self) -> SkillRegistry:
         extra_dirs: list[Path] = []
@@ -641,6 +666,8 @@ class AgentSession:
         telemetry = self.telemetry or get_telemetry()
         if not getattr(telemetry, "active", False):
             tool = self.tools.set_exposure(name, exposure)
+            if tool.exposure != "deferred":
+                self.tool_activation.deactivate(name)
             self.mark_session_state_dirty()
             return tool
         with telemetry.observation(
@@ -650,6 +677,8 @@ class AgentSession:
             metadata={"tool_name": name, "action": "set_exposure"},
         ) as observation:
             tool = self.tools.set_exposure(name, exposure)
+            if tool.exposure != "deferred":
+                self.tool_activation.deactivate(name)
             self.mark_session_state_dirty()
             observation.update(
                 output={"tool": name, "exposure": tool.exposure, "registered": True},
@@ -663,6 +692,7 @@ class AgentSession:
         if not getattr(telemetry, "active", False):
             activated = self.tools.activate_deferred(name)
             if activated:
+                self.tool_activation.activate(name, self.tools)
                 self.mark_session_state_dirty()
             return activated
         with telemetry.observation(
@@ -673,6 +703,7 @@ class AgentSession:
         ) as observation:
             activated = self.tools.activate_deferred(name)
             if activated:
+                self.tool_activation.activate(name, self.tools)
                 self.mark_session_state_dirty()
             observation.update(
                 output={"tool": name, "activated": activated},
@@ -685,6 +716,7 @@ class AgentSession:
         telemetry = self.telemetry or get_telemetry()
         if not getattr(telemetry, "active", False):
             self.tools.deactivate_deferred(name)
+            self.tool_activation.deactivate(name)
             self.mark_session_state_dirty()
             return
         with telemetry.observation(
@@ -694,6 +726,7 @@ class AgentSession:
             metadata={"tool_name": name, "action": "deactivate_deferred"},
         ) as observation:
             self.tools.deactivate_deferred(name)
+            self.tool_activation.deactivate(name)
             self.mark_session_state_dirty()
             observation.update(output={"tool": name, "deactivated": True})
 
@@ -760,6 +793,25 @@ class AgentSession:
         self._reload_context_history()
         self._restore_plan_mode_from_session()
 
+    def _sync_active_discovered_from_session(self) -> None:
+        """Restore session-scoped discovered activation from the active branch."""
+        if self.session_manager is None:
+            self.tool_activation.clear()
+            return
+        names: list[str] = []
+        try:
+            declarations = self.session_manager.effective_tools()
+        except Exception:
+            declarations = []
+        for declaration in declarations:
+            name = getattr(declaration, "name", None)
+            if not isinstance(name, str) or not name:
+                continue
+            tool = self.tools.get(name)
+            if tool is not None and tool.exposure == "deferred":
+                names.append(name)
+        self.tool_activation.replace(names)
+
     def _attach_session_manager(
         self, manager: SessionManager | None, *, reset_runtime: bool = False
     ) -> None:
@@ -780,6 +832,7 @@ class AgentSession:
         )
         self._initialize_session_system()
         self._sync_context_from_session(reset_state=True)
+        self._sync_active_discovered_from_session()
         self._session_state_dirty = False
         if self.compactor is None:
             self.compactor = CompactionManager(
@@ -1182,7 +1235,10 @@ class AgentSession:
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         if self.session_manager is None:
             messages = self._inject_external_context(self.context.build_messages())
-            tool_specs = self.tools.specs(plan_mode=self.plan_mode)
+            tool_specs = self.tools.specs(
+                plan_mode=self.plan_mode,
+                active_tools=self.active_discovered_tools,
+            )
             self.context.last_estimated_tokens = estimate_messages_tokens(messages)
             return messages, tool_specs
         messages, tool_specs, estimate = self._assemble_session_request()
@@ -1301,6 +1357,7 @@ class AgentSession:
         self.provider.new_session()
         self.clear_all_queues()
         self.state.reset()
+        self.tool_activation.clear()
 
     def reset(self) -> None:
         """Start a fresh conversation while keeping the session configuration."""
@@ -1349,6 +1406,7 @@ class AgentSession:
             raise SessionError("No active session.")
         leaf = self.session_manager.set_leaf(entry_id)
         self._sync_context_from_session(reset_state=True)
+        self._sync_active_discovered_from_session()
         self.clear_all_queues()
         self.provider.new_session()
         self._session_state_dirty = False
@@ -1603,6 +1661,7 @@ class AgentSession:
             )
 
         self._sync_context_from_session(reset_state=True)
+        self._sync_active_discovered_from_session()
         self.clear_all_queues()
         self.provider.new_session()
         self._session_state_dirty = False
@@ -1882,6 +1941,7 @@ class AgentSession:
             tool_ctx=self.tool_ctx,
             plan_mode=self.plan_mode,
             callbacks=self._loop_callbacks(),
+            active_tools=self.active_discovered_tools,
         )
         provider: Any = self.provider
         if self.session_manager is not None and self.compactor is not None:

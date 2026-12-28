@@ -127,6 +127,7 @@ class AgentLoop:
         tool_ctx: ToolContext,
         plan_mode: bool = False,
         callbacks: AgentLoopCallbacks | None = None,
+        active_tools: set[str] | None = None,
     ) -> None:
         self.config = config
         self.context = context
@@ -134,6 +135,7 @@ class AgentLoop:
         self.tool_ctx = tool_ctx
         self.plan_mode = bool(plan_mode)
         self.callbacks = callbacks or AgentLoopCallbacks()
+        self.active_tools = active_tools
         self.tool_pipeline = ToolPipeline(
             self.tools,
             self.tool_ctx,
@@ -142,6 +144,7 @@ class AgentLoop:
                 before_tool_call=self.callbacks.before_tool_call,
                 after_tool_call=self.callbacks.after_tool_call,
             ),
+            active_tools=active_tools,
         )
 
     def run(self, prompt: str, provider: LLMProvider) -> TurnResult:
@@ -244,7 +247,12 @@ class AgentLoop:
                     messages, tool_specs = self.callbacks.build_request(turn, steps)
                 else:
                     messages = self.context.build_messages()
-                    tool_specs = self.tools.specs(plan_mode=self.plan_mode)
+                    try:
+                        tool_specs = self.tools.specs(
+                            plan_mode=self.plan_mode, active_tools=self.active_tools
+                        )
+                    except TypeError:
+                        tool_specs = self.tools.specs(plan_mode=self.plan_mode)
                 partial = {
                     "role": "assistant",
                     "content": "",

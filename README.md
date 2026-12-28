@@ -18,6 +18,7 @@ Provider presets, model IDs, endpoints, and API keys are configuration, so the s
 
 - One-shot prompts and an interactive REPL with streamed reasoning and answers.
 - Workspace-aware file tools, approval-gated shell commands, web search, and todo tracking.
+- Progressive tool discovery: core tools stay direct while specialized registered tools are discovered and activated on demand.
 - Read-only Plan mode and persistent sessions with resume, branching, forking, and compaction.
 - Optional repository map under `.pico/`, progressive-disclosure Markdown skills, Markdown prompt templates, `AGENTS.md` project instructions, and durable project notes in `.pico/memory/`.
 - Per-user installation, background update checks, self-update, and clean uninstall.

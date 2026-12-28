@@ -14,6 +14,7 @@ from ..planner import Plan
 
 TOOL_EXPOSURE_LEVELS = ("direct", "deferred", "internal", "hidden")
 TOOL_EXECUTION_MODES = ("auto", "parallel", "sequential")
+_EXPOSURE_ALIASES = {"discovered": "deferred"}
 
 
 @dataclass(frozen=True)
@@ -156,6 +157,8 @@ class ToolContext:
     call_tool: Callable[..., ToolResult] | None = None
     parent_call_id: str | None = None
     depth: int = 0
+    # Session-scoped progressive tool discovery manager (optional).
+    tool_discovery: Any | None = None
 
     def report_progress(self, update: Mapping[str, Any] | Any) -> None:
         """Publish a progress update through the active pipeline, if any."""
@@ -177,12 +180,15 @@ class Tool:
     plan_allowed: bool = True
     exposure: str = "direct"
     execution_mode: str = "auto"
+    category: str = ""
 
     def __post_init__(self) -> None:
-        if self.exposure not in TOOL_EXPOSURE_LEVELS:
+        exposure = _EXPOSURE_ALIASES.get(self.exposure, self.exposure)
+        if exposure not in TOOL_EXPOSURE_LEVELS:
             raise ValueError(
                 f"Unknown tool exposure {self.exposure!r}; expected one of {TOOL_EXPOSURE_LEVELS}."
             )
+        object.__setattr__(self, "exposure", exposure)
         if self.execution_mode not in TOOL_EXECUTION_MODES:
             raise ValueError(
                 f"Unknown tool execution_mode {self.execution_mode!r}; expected one of {TOOL_EXECUTION_MODES}."
@@ -250,6 +256,7 @@ class ToolRegistry:
 
     def set_exposure(self, name: str, exposure: str) -> Tool:
         """Change a registered tool's exposure without rebuilding the registry."""
+        exposure = _EXPOSURE_ALIASES.get(exposure, exposure)
         if exposure not in TOOL_EXPOSURE_LEVELS:
             raise ValueError(
                 f"Unknown tool exposure {exposure!r}; expected one of {TOOL_EXPOSURE_LEVELS}."
@@ -262,14 +269,27 @@ class ToolRegistry:
             self._active_deferred.discard(name)
         return tool
 
-    def is_exposed(self, name: str, *, plan_mode: bool = False) -> bool:
+    def _deferred_is_active(
+        self, name: str, active_tools: Iterable[str] | None = None
+    ) -> bool:
+        if name in self._active_deferred:
+            return True
+        return active_tools is not None and name in active_tools
+
+    def is_exposed(
+        self,
+        name: str,
+        *,
+        plan_mode: bool = False,
+        active_tools: Iterable[str] | None = None,
+    ) -> bool:
         """Whether the tool is declared to / directly callable by the model."""
         tool = self._tools.get(name)
         if tool is None or (plan_mode and not tool.plan_allowed):
             return False
         if tool.exposure in {"internal", "hidden"}:
             return False
-        if tool.exposure == "deferred" and name not in self._active_deferred:
+        if tool.exposure == "deferred" and not self._deferred_is_active(name, active_tools):
             return False
         return True
 
@@ -283,14 +303,20 @@ class ToolRegistry:
         return tool is not None and (not plan_mode or tool.plan_allowed)
 
     def invocable(
-        self, name: str, *, plan_mode: bool = False, internal: bool = False
+        self,
+        name: str,
+        *,
+        plan_mode: bool = False,
+        internal: bool = False,
+        active_tools: Iterable[str] | None = None,
     ) -> bool:
         """Whether the centralized pipeline may execute this tool.
 
         Model calls require direct model exposure (direct, or activated deferred).
         Internal/nested calls may use direct, activated deferred, and internal
         tools; hidden tools are never invocable. Plan-mode safety applies to
-        both paths.
+        both paths. ``active_tools`` optionally supplies session-owned activation
+        state separate from the registry (legacy registry activation still works).
         """
         tool = self._tools.get(name)
         if tool is None or (plan_mode and not tool.plan_allowed):
@@ -300,27 +326,44 @@ class ToolRegistry:
         if internal:
             if tool.exposure == "internal":
                 return True
-            return self.is_exposed(name, plan_mode=plan_mode)
-        return self.is_exposed(name, plan_mode=plan_mode)
+            return self.is_exposed(name, plan_mode=plan_mode, active_tools=active_tools)
+        return self.is_exposed(name, plan_mode=plan_mode, active_tools=active_tools)
 
-    def names(self, *, plan_mode: bool = False) -> list[str]:
+    def names(
+        self,
+        *,
+        plan_mode: bool = False,
+        active_tools: Iterable[str] | None = None,
+    ) -> list[str]:
         return [
             name
             for name in self._tools
-            if self.is_exposed(name, plan_mode=plan_mode)
+            if self.is_exposed(name, plan_mode=plan_mode, active_tools=active_tools)
         ]
 
-    def declarations(self, *, plan_mode: bool = False) -> list[ToolDeclaration]:
+    def declarations(
+        self,
+        *,
+        plan_mode: bool = False,
+        active_tools: Iterable[str] | None = None,
+    ) -> list[ToolDeclaration]:
         return [
             self._tools[name].declaration()
             for name in self._tools
-            if self.is_exposed(name, plan_mode=plan_mode)
+            if self.is_exposed(name, plan_mode=plan_mode, active_tools=active_tools)
         ]
 
-    def specs(self, *, plan_mode: bool = False) -> list[dict[str, Any]]:
+    def specs(
+        self,
+        *,
+        plan_mode: bool = False,
+        active_tools: Iterable[str] | None = None,
+    ) -> list[dict[str, Any]]:
         return [
             declaration.to_openai_spec()
-            for declaration in self.declarations(plan_mode=plan_mode)
+            for declaration in self.declarations(
+                plan_mode=plan_mode, active_tools=active_tools
+            )
         ]
 
 
