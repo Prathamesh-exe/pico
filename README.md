@@ -33,7 +33,18 @@ Provider presets, model IDs, endpoints, and API keys are configuration, so the s
 curl -fsSL https://raw.githubusercontent.com/Prathamesh-exe/pico/main/install.sh | bash
 ```
 
-Requires Python 3.10+ and `curl`. The installer verifies the release checksum and installs under `~/.local/share/pico/` with a launcher at `~/.local/bin/pico`, adding that directory to your Bash/Zsh `PATH` once if needed. No `sudo`, clone, or project-local files. Open a new terminal if prompted, then run `pico --check` and `pico`.
+Requires Python 3.10+ and `curl`. The installer verifies the release checksum and installs under `~/.local/share/pico/` with a launcher at `~/.local/bin/pico`, adding that directory to your Bash/Zsh `PATH` once if needed. No `sudo`, clone, or project-local files.
+
+Open a new terminal if prompted, then set your provider API key directly in the terminal (no `.env` needed):
+
+```sh
+cd /path/to/your/project
+pico auth set opencode-go    # or: openrouter, openai
+pico --check
+pico
+```
+
+`pico auth set <provider>` prompts with hidden input and stores the key in the current project's gitignored `.pico/auth.json`. Use `pico auth list`, `pico auth status`, and `pico auth remove <provider>` to manage stored keys. Inside Pico, use `/providers` and `/models` to choose your provider and model.
 
 ### From a checkout (any OS, including Windows)
 
@@ -60,6 +71,7 @@ Make sure `uv tool dir --bin` is on your `PATH`. `uv tool install pico-agent` an
 Run `pico --list-models` to see provider presets and model options. Override `provider`, `model`, `base_url`, and `api_key_env` with config files, `PICO_*` environment variables, or CLI flags.
 
 ```powershell
+pico auth set opencode-go   # once per project; hidden prompt, no .env required
 pico --list-models
 pico --check
 pico -m <model-id> "Fix the failing test"
