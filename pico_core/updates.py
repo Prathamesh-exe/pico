@@ -861,29 +861,36 @@ def _run_version_check(
 def _safe_extract_tar(archive: Path, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     dest_resolved = destination.resolve()
+
+    def validate_path(raw: str, label: str) -> PurePosixPath:
+        normalized = raw.replace("\\", "/")
+        if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized):
+            raise UpdateInstallError(f"Unsafe absolute path in update archive: {label!r}")
+        pure = PurePosixPath(normalized)
+        if any(part in {"..", ""} for part in pure.parts):
+            raise UpdateInstallError(f"Unsafe path in update archive: {label!r}")
+        target = (destination / normalized).resolve()
+        try:
+            target.relative_to(dest_resolved)
+        except ValueError as exc:
+            raise UpdateInstallError(
+                f"Update archive entry escapes extraction directory: {label!r}"
+            ) from exc
+        return pure
+
     try:
         with tarfile.open(archive, "r:gz") as tar:
             members = tar.getmembers()
             if not members:
                 raise UpdateInstallError("Update archive is empty.")
             for member in members:
-                raw_name = member.name.replace("\\", "/")
-                if raw_name.startswith("/") or re.match(r"^[A-Za-z]:", raw_name):
-                    raise UpdateInstallError(f"Unsafe absolute path in update archive: {member.name!r}")
-                pure = PurePosixPath(raw_name)
-                if any(part in {"..", ""} for part in pure.parts):
-                    raise UpdateInstallError(f"Unsafe path in update archive: {member.name!r}")
-                if not (member.isfile() or member.isdir()):
+                validate_path(member.name, member.name)
+                if member.islnk():
+                    validate_path(member.linkname, member.linkname)
+                elif not (member.isfile() or member.isdir()):
                     raise UpdateInstallError(
                         f"Unsupported entry type in update archive: {member.name!r}"
                     )
-                target = (destination / raw_name).resolve()
-                try:
-                    target.relative_to(dest_resolved)
-                except ValueError as exc:
-                    raise UpdateInstallError(
-                        f"Update archive entry escapes extraction directory: {member.name!r}"
-                    ) from exc
             for member in members:
                 if member.isfile():
                     source = tar.extractfile(member)
@@ -899,6 +906,21 @@ def _safe_extract_tar(archive: Path, destination: Path) -> None:
                         pass
                 elif member.isdir():
                     (destination / member.name.replace("\\", "/")).mkdir(parents=True, exist_ok=True)
+            for member in members:
+                if not member.islnk():
+                    continue
+                link_target = destination / member.linkname.replace("\\", "/")
+                if not link_target.is_file():
+                    raise UpdateInstallError(
+                        f"Hard link target is missing in update archive: {member.linkname!r}"
+                    )
+                target = destination / member.name.replace("\\", "/")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(link_target, target)
+                try:
+                    os.chmod(target, stat.S_IMODE(member.mode) or 0o644)
+                except OSError:
+                    pass
     except UpdateInstallError:
         raise
     except (tarfile.TarError, OSError) as exc:

@@ -144,6 +144,10 @@ def publish_release(
         archive_path = release_dir / f"{bundle_name}.tar.gz"
         with tarfile.open(archive_path, "w:gz") as tar:
             tar.add(bundle, arcname=bundle_name)
+            hardlink = tarfile.TarInfo(f"{bundle_name}/hardlink.txt")
+            hardlink.type = tarfile.LNKTYPE
+            hardlink.linkname = f"{bundle_name}/pico.py"
+            tar.addfile(hardlink)
     finally:
         shutil.rmtree(build_root, ignore_errors=True)
 
@@ -285,6 +289,9 @@ def test_installer_fresh_install_from_release_api_sets_path_and_preserves_cwd(
             harness.app_dir / "pico_core" / "marker.txt"
         ).read_text(encoding="utf-8") == "fresh"
         assert (harness.app_dir / "vendor").is_dir()
+        assert (harness.app_dir / "hardlink.txt").read_text(encoding="utf-8") == (
+            harness.app_dir / "pico.py"
+        ).read_text(encoding="utf-8")
         assert harness.launcher.is_file()
         assert LAUNCHER_MARKER in harness.launcher.read_text(encoding="utf-8")
 

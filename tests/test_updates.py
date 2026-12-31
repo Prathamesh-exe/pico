@@ -1150,6 +1150,18 @@ def test_safe_extract_rejects_traversal_absolute_paths_and_links(tmp_path: Path)
     _safe_extract_tar(archive_with(good, b"pass"), dest)
     assert (dest / "pico-0.2.0" / "pico.py").read_bytes() == b"pass"
 
+    # Hard links from dependency caches extract as regular file copies.
+    hardlink_archive = tmp_path / "hardlink.tar.gz"
+    with tarfile.open(hardlink_archive, "w:gz") as tar:
+        tar.addfile(good, io.BytesIO(b"pass"))
+        hardlink = tarfile.TarInfo("pico-0.2.0/hardlink.txt")
+        hardlink.type = tarfile.LNKTYPE
+        hardlink.linkname = "pico-0.2.0/pico.py"
+        tar.addfile(hardlink)
+    hardlink_dest = tmp_path / "out6"
+    _safe_extract_tar(hardlink_archive, hardlink_dest)
+    assert (hardlink_dest / "pico-0.2.0" / "hardlink.txt").read_bytes() == b"pass"
+
 
 # --------------------------------------------------------------------------- update service methods
 

@@ -126,7 +126,35 @@ jobs:
           ASSET="pico-${VERSION}-${PLATFORM}.tar.gz"
           BUNDLE_NAME="pico-${VERSION}-${PLATFORM}"
           rm -f "dist/release/${ASSET}"
-          tar -czf "dist/release/${ASSET}" -C dist "$BUNDLE_NAME"
+          uv run --no-sync python - "dist/${BUNDLE_NAME}" "dist/release/${ASSET}" <<'PY'
+          import os, pathlib, sys, tarfile
+          bundle = pathlib.Path(sys.argv[1])
+          output = pathlib.Path(sys.argv[2])
+          root = bundle.name
+          with tarfile.open(output, "w:gz") as tar:
+              for dirpath, dirnames, filenames in os.walk(bundle):
+                  dirnames.sort()
+                  filenames.sort()
+                  directory = pathlib.Path(dirpath)
+                  rel_dir = directory.relative_to(bundle)
+                  arc_dir = pathlib.PurePosixPath(root)
+                  if rel_dir.parts:
+                      arc_dir = arc_dir / "/".join(rel_dir.parts)
+                  info = tar.gettarinfo(str(directory), arcname=str(arc_dir))
+                  info.type = tarfile.DIRTYPE
+                  info.mode = 0o755
+                  info.linkname = ""
+                  tar.addfile(info)
+                  for filename in filenames:
+                      path = directory / filename
+                      arcname = arc_dir / filename
+                      with path.open("rb") as handle:
+                          info = tar.gettarinfo(str(path), arcname=str(arcname), fileobj=handle)
+                          info.type = tarfile.REGTYPE
+                          info.size = os.fstat(handle.fileno()).st_size
+                          info.linkname = ""
+                          tar.addfile(info, fileobj=handle)
+          PY
           uv run --no-sync python - "dist/release/${ASSET}" "${PLATFORM}" "${VERSION}" > "dist/metadata-${PLATFORM}.json" <<'PY'
           import hashlib, json, os, pathlib, sys
           asset_path = pathlib.Path(sys.argv[1])

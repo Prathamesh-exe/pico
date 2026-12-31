@@ -210,32 +210,38 @@ extract_archive() {
     local archive="$1" destination="$2"
     mkdir -p "$destination"
     if ! "$PYTHON_BIN" - "$archive" "$destination" <<'PY'
-import os, pathlib, re, sys, tarfile
+import os, pathlib, re, shutil, sys, tarfile
 archive, destination = sys.argv[1], pathlib.Path(sys.argv[2])
 dest = destination.resolve()
+
+def validate_path(raw, label):
+    name = raw.replace("\\", "/")
+    if name.startswith("/") or re.match(r"^[A-Za-z]:", name):
+        raise ValueError(f"unsafe absolute path: {label!r}")
+    if any(part in {"..", ""} for part in pathlib.PurePosixPath(name).parts):
+        raise ValueError(f"unsafe path: {label!r}")
+    target = (dest / name).resolve()
+    try:
+        target.relative_to(dest)
+    except ValueError:
+        raise ValueError(f"path escapes extraction directory: {label!r}")
+
 try:
     with tarfile.open(archive, "r:gz") as tar:
         members = tar.getmembers()
         if not members:
             raise ValueError("archive is empty")
         for member in members:
-            name = member.name.replace("\\", "/")
-            if name.startswith("/") or re.match(r"^[A-Za-z]:", name):
-                raise ValueError(f"unsafe absolute path: {member.name!r}")
-            if any(part in {"..", ""} for part in pathlib.PurePosixPath(name).parts):
-                raise ValueError(f"unsafe path: {member.name!r}")
-            if not (member.isfile() or member.isdir()):
+            validate_path(member.name, member.name)
+            if member.islnk():
+                validate_path(member.linkname, member.linkname)
+            elif not (member.isfile() or member.isdir()):
                 raise ValueError(f"unsupported archive entry type: {member.name!r}")
-            target = (dest / name).resolve()
-            try:
-                target.relative_to(dest)
-            except ValueError:
-                raise ValueError(f"path escapes extraction directory: {member.name!r}")
         for member in members:
             target = dest / member.name.replace("\\", "/")
             if member.isdir():
                 target.mkdir(parents=True, exist_ok=True)
-            else:
+            elif member.isfile():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 source = tar.extractfile(member)
                 if source is None:
@@ -250,6 +256,19 @@ try:
                     os.chmod(target, (member.mode & 0o777) or 0o644)
                 except OSError:
                     pass
+        for member in members:
+            if not member.islnk():
+                continue
+            source = dest / member.linkname.replace("\\", "/")
+            if not source.is_file():
+                raise ValueError(f"hard link target is missing: {member.linkname!r}")
+            target = dest / member.name.replace("\\", "/")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+            try:
+                os.chmod(target, (member.mode & 0o777) or 0o644)
+            except OSError:
+                pass
 except Exception as exc:
     print(f"could not extract update archive: {exc}", file=sys.stderr)
     raise SystemExit(1)
