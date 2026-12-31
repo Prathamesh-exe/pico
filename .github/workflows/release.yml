@@ -180,7 +180,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           mkdir -p dist/release
           rm -f dist/release/*
-          mv artifacts/pico-*.tar.gz dist/release/
+          mv artifacts/release/pico-*.tar.gz dist/release/
           REGISTRY="$(mktemp)"
           : > "$REGISTRY"
           for checksum in artifacts/checksum-*.txt; do
