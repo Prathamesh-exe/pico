@@ -27,13 +27,32 @@ Provider presets, model IDs, endpoints, and API keys are configuration, so the s
 
 ## Install
 
-### Linux and macOS
+### One-command install (Linux and macOS)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Prathamesh-exe/pico/main/install.sh | bash
 ```
 
 Requires Python 3.10+ and `curl`. The installer verifies the release checksum and installs under `~/.local/share/pico/` with a launcher at `~/.local/bin/pico`, adding that directory to your Bash/Zsh `PATH` once if needed. No `sudo`, clone, or project-local files.
+
+### Development checkout (any OS, including Windows)
+
+```powershell
+cd <path-to-pico>
+uv sync
+```
+
+Optionally install it as an editable tool:
+
+```powershell
+uv tool install --editable .
+```
+
+Make sure `uv tool dir --bin` is on your `PATH`. `uv tool install pico-agent` and `pipx install pico-agent` also work.
+
+## Usage
+
+### After installing from curl
 
 Open a new terminal if prompted, then set your provider API key directly in the terminal (no `.env` needed):
 
@@ -46,29 +65,22 @@ pico
 
 `pico auth set <provider>` prompts with hidden input and stores the key in the current project's gitignored `.pico/auth.json`. Use `pico auth list`, `pico auth status`, and `pico auth remove <provider>` to manage stored keys. Inside Pico, use `/providers` and `/models` to choose your provider and model.
 
-### From a checkout (any OS, including Windows)
+### From a development checkout
+
+Run Pico from the checkout with `uv run python pico.py` (or use `uv tool install --editable . --force` and call `pico` instead):
 
 ```powershell
 cd <path-to-pico>
-uv sync
-uv tool install --editable .
-cp .env.example .env   # add your provider API key
-pico --check
-pico
+uv run python pico.py auth set opencode-go
+uv run python pico.py --check
+uv run python pico.py
 ```
 
-Make sure `uv tool dir --bin` is on your `PATH`. `uv tool install pico-agent` and `pipx install pico-agent` also work. Pico resolves the selected provider key from the environment, `.env`, or the gitignored project `.pico/auth.json` written by `pico auth set <provider>`.
+`cp .env.example .env` is also supported but optional; environment variables and `.env` take precedence over stored `.pico/auth.json` credentials.
 
-## Update and uninstall
+### Common usage
 
-- `pico update` updates in place; `pico update check` only reports whether a newer release exists; `pico --version` prints the installed version. In the REPL use `/update`, `/update check`, and `/update dismiss`.
-- Pico checks for releases in the background at most once per 24 hours. When a newer release exists it shows one line: `Update available! Run /update to upgrade PICO.` Nothing is installed automatically.
-- `uv` and `pipx` installs update through their package manager; development checkouts use `git pull` and `uv sync`.
-- `pico uninstall` removes the installed application, launcher, and its PATH entry while keeping `~/.config/pico/` and `~/.pico/`. `pico uninstall --purge` also deletes those two directories after you type `yes` (`--yes` skips the prompt in scripts). Project `.pico/` data is never removed.
-
-## Usage
-
-Run `pico --list-models` to see provider presets and model options. Override `provider`, `model`, `base_url`, and `api_key_env` with config files, `PICO_*` environment variables, or CLI flags.
+Run `pico --list-models` to see provider presets and model options. Override `provider`, `model`, `base_url`, and `api_key_env` with config files, `PICO_*` environment variables, or CLI flags. For a development checkout, prefix `pico` commands with `uv run python pico.py` or use the editable install.
 
 ```powershell
 pico auth set opencode-go   # once per project; hidden prompt, no .env required
@@ -162,3 +174,10 @@ Settings layer as: defaults → `~/.config/pico/config.json` → `<workspace>/.p
 | `telemetry_enabled` | `true` (Langfuse via `.pico/auth.json`) |
 
 See `pico.example.json` for every setting with defaults. Provider/model configuration stays in config JSON/env; provider credentials are never written to config/session/memory files. Use environment variables (or `.env`) or store keys in the gitignored `.pico/auth.json` with `pico auth set <provider>`; environment variables win over stored keys. Telemetry credentials also live in `.pico/auth.json` (preserved by auth commands); disable tracing with `telemetry_enabled: false`.
+
+## Update and uninstall
+
+- `pico update` updates in place; `pico update check` only reports whether a newer release exists; `pico --version` prints the installed version. In the REPL use `/update`, `/update check`, and `/update dismiss`.
+- Pico checks for releases in the background at most once per 24 hours. When a newer release exists it shows one line: `Update available! Run /update to upgrade PICO.` Nothing is installed automatically.
+- `uv` and `pipx` installs update through their package manager; development checkouts use `git pull` and `uv sync`.
+- `pico uninstall` removes the installed application, launcher, and its PATH entry while keeping `~/.config/pico/` and `~/.pico/`. `pico uninstall --purge` also deletes those two directories after you type `yes` (`--yes` skips the prompt in scripts). Project `.pico/` data is never removed.
