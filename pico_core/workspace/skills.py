@@ -253,16 +253,18 @@ class SkillRegistry:
         return self.last_parsed_count
 
     def _display_path(self, path: Path) -> str:
-        resolved = path.resolve()
+        # Keep the discovered lexical path so diagnostics for rejected symlinks
+        # report the workspace entry instead of the link target.
+        absolute = path.expanduser().absolute()
         try:
-            return resolved.relative_to(self.workspace).as_posix()
+            return absolute.relative_to(self.workspace).as_posix()
         except ValueError:
             pass
         try:
-            home = Path.home().resolve()
-            return "~/" + resolved.relative_to(home).as_posix()
+            home = Path.home().absolute()
+            return "~/" + absolute.relative_to(home).as_posix()
         except (ValueError, OSError):
-            return str(resolved)
+            return str(absolute)
 
     @staticmethod
     def _fingerprint(skills: dict[str, Skill]) -> tuple[tuple[str, str, str, bool], ...]:
